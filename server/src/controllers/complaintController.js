@@ -5,7 +5,6 @@ export const listCategories = (req, res) => {
 
     res.status(200).json({
         status: "ok",
-        message: "...",
         data: {
             data: categories
         }
