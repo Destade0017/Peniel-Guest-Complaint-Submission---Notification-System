@@ -1,6 +1,7 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
+import complantRouter from "./routes/complaintsRoute.js";
 
 const app = express();
 
@@ -25,5 +26,8 @@ app.get("/health", (req, res) => {
         timestamp: new Date(),
     })
 })
+
+//app routes 
+app.use("/api/v1/complaints", complantRouter);
 
 export default app;
