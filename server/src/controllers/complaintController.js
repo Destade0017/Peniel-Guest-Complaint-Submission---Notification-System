@@ -1,13 +1,13 @@
-import { CATEGORIES, getPublicCategories } from "../config/complaint-routing.js"
+import { getPublicCategories } from "../config/complaint-routing.js"
 
 export const listCategories = (req, res) => {
-    getPublicCategories();
+    const categories = getPublicCategories();
 
     res.status(200).json({
         status: "ok",
         message: "...",
         data: {
-            data: CATEGORIES
+            data: categories
         }
     })
 };
