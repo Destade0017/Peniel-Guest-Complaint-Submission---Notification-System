@@ -1,5 +1,9 @@
-import "dotenv/config";
+import dotenv from "dotenv";
 import { z } from "zod";
+
+if (process.env.NODE_ENV !== "test") {
+  dotenv.config();
+}
 
 const emailListSchema = z
   .string()
