@@ -1,34 +1,35 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
+import { env } from "./config/env.js";
+import { requestIdMiddleware } from "./middlewares/requestId.js";
+import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
+import healthRouter from "./routes/health.routes.js";
 import complaintRouter from "./routes/complaintsRoute.js";
 
-const app = express();
+export function createApp() {
+  const app = express();
 
-//middlewares
-app.use(helmet());
-app.use(cors({
-    origin: process.env.CLIENT_ORIGIN
-}));
-app.use(express.json({
-    limit: "16kb"
-}));
+  app.set("trust proxy", 1);
 
-//basic app routes
-app.get("/", (req, res) => {
-    res.send("API is running!!!")
-});
-
-//basic health check route
-app.get("/health", (req, res) => {
-    res.status(200).json({
-        status: "ok",
-        message: "APP is healthy and running smoothly!",
-        timestamp: new Date(),
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: env.CLIENT_ORIGIN,
+      methods: ["GET", "POST", "OPTIONS"],
     })
-})
+  );
+  app.use(express.json({ limit: "16kb" }));
+  app.use(requestIdMiddleware);
 
-//app routes 
-app.use("/api/v1/complaints", complaintRouter);
+  app.use(healthRouter);
+  app.use("/api/v1/complaints", complaintRouter);
 
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}
+
+const app = createApp();
 export default app;

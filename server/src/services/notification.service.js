@@ -1,0 +1,137 @@
+import prisma from "../db/prisma.js";
+import { env } from "../config/env.js";
+import { buildComplaintEmail } from "../email/complaint-email.template.js";
+import { sendResendEmail } from "../email/resend.client.js";
+import { logger } from "../utils/logger.js";
+
+/**
+ * Compute bounded exponential backoff in milliseconds (e.g. 15s, 30s, 60s, 120s, capped at 10m).
+ */
+export function computeRetryDelayMs(attempts) {
+  const baseMs = 15_000;
+  const maxMs = 10 * 60_000;
+  return Math.min(baseMs * 2 ** Math.max(0, attempts - 1), maxMs);
+}
+
+/**
+ * Normalize and deduplicate recipient snapshots, ensuring `to` is never duplicated in `cc`.
+ */
+export function normalizeRecipientSnapshot(toEmail, ccEmails = []) {
+  const to = String(toEmail || "").trim().toLowerCase();
+  const cc = [
+    ...new Set(
+      (Array.isArray(ccEmails) ? ccEmails : [])
+        .map((email) => String(email || "").trim().toLowerCase())
+        .filter(Boolean)
+    ),
+  ].filter((email) => email !== to);
+
+  return { to, cc };
+}
+
+/**
+ * Deliver a claimed notification using its stored recipient snapshots.
+ */
+export async function deliverNotification(
+  notification,
+  {
+    sendEmail = sendResendEmail,
+    maxAttempts = env.NOTIFICATION_MAX_ATTEMPTS,
+    now = () => new Date(),
+  } = {}
+) {
+  const { complaint } = notification;
+  const { to, cc } = normalizeRecipientSnapshot(notification.toEmail, notification.ccEmails);
+
+  if (!to) {
+    const updated = await prisma.notification.update({
+      where: { id: notification.id },
+      data: {
+        status: "FAILED",
+        nextAttemptAt: null,
+        lastErrorCode: "INVALID_RECIPIENT_SNAPSHOT",
+        lastErrorMessage: "Primary recipient email is missing.",
+      },
+    });
+    logger.error("notification_failed", {
+      notificationId: notification.id,
+      reference: complaint.reference,
+      errorCode: "INVALID_RECIPIENT_SNAPSHOT",
+    });
+    return updated;
+  }
+
+  const { subject, html, text } = buildComplaintEmail(complaint);
+  const idempotencyKey = `peniel-notification-${notification.id}`;
+
+  const result = await sendEmail({
+    to,
+    cc,
+    subject,
+    html,
+    text,
+    idempotencyKey,
+  });
+
+  if (result.ok) {
+    const updated = await prisma.notification.update({
+      where: { id: notification.id },
+      data: {
+        status: "SENT",
+        providerMessageId: result.providerMessageId,
+        sentAt: now(),
+        nextAttemptAt: null,
+        lastErrorCode: null,
+        lastErrorMessage: null,
+      },
+    });
+    logger.info("notification_sent", {
+      notificationId: notification.id,
+      reference: complaint.reference,
+      providerMessageId: result.providerMessageId,
+      attempts: notification.attempts,
+    });
+    return updated;
+  }
+
+  const shouldRetry = Boolean(result.retryable) && notification.attempts < maxAttempts;
+
+  if (shouldRetry) {
+    const delayMs = computeRetryDelayMs(notification.attempts);
+    const nextAttemptAt = new Date(now().getTime() + delayMs);
+    const updated = await prisma.notification.update({
+      where: { id: notification.id },
+      data: {
+        status: "PENDING",
+        nextAttemptAt,
+        lastErrorCode: result.errorCode || "PROVIDER_ERROR",
+        lastErrorMessage: result.errorMessage || "Temporary email delivery failure.",
+      },
+    });
+    logger.warn("notification_retry_scheduled", {
+      notificationId: notification.id,
+      reference: complaint.reference,
+      attempts: notification.attempts,
+      nextAttemptAt: nextAttemptAt.toISOString(),
+      errorCode: result.errorCode,
+    });
+    return updated;
+  }
+
+  const updated = await prisma.notification.update({
+    where: { id: notification.id },
+    data: {
+      status: "FAILED",
+      nextAttemptAt: null,
+      lastErrorCode: result.errorCode || "PROVIDER_ERROR",
+      lastErrorMessage: result.errorMessage || "Email delivery failed permanently.",
+    },
+  });
+  logger.error("notification_failed", {
+    notificationId: notification.id,
+    reference: complaint.reference,
+    attempts: notification.attempts,
+    errorCode: result.errorCode,
+  });
+  return updated;
+}

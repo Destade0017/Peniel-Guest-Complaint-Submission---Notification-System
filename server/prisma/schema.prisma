@@ -34,6 +34,8 @@ model Notification {
   id                String             @id @default(uuid())
   complaintId       String
   complaint         Complaint          @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  toEmail           String
+  ccEmails          String[]
   status            NotificationStatus @default(PENDING)
   attempts          Int                @default(0)
   nextAttemptAt     DateTime?

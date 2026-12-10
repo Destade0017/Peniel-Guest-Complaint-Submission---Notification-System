@@ -1,9 +1,17 @@
 import rateLimit from "express-rate-limit";
+import { env } from "../config/env.js";
 
-export const complaintRateLimitter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 10,
+export function createComplaintRateLimiter(options = {}) {
+  return rateLimit({
+    windowMs: options.windowMs ?? env.RATE_LIMIT_WINDOW_MS,
+    limit: options.limit ?? env.RATE_LIMIT_MAX_REQUESTS,
     standardHeaders: true,
     legacyHeaders: false,
-    message: "Too many submissions, Please wait a moment and try again."
-})
+    skip: options.skip ?? (() => env.NODE_ENV === "test"),
+    message: {
+      message: "Too many submissions. Please wait a moment and try again.",
+    },
+  });
+}
+
+export const complaintRateLimitter = createComplaintRateLimiter();
