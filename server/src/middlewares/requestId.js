@@ -21,6 +21,6 @@ export function requestIdMiddleware(req, res, next) {
       durationMs: Date.now() - startedAt,
     });
   });
-
+  
   next();
 }
