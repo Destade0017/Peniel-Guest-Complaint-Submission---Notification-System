@@ -39,16 +39,21 @@ export const createComplaint = async (req, res) => {
                 category,
                 subject,
                 description,
-                referenceNumber: generateComplaintReference(),
-                departmentId: resolvedRoute.departmentId
+                reference: generateComplaintReference(),
+                departmentKey: resolvedRoute.departmentKey,
+                notifications: {
+                    create: {},
+                }
             }
         })
 
         res.status(201).json({
             status: "success",
-            message: "Complaint created successfully",
-            data: complaint
-        })
+            message: "Complaint submitted successfully",
+            data: {
+                reference: complaint.reference,
+            },
+        });
     } catch (error) {
         console.error("Failed to create complaint:", error.message)
         return res.status(500).json({
