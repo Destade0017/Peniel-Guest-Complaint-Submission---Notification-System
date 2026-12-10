@@ -40,22 +40,20 @@ Excluded:
 - AI classification or AI-generated replies.
 - Multi-property or multi-tenant support.
 
-## Recommended stack
+## Implemented stack
 
 | Layer | Choice | Reason |
 |---|---|---|
-| Frontend | React + Vite + TypeScript | Small, fast public form; separate from API |
-| Styling | Tailwind CSS | Consistent responsive UI without a large component framework |
-| Backend | Node.js 24 LTS + Express 5 + TypeScript | Familiar, maintainable API; Node 24 is an LTS line |
-| Validation | Zod | One explicit schema for request validation |
-| Database | PostgreSQL | Reliable relational storage for complaints, routing, and delivery records |
-| ORM | Prisma ORM 7 | Typed database access and migrations; use stable v7, not v8 release candidate |
-| Email | Resend official Node.js SDK | Transactional email API with clear delivery errors |
-| Testing | Vitest + Supertest | Unit and HTTP integration tests |
-| Frontend tests | React Testing Library | Verify form behaviour and confirmation |
-| Hosting | Vercel (frontend) + Render (API) + managed PostgreSQL (Neon or Render) | Straightforward deployment separation |
-
-Use a currently supported Node.js LTS release. As of December 2026, Node 26 is Active LTS and Node 24 is Maintenance LTS; Node 24 is selected here for ecosystem maturity and broad compatibility. Re-check the official schedule when implementation begins.
+| Frontend | React + Vite + JavaScript (JSX) | Small, fast public form; separate from API |
+| Styling | Tailwind CSS v4 | Consistent responsive UI without a large component framework |
+| Backend | Node.js 26.12.1 + Express 5 + JavaScript ES Modules | Familiar, maintainable API on Active LTS |
+| Validation | Zod | Explicit runtime schemas for env config and request validation |
+| Database | PostgreSQL | Reliable relational storage for complaints and notification outbox records |
+| ORM | Prisma ORM 7 (`@prisma/adapter-pg`) | Typed database access and SQL migrations |
+| Email | Resend official Node.js SDK | Transactional email API with idempotency and structured errors |
+| Testing | Vitest + Supertest | Unit and HTTP/DB integration tests |
+| Frontend tests | Vitest + React Testing Library | Verify form behaviour, validation, and confirmation states |
+| Hosting | Vercel (frontend) + Render (API + worker) + managed PostgreSQL (Neon or Render) | Straightforward deployment separation |
 
 ## Repository structure
 
@@ -81,12 +79,52 @@ The exact folder structure may be refined during project setup, but keep fronten
 ## Local setup
 
 Prerequisites:
-- Node.js 24 LTS (or another supported LTS confirmed against dependencies).
+- Node.js 26 LTS (`>=26.0.0`).
 - npm.
-- PostgreSQL database.
-- Resend account/API key for real email delivery.
+- Local PostgreSQL database (plus a separate test database for integration tests).
+- Resend API key for real email delivery (optional for local API/UI testing; required in production).
 
-Once the application has been scaffolded, document exact commands in this section. Do not invent commands before package scripts exist.
+### 1. Backend (`server/`)
+
+```bash
+cd server
+cp .env.example .env   # Fill in DATABASE_URL, CLIENT_ORIGIN, EMAIL_FROM, MANAGEMENT_CC_EMAILS
+npm install
+npx prisma migrate dev
+npx prisma generate
+npm run dev
+```
+
+Run backend tests (against your test PostgreSQL database):
+
+```bash
+cd server
+DATABASE_URL="postgresql://USER@localhost:5435/peniel_complaints_test?schema=public" npm test
+```
+
+### 2. Frontend (`client/`)
+
+```bash
+cd client
+cp .env.example .env   # Set VITE_API_BASE_URL (default http://localhost:5004)
+npm install
+npm run dev
+```
+
+Run frontend tests and production build:
+
+```bash
+cd client
+npm test
+npm run build
+```
+
+## Deployment
+
+- **Database:** Provision managed PostgreSQL (Neon or Render PostgreSQL) and copy the connection string into `DATABASE_URL`.
+- **Backend (Render):** Use the included `render.yaml` blueprint (root directory: `server`, build: `npm ci && npx prisma generate`, pre-deploy: `npx prisma migrate deploy`, start: `npm start`, health check: `/api/v1/health`). Use an **always-on** instance plan so the in-process notification worker stays active for retries. Configure `NODE_ENV=production`, `CLIENT_ORIGIN`, `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `MANAGEMENT_CC_EMAILS`, and real `DEPT_*_EMAIL` / `DEPT_*_HEAD_EMAIL` addresses in Render environment secrets.
+- **Frontend (Vercel):** Deploy `client/` (using `client/vercel.json`) with `VITE_API_BASE_URL` pointing to the deployed Render API URL.
+- **Email (Resend):** Verify Peniel's production sender domain in Resend and run one end-to-end smoke test to Peniel-approved internal addresses before launch.
 
 ## Environment variables
 

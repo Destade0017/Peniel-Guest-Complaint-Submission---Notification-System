@@ -1,0 +1,55 @@
+services:
+  - type: web
+    name: peniel-complaints-api
+    runtime: node
+    rootDir: server
+    plan: starter # Always-on plan required so the in-process notification worker stays running
+    buildCommand: npm ci && npx prisma generate
+    preDeployCommand: npx prisma migrate deploy
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: EMAIL_TIMEZONE
+        value: Africa/Lagos
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: MANAGEMENT_CC_EMAILS
+        sync: false
+      - key: DEPT_MAINTENANCE_EMAIL
+        sync: false
+      - key: DEPT_MAINTENANCE_HEAD_EMAIL
+        sync: false
+      - key: DEPT_HOUSEKEEPING_EMAIL
+        sync: false
+      - key: DEPT_HOUSEKEEPING_HEAD_EMAIL
+        sync: false
+      - key: DEPT_RESERVATIONS_EMAIL
+        sync: false
+      - key: DEPT_RESERVATIONS_HEAD_EMAIL
+        sync: false
+      - key: DEPT_FINANCE_EMAIL
+        sync: false
+      - key: DEPT_FINANCE_HEAD_EMAIL
+        sync: false
+      - key: DEPT_OPERATIONS_EMAIL
+        sync: false
+      - key: DEPT_OPERATIONS_HEAD_EMAIL
+        sync: false
+      - key: DEPT_SECURITY_EMAIL
+        sync: false
+      - key: DEPT_SECURITY_HEAD_EMAIL
+        sync: false
+      - key: DEPT_FACILITIES_EMAIL
+        sync: false
+      - key: DEPT_FACILITIES_HEAD_EMAIL
+        sync: false
