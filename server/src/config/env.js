@@ -39,7 +39,22 @@ const envSchema = z
     DATABASE_URL: z.string().trim().min(1, "DATABASE_URL is required"),
     RESEND_API_KEY: z.string().trim().optional().default(""),
     EMAIL_FROM: z.string().trim().min(1, "EMAIL_FROM is required"),
-    EMAIL_TIMEZONE: z.string().trim().min(1).default("Africa/Lagos"),
+    EMAIL_TIMEZONE: z
+      .string()
+      .trim()
+      .min(1)
+      .default("Africa/Lagos")
+      .refine(
+        (tz) => {
+          try {
+            Intl.DateTimeFormat("en-GB", { timeZone: tz });
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        { message: "EMAIL_TIMEZONE must be a valid IANA timezone (e.g. Africa/Lagos)" }
+      ),
     MANAGEMENT_CC_EMAILS: emailListSchema,
     WORKER_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).max(300000).default(10000),
     NOTIFICATION_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
