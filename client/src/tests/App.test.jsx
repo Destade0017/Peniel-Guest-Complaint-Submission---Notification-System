@@ -53,7 +53,8 @@ describe("Peniel Guest Complaint Frontend", () => {
     render(<App />);
 
     await screen.findByRole("option", { name: "Maintenance / Electrical" });
-    await user.click(screen.getByRole("button", { name: /Submit Complaint/i }));
+    const submitBtns = screen.getAllByRole("button", { name: /Submit Complaint/i });
+    await user.click(submitBtns[submitBtns.length - 1]);
 
     expect(await screen.findByText(/Full name must be at least 2 characters/i)).toBeInTheDocument();
     expect(screen.getByText(/Enter a valid email address/i)).toBeInTheDocument();
@@ -89,8 +90,8 @@ describe("Peniel Guest Complaint Frontend", () => {
       "The bedroom air conditioner turns on but blows warm air."
     );
 
-    const submitBtn = screen.getByRole("button", { name: /Submit Complaint/i });
-    await user.click(submitBtn);
+    const submitBtns = screen.getAllByRole("button", { name: /Submit Complaint/i });
+    await user.click(submitBtns[submitBtns.length - 1]);
 
     expect(screen.getByRole("button", { name: /Submitting complaint/i })).toBeDisabled();
 
@@ -138,7 +139,8 @@ describe("Peniel Guest Complaint Frontend", () => {
       "The bedroom air conditioner turns on but blows warm air."
     );
 
-    await user.click(screen.getByRole("button", { name: /Submit Complaint/i }));
+    const submitBtns = screen.getAllByRole("button", { name: /Submit Complaint/i });
+    await user.click(submitBtns[submitBtns.length - 1]);
 
     expect(await screen.findByText(/Something went wrong. Please try again./i)).toBeInTheDocument();
     expect(screen.queryByTestId("complaint-reference")).not.toBeInTheDocument();

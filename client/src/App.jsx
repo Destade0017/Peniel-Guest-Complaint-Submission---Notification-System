@@ -9,6 +9,26 @@ import { StaffComplaintDetailPage } from "./pages/StaffComplaintDetailPage.jsx";
 
 const STAFF_TOKEN_KEY = "peniel_staff_token";
 
+function getStoredToken() {
+  try {
+    return window.localStorage?.getItem(STAFF_TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function setStoredToken(token) {
+  try {
+    if (token) {
+      window.localStorage?.setItem(STAFF_TOKEN_KEY, token);
+    } else {
+      window.localStorage?.removeItem(STAFF_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
 function getRouteFromLocation() {
   const path = window.location.pathname;
   const params = new URLSearchParams(window.location.search);
@@ -22,7 +42,7 @@ export default function App() {
   const [categoriesError, setCategoriesError] = useState("");
   const [submissionResult, setSubmissionResult] = useState(null);
 
-  const [staffToken, setStaffToken] = useState(() => localStorage.getItem(STAFF_TOKEN_KEY) || "");
+  const [staffToken, setStaffToken] = useState(getStoredToken);
   const [staffUser, setStaffUser] = useState(null);
   const [selectedComplaintId, setSelectedComplaintId] = useState("");
 
@@ -63,14 +83,14 @@ export default function App() {
     fetchStaffMe(staffToken)
       .then((user) => setStaffUser(user))
       .catch(() => {
-        localStorage.removeItem(STAFF_TOKEN_KEY);
+        setStoredToken("");
         setStaffToken("");
         setStaffUser(null);
       });
   }, [staffToken]);
 
   function handleStaffLogin({ token, user }) {
-    localStorage.setItem(STAFF_TOKEN_KEY, token);
+    setStoredToken(token);
     setStaffToken(token);
     setStaffUser(user);
     setSelectedComplaintId("");
@@ -78,7 +98,7 @@ export default function App() {
   }
 
   function handleStaffLogout() {
-    localStorage.removeItem(STAFF_TOKEN_KEY);
+    setStoredToken("");
     setStaffToken("");
     setStaffUser(null);
     setSelectedComplaintId("");
