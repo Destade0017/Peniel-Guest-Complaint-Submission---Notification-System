@@ -19,7 +19,7 @@ export function createApp() {
   app.use(
     cors({
       origin: env.CLIENT_ORIGIN,
-      methods: ["GET", "POST", "OPTIONS"],
+      methods: ["GET", "POST", "PATCH", "OPTIONS"],
     })
   );
   app.use(express.json({ limit: "16kb" }));

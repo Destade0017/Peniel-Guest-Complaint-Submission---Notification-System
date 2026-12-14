@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { pathToFileURL } from "node:url";
 import bcrypt from "bcryptjs";
 import prisma from "../src/db/prisma.js";
 import { DEPARTMENTS } from "../src/config/complaint-routing.js";
@@ -77,7 +78,7 @@ export async function seedStaffAccounts({
   }));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   seedStaffAccounts()
     .then((list) => {
       console.log(`Seeded ${list.length} staff accounts.`);
