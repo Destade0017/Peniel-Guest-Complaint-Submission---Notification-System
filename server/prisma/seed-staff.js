@@ -2,44 +2,74 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import prisma from "../src/db/prisma.js";
 import { DEPARTMENTS } from "../src/config/complaint-routing.js";
+import { validatePasswordPolicy } from "../src/utils/password-policy.js";
 
-const DEFAULT_DEV_PASSWORD = process.env.SEED_STAFF_PASSWORD || "PenielStaff2026!";
+const ACCOUNT_DEFINITIONS = [
+  {
+    key: "MANAGEMENT",
+    envVar: "SEED_PASSWORD_MANAGEMENT",
+    email: "management@peniel.example",
+    role: "MANAGEMENT",
+    departmentKey: null,
+    displayName: "Peniel Management",
+  },
+  ...Object.entries(DEPARTMENTS).map(([key, dept]) => ({
+    key,
+    envVar: `SEED_PASSWORD_${key}`,
+    email: `${key.toLowerCase()}@peniel.example`,
+    role: "DEPARTMENT",
+    departmentKey: key,
+    displayName: `${dept.name} Department`,
+  })),
+];
 
-export async function seedStaffAccounts({ password = DEFAULT_DEV_PASSWORD } = {}) {
-  const passwordHash = await bcrypt.hash(password, 10);
+export async function seedStaffAccounts({
+  envMap = process.env,
+  nodeEnv = envMap.NODE_ENV || "development",
+  password,
+} = {}) {
+  const isProduction = nodeEnv === "production";
+  const sharedDevPassword = password || envMap.SEED_STAFF_PASSWORD || (!isProduction ? "PenielStaff2026!" : "");
 
-  const accounts = [
-    {
-      email: "management@peniel.example",
-      role: "MANAGEMENT",
-      departmentKey: null,
-      displayName: "Peniel Management",
-    },
-    ...Object.entries(DEPARTMENTS).map(([key, dept]) => ({
-      email: `${key.toLowerCase()}@peniel.example`,
-      role: "DEPARTMENT",
-      departmentKey: key,
-      displayName: `${dept.name} Department`,
-    })),
-  ];
+  const resolvedAccounts = ACCOUNT_DEFINITIONS.map((def) => {
+    const rawPassword = envMap[def.envVar] || (!isProduction ? sharedDevPassword : "");
 
-  for (const acc of accounts) {
+    if (!rawPassword) {
+      throw new Error(
+        `Missing required initial password for ${def.key} (${def.envVar}) in ${nodeEnv} environment.`
+      );
+    }
+
+    const policy = validatePasswordPolicy(rawPassword);
+    if (!policy.valid) {
+      throw new Error(`Invalid initial password for ${def.key} (${def.envVar}): ${policy.message}`);
+    }
+
+    return {
+      ...def,
+      rawPassword,
+    };
+  });
+
+  for (const acc of resolvedAccounts) {
+    const passwordHash = await bcrypt.hash(acc.rawPassword, 10);
+
+    // Idempotent upsert: never overwrite existing passwordHash, isActive, or account settings on rerun
     await prisma.staffAccount.upsert({
       where: { email: acc.email },
-      update: {
+      update: {},
+      create: {
+        email: acc.email,
+        passwordHash,
         role: acc.role,
         departmentKey: acc.departmentKey,
         displayName: acc.displayName,
         isActive: true,
       },
-      create: {
-        ...acc,
-        passwordHash,
-      },
     });
   }
 
-  return accounts.map(({ email, role, departmentKey, displayName }) => ({
+  return resolvedAccounts.map(({ email, role, departmentKey, displayName }) => ({
     email,
     role,
     departmentKey,
@@ -51,6 +81,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   seedStaffAccounts()
     .then((list) => {
       console.log(`Seeded ${list.length} staff accounts.`);
+    })
+    .catch((err) => {
+      console.error(err.message);
+      process.exitCode = 1;
     })
     .finally(() => prisma.$disconnect());
 }

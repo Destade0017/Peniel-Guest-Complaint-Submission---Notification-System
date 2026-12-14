@@ -1,4 +1,4 @@
-import { loginStaff } from "../services/auth.service.js";
+import { changeStaffPassword, loginStaff } from "../services/auth.service.js";
 
 export async function login(req, res) {
   const result = await loginStaff(req.body);
@@ -7,4 +7,9 @@ export async function login(req, res) {
 
 export async function me(req, res) {
   res.status(200).json({ data: req.user });
+}
+
+export async function changePassword(req, res) {
+  const result = await changeStaffPassword(req.user.id, req.body);
+  res.status(200).json(result);
 }

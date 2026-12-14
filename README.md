@@ -121,6 +121,7 @@ npm run build
 ## Deployment
 
 - **Database:** Provision managed PostgreSQL (Neon or Render PostgreSQL) and copy the connection string into `DATABASE_URL`.
+- **Staff Accounts:** Provision the 8 shared staff accounts (`management@peniel.example` and `<department>@peniel.example` for `maintenance`, `housekeeping`, `reservations`, `finance`, `operations`, `security`, `facilities`) using `npm run prisma:seed` inside `server/`. In `NODE_ENV=production`, all 8 `SEED_PASSWORD_*` variables are required and must meet the password policy (min 12 chars, upper/lower/number/special). Because these are shared departmental accounts, changing a password via `POST /api/v1/auth/change-password` updates access for everyone using that account.
 - **Backend (Render):** Use the included `render.yaml` blueprint (root directory: `server`, build: `npm ci && npx prisma generate`, pre-deploy: `npx prisma migrate deploy`, start: `npm start`, health check: `/api/v1/health`). Use an **always-on** instance plan so the in-process notification worker stays active for retries. Configure `NODE_ENV=production`, `CLIENT_ORIGIN`, `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `MANAGEMENT_CC_EMAILS`, and real `DEPT_*_EMAIL` / `DEPT_*_HEAD_EMAIL` addresses in Render environment secrets.
 - **Frontend (Vercel):** Deploy `client/` (using `client/vercel.json`) with `VITE_API_BASE_URL` pointing to the deployed Render API URL.
 - **Email (Resend):** Verify Peniel's production sender domain in Resend and run one end-to-end smoke test to Peniel-approved internal addresses before launch.

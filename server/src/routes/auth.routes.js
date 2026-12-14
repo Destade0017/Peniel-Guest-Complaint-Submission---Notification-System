@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { login, me } from "../controllers/auth.controller.js";
+import { changePassword, login, me } from "../controllers/auth.controller.js";
 import { requireAuth } from "../middlewares/auth.js";
 import { createComplaintRateLimiter } from "../middlewares/rateLimitter.js";
 
@@ -12,5 +12,6 @@ const authRateLimiter = createComplaintRateLimiter({
 
 router.post("/login", authRateLimiter, login);
 router.get("/me", requireAuth, me);
+router.post("/change-password", requireAuth, changePassword);
 
 export default router;

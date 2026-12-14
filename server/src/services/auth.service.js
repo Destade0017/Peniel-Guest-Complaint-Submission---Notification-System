@@ -4,6 +4,7 @@ import { z } from "zod";
 import prisma from "../db/prisma.js";
 import { env } from "../config/env.js";
 import { AppError } from "../utils/app-error.js";
+import { passwordPolicySchema } from "../utils/password-policy.js";
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address."),
@@ -47,4 +48,46 @@ export async function loginStaff(rawInput) {
       displayName: account.displayName,
     },
   };
+}
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required."),
+  newPassword: passwordPolicySchema,
+});
+
+export async function changeStaffPassword(accountId, rawInput) {
+  const parsed = changePasswordSchema.safeParse(rawInput ?? {});
+  if (!parsed.success) {
+    const errors = {};
+    for (const issue of parsed.error.issues) {
+      const field = issue.path[0] ? String(issue.path[0]) : "newPassword";
+      if (!errors[field]) errors[field] = issue.message;
+    }
+    throw new AppError("Please correct the highlighted fields.", 400, errors);
+  }
+
+  const { currentPassword, newPassword } = parsed.data;
+  if (currentPassword === newPassword) {
+    throw new AppError("New password must be different from your current password.", 400, {
+      newPassword: "New password must be different from your current password.",
+    });
+  }
+
+  const account = await prisma.staffAccount.findUnique({ where: { id: accountId } });
+  if (!account || !account.isActive) {
+    throw new AppError("Account not found or inactive.", 401);
+  }
+
+  const matches = await bcrypt.compare(currentPassword, account.passwordHash);
+  if (!matches) {
+    throw new AppError("Current password is incorrect.", 401);
+  }
+
+  const newHash = await bcrypt.hash(newPassword, 10);
+  await prisma.staffAccount.update({
+    where: { id: account.id },
+    data: { passwordHash: newHash },
+  });
+
+  return { message: "Password updated successfully." };
 }
