@@ -11,6 +11,10 @@ export function GuestTrackingPage({ initialToken = "" }) {
 
   useEffect(() => {
     if (!initialToken) return;
+    // Strip token from URL bar to prevent leakage via browser history or Referer headers
+    if (typeof window !== "undefined" && window.location.search.includes("token=")) {
+      window.history.replaceState({}, "", "/track");
+    }
     let cancelled = false;
     setLoading(true);
     setError("");

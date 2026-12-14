@@ -158,6 +158,14 @@ describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () =>
     expect(tokenTrack.body.data.updates).toHaveLength(1);
     expect(tokenTrack.body.data.departmentKey).toBeUndefined();
 
+    // Expired tracking token is rejected with 404
+    await prisma.complaint.update({
+      where: { id: complaintId },
+      data: { trackingTokenExpiresAt: new Date(Date.now() - 1000) },
+    });
+    const expiredTrack = await request(app).get(`/api/v1/tracking/token/${trackingToken}`);
+    expect(expiredTrack.status).toBe(404);
+
     // Guest Tracking Method 2: Manual reference + email
     const manualTrack = await request(app).post("/api/v1/tracking/lookup").send({
       reference,
