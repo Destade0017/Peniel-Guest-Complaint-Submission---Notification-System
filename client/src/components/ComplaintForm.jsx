@@ -66,7 +66,11 @@ export function ComplaintForm({ categories, categoriesLoading, categoriesError, 
       if (!reference) {
         throw new Error("Unexpected response from server.");
       }
-      onSuccess(reference);
+      onSuccess({
+        reference,
+        trackingToken: response?.data?.trackingToken || "",
+        trackingUrl: response?.data?.trackingUrl || "",
+      });
     } catch (error) {
       if (error instanceof ApiError) {
         setFormError(error.message);

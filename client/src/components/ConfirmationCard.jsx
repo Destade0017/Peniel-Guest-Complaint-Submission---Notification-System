@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export function ConfirmationCard({ reference, onSubmitAnother }) {
+export function ConfirmationCard({ reference, trackingUrl, onTrackNow, onSubmitAnother }) {
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -38,7 +38,8 @@ export function ConfirmationCard({ reference, onSubmitAnother }) {
         </h2>
         <p className="mt-2 text-sm text-slate-600 sm:text-base">
           Thank you for letting us know. Peniel Serviced Apartments has received your
-          complaint and routed it to the appropriate team.
+          complaint, routed it to the responsible team, and sent a confirmation with your
+          tracking link to your email.
         </p>
       </div>
 
@@ -61,16 +62,20 @@ export function ConfirmationCard({ reference, onSubmitAnother }) {
         </button>
       </div>
 
-      <p className="mt-5 text-center text-sm text-slate-600">
-        Please keep this reference number for your records in case you need to follow up
-        with our front desk.
-      </p>
-
-      <div className="mt-6 text-center">
+      <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+        {trackingUrl && (
+          <button
+            type="button"
+            onClick={onTrackNow}
+            className="inline-flex justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
+          >
+            Track Complaint Status
+          </button>
+        )}
         <button
           type="button"
           onClick={onSubmitAnother}
-          className="inline-flex w-full justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 sm:w-auto"
+          className="inline-flex justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
         >
           Submit another complaint
         </button>
