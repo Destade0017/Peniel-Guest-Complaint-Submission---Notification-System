@@ -34,6 +34,8 @@ describe("Notification outbox & worker integration tests", () => {
   it("delivers notification using stored snapshots, omits Reply-To, and marks SENT", async () => {
     const res = await request(app).post("/api/v1/complaints").send(validPayload);
     expect(res.status).toBe(201);
+    // Isolate single INTERNAL_NEW_COMPLAINT notification for retry test
+    await prisma.notification.deleteMany({ where: { type: "GUEST_CONFIRMATION" } });
 
     const sendEmail = vi.fn().mockResolvedValue({
       ok: true,
@@ -64,6 +66,8 @@ describe("Notification outbox & worker integration tests", () => {
   it("keeps complaint saved and schedules bounded retries on transient provider failure, then marks FAILED", async () => {
     const res = await request(app).post("/api/v1/complaints").send(validPayload);
     expect(res.status).toBe(201);
+    // Isolate single INTERNAL_NEW_COMPLAINT notification for retry test
+    await prisma.notification.deleteMany({ where: { type: "GUEST_CONFIRMATION" } });
 
     const failingSend = vi.fn().mockResolvedValue({
       ok: false,
@@ -105,6 +109,8 @@ describe("Notification outbox & worker integration tests", () => {
   it("immediately marks non-retryable provider errors as FAILED without retrying", async () => {
     const res = await request(app).post("/api/v1/complaints").send(validPayload);
     expect(res.status).toBe(201);
+    // Isolate single INTERNAL_NEW_COMPLAINT notification for retry test
+    await prisma.notification.deleteMany({ where: { type: "GUEST_CONFIRMATION" } });
 
     const authErrorSend = vi.fn().mockResolvedValue({
       ok: false,
@@ -125,6 +131,8 @@ describe("Notification outbox & worker integration tests", () => {
   it("prevents duplicate claiming when two workers poll concurrently", async () => {
     const res = await request(app).post("/api/v1/complaints").send(validPayload);
     expect(res.status).toBe(201);
+    // Isolate single INTERNAL_NEW_COMPLAINT notification for retry test
+    await prisma.notification.deleteMany({ where: { type: "GUEST_CONFIRMATION" } });
 
     const [claimA, claimB] = await Promise.all([
       claimNextNotification(),

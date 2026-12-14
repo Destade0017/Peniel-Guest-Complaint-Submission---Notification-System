@@ -1,44 +1,43 @@
-# Peniel Guest Complaint Submission & Notification System
+# Peniel Guest Complaint Management System
 
-A lightweight guest-facing complaint form for Peniel Serviced Apartments. Guests submit a complaint once; the backend stores it and routes an email notification to the responsible department, that department's head, and Peniel management.
+A guest-facing complaint submission, tracking, and staff resolution system for Peniel Serviced Apartments. Guests submit a complaint once, receive a unique reference and secure tracking link, and can follow progress until resolution. Authorized Peniel department staff and management log in to manage, update, resolve, and close complaints.
 
 ## Product objective
 
-Make it easy for guests to report service issues and ensure the right Peniel people are notified without manual forwarding.
+Make it easy for guests to report service issues, track progress transparently, and ensure the right Peniel department is notified and accountable for resolution.
 
 ## MVP behaviour
 
-1. A guest opens the public complaint form.
-2. The guest provides all required details and selects a complaint category.
-3. The backend validates the submission, generates a unique reference, and saves the complaint.
-4. The backend resolves the category to a configured department.
-5. The system emails the department as the primary recipient and CCs the department head and management.
-6. The website displays a successful submission confirmation and reference number.
-
-**The guest does not receive an email.** Confirmation is shown on the website only.
+1. A guest opens the public complaint form and submits all required details with a category.
+2. The backend validates the submission, generates a unique reference and secure tracking token, and saves the complaint with status `SUBMITTED`.
+3. The backend resolves the category to a configured department and queues:
+   - An internal email to the department (`To`) with the department head and management (`CC`).
+   - A guest confirmation email containing the reference number and a secure tracking link.
+4. The website displays confirmation with the reference number and tracking link.
+5. Guests can track their complaint via the **secure tracking link** or **manual lookup** (reference + email verification).
+6. Authorized department staff and management log in to view complaints, add guest-facing progress updates, and transition statuses (`SUBMITTED` -> `IN_PROGRESS` -> `RESOLVED` -> `CLOSED`).
+7. Meaningful status changes, progress updates, resolution, and closure queue asynchronous guest email notifications.
 
 ## MVP boundaries
 
 Included:
-- Public complaint form.
+- Public complaint form (no guest account required).
 - Required guest name, apartment/room number, phone, email, category, subject, and description.
-- The nine proposed complaint categories in `docs/PRD.md`.
-- Server-side validation, database persistence, unique reference number.
-- Configurable department routing and recipient addresses.
-- Email notification to department + department head + management.
-- Website success and error states.
-- Basic spam/rate protection, logging, tests, and deployment configuration.
+- Nine configurable complaint categories and centralized server-side department routing.
+- Four complaint statuses (`SUBMITTED`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`) with status history.
+- Guest complaint tracking via secure high-entropy token link and manual reference + email lookup.
+- Shared departmental and management staff accounts with JWT authentication and RBAC.
+- Department dashboard (isolated to own department) and Management dashboard (all departments).
+- Guest-facing progress updates and resolution notes.
+- Asynchronous Resend email notifications (department/management alerts + guest confirmation, updates, resolution, closure).
+- Basic spam/rate protection, logging, automated tests, and deployment configuration.
 
 Excluded:
-- Guest accounts or authentication.
-- Staff accounts, admin dashboard, or internal portal.
-- Guest email acknowledgement.
+- Guest accounts or guest self-registration.
+- Individual staff accounts or public staff registration.
+- Guest-to-staff live chat, guest resolution approval, or reopening workflows.
 - Guest-selected urgency or automatic urgency classification.
-- Complaint status tracking, assignment workflow, escalation, analytics, reports.
-- File uploads and attachments.
-- WhatsApp/SMS notifications.
-- AI classification or AI-generated replies.
-- Multi-property or multi-tenant support.
+- Analytics dashboards, AI classification, file uploads, SMS/WhatsApp, or multi-property support.
 
 ## Implemented stack
 

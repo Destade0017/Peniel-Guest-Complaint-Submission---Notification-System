@@ -61,6 +61,13 @@ const envSchema = z
     NOTIFICATION_LEASE_MS: z.coerce.number().int().min(10000).max(600000).default(60000),
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
     RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).default(10),
+    JWT_SECRET: z
+      .string()
+      .trim()
+      .min(16, "JWT_SECRET must be at least 16 characters")
+      .default("dev-only-jwt-secret-change-in-production"),
+    JWT_EXPIRES_IN: z.string().trim().min(1).default("12h"),
+    TRACKING_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(90),
 
     // Optional per-department overrides (fall back to .example placeholders in non-production)
     DEPT_MAINTENANCE_EMAIL: optionalEmailSchema,
@@ -84,6 +91,16 @@ const envSchema = z
         code: "custom",
         path: ["RESEND_API_KEY"],
         message: "RESEND_API_KEY is required in production",
+      });
+    }
+    if (
+      data.NODE_ENV === "production" &&
+      data.JWT_SECRET === "dev-only-jwt-secret-change-in-production"
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["JWT_SECRET"],
+        message: "JWT_SECRET must be set to a strong secret in production",
       });
     }
   });

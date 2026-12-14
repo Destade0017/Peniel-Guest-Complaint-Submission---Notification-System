@@ -64,8 +64,11 @@ describe("Complaint API integration tests", () => {
     expect(complaints[0].departmentKey).toBe("MAINTENANCE");
     expect(complaints[0].reference).toBe(res.body.data.reference);
 
-    expect(complaints[0].notifications).toHaveLength(1);
-    const notif = complaints[0].notifications[0];
+    expect(complaints[0].notifications).toHaveLength(2);
+    const notif = complaints[0].notifications.find(
+      (n) => n.type === "INTERNAL_NEW_COMPLAINT"
+    );
+    expect(notif).toBeDefined();
     expect(notif.status).toBe("PENDING");
     expect(notif.attempts).toBe(0);
     expect(notif.toEmail).toBe(DEPARTMENTS.MAINTENANCE.email);

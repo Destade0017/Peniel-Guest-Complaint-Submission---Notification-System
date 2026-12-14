@@ -1,6 +1,6 @@
 import prisma from "../db/prisma.js";
 import { env } from "../config/env.js";
-import { buildComplaintEmail } from "../email/complaint-email.template.js";
+import { buildNotificationEmail } from "../email/complaint-email.template.js";
 import { sendResendEmail } from "../email/resend.client.js";
 import { logger } from "../utils/logger.js";
 
@@ -61,7 +61,7 @@ export async function deliverNotification(
     return updated;
   }
 
-  const { subject, html, text } = buildComplaintEmail(complaint);
+  const { subject, html, text } = buildNotificationEmail(notification);
   const idempotencyKey = `peniel-notification-${notification.id}`;
 
   const result = await sendEmail({

@@ -16,6 +16,7 @@ export default defineConfig({
       EMAIL_FROM: "Peniel Guest Support <complaints@example.com>",
       EMAIL_TIMEZONE: "Africa/Lagos",
       MANAGEMENT_CC_EMAILS: "management@example.com",
+      JWT_SECRET: "test-jwt-secret-key-for-vitest-suite",
     },
   },
 });

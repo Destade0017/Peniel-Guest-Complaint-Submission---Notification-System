@@ -2,6 +2,7 @@ import { resolveRouting } from "../config/complaint-routing.js";
 import { validateComplaintInput } from "../validators/complaint.schema.js";
 import { createComplaintWithNotification } from "../repositories/complaint.repository.js";
 import { generateComplaintReference } from "../utils/reference-number.js";
+import { buildTrackingUrl, generateTrackingToken } from "../utils/tracking-token.js";
 import { AppError } from "../utils/app-error.js";
 import { logger } from "../utils/logger.js";
 
@@ -14,13 +15,14 @@ export function registerNotificationTrigger(fn) {
 }
 
 /**
- * Validate, route, and persist a guest complaint with its outbox notification.
+ * Validate, route, and persist a guest complaint with its outbox notifications.
  */
 export async function submitComplaint(
   rawInput,
   {
     requestId,
     referenceGenerator = generateComplaintReference,
+    tokenGenerator = generateTrackingToken,
     persist = createComplaintWithNotification,
   } = {}
 ) {
@@ -37,6 +39,9 @@ export async function submitComplaint(
     });
   }
 
+  const { token, tokenHash, expiresAt } = tokenGenerator();
+  const trackingUrl = buildTrackingUrl(token);
+
   let saved = null;
   for (let attempt = 1; attempt <= MAX_REFERENCE_RETRIES; attempt += 1) {
     const reference = referenceGenerator();
@@ -44,6 +49,8 @@ export async function submitComplaint(
       saved = await persist({
         complaintData: {
           reference,
+          trackingTokenHash: tokenHash,
+          trackingTokenExpiresAt: expiresAt,
           guestName: data.guestName,
           roomNumber: data.roomNumber,
           phone: data.phone,
@@ -52,10 +59,15 @@ export async function submitComplaint(
           departmentKey: routing.departmentKey,
           subject: data.subject,
           description: data.description,
+          status: "SUBMITTED",
         },
-        notificationData: {
+        internalNotification: {
           toEmail: routing.to,
           ccEmails: routing.cc,
+        },
+        guestConfirmationNotification: {
+          toEmail: data.email,
+          payload: { trackingUrl },
         },
       });
       break;
@@ -91,5 +103,7 @@ export async function submitComplaint(
 
   return {
     reference: saved.complaint.reference,
+    trackingToken: token,
+    trackingUrl,
   };
 }

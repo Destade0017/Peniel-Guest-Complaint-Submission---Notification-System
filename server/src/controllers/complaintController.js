@@ -12,6 +12,8 @@ export const createComplaint = async (req, res) => {
     message: "Your complaint has been received.",
     data: {
       reference: result.reference,
+      trackingToken: result.trackingToken,
+      trackingUrl: result.trackingUrl,
     },
   });
 };

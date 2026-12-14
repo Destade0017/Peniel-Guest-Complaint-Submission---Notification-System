@@ -6,6 +6,33 @@ datasource db {
   provider = "postgresql"
 }
 
+enum ComplaintStatus {
+  SUBMITTED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum StaffRole {
+  DEPARTMENT
+  MANAGEMENT
+}
+
+enum HistoryActorRole {
+  SYSTEM
+  DEPARTMENT
+  MANAGEMENT
+}
+
+enum NotificationType {
+  INTERNAL_NEW_COMPLAINT
+  GUEST_CONFIRMATION
+  GUEST_STATUS_UPDATE
+  GUEST_PROGRESS_UPDATE
+  GUEST_RESOLVED
+  GUEST_CLOSED
+}
+
 enum NotificationStatus {
   PENDING
   PROCESSING
@@ -14,28 +41,81 @@ enum NotificationStatus {
 }
 
 model Complaint {
-  id            String         @id @default(uuid())
-  reference     String         @unique
-  guestName     String
-  roomNumber    String
-  phone         String
-  email         String
-  category      String
-  departmentKey String
-  subject       String
-  description   String
-  createdAt     DateTime       @default(now())
-  notifications Notification[]
+  id                     String                   @id @default(uuid())
+  reference              String                   @unique
+  trackingTokenHash      String                   @unique
+  trackingTokenExpiresAt DateTime
+  guestName              String
+  roomNumber             String
+  phone                  String
+  email                  String
+  category               String
+  departmentKey          String
+  subject                String
+  description            String
+  status                 ComplaintStatus          @default(SUBMITTED)
+  resolutionSummary      String?
+  resolvedAt             DateTime?
+  closedAt               DateTime?
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+  updates                ComplaintUpdate[]
+  statusHistory          ComplaintStatusHistory[]
+  notifications          Notification[]
 
   @@index([createdAt])
+  @@index([departmentKey, status])
+  @@index([status])
+}
+
+model StaffAccount {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String
+  role          StaffRole
+  departmentKey String?
+  displayName   String
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([role, departmentKey])
+}
+
+model ComplaintUpdate {
+  id          String    @id @default(uuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  authorRole  StaffRole
+  authorLabel String
+  message     String
+  createdAt   DateTime  @default(now())
+
+  @@index([complaintId, createdAt])
+}
+
+model ComplaintStatusHistory {
+  id             String           @id @default(uuid())
+  complaintId    String
+  complaint      Complaint        @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  fromStatus     ComplaintStatus?
+  toStatus       ComplaintStatus
+  changedByRole  HistoryActorRole
+  changedByLabel String
+  note           String?
+  createdAt      DateTime         @default(now())
+
+  @@index([complaintId, createdAt])
 }
 
 model Notification {
   id                String             @id @default(uuid())
   complaintId       String
   complaint         Complaint          @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  type              NotificationType   @default(INTERNAL_NEW_COMPLAINT)
   toEmail           String
   ccEmails          String[]
+  payload           Json?
   status            NotificationStatus @default(PENDING)
   attempts          Int                @default(0)
   nextAttemptAt     DateTime?
