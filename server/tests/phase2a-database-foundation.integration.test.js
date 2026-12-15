@@ -15,22 +15,12 @@ import {
 } from "../src/services/staff-complaint.service.js";
 import { processNextNotification } from "../src/workers/notification.worker.js";
 import { generateTrackingToken } from "../src/utils/tracking-token.js";
+import { cleanTestDatabase } from "./helpers/test-db-cleanup.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 async function cleanDatabase() {
-  await prisma.auditEvent.deleteMany();
-  await prisma.feedbackActivity.deleteMany();
-  await prisma.guestCommunication.deleteMany();
-  await prisma.notification.deleteMany();
-  await prisma.feedback.deleteMany();
-  await prisma.complaintUpdate.deleteMany();
-  await prisma.complaintStatusHistory.deleteMany();
-  await prisma.complaintResolution.deleteMany();
-  await prisma.complaintAssignment.deleteMany();
-  await prisma.complaint.deleteMany();
-  await prisma.staffAccount.deleteMany();
-  await prisma.department.deleteMany();
+  await cleanTestDatabase(prisma);
 }
 
 async function createSampleComplaint(overrides = {}) {
