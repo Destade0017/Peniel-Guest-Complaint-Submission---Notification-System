@@ -2,6 +2,8 @@ import {
   addComplaintProgressUpdate,
   getStaffComplaintById,
   listStaffComplaints,
+  regenerateComplaintTrackingToken,
+  revokeComplaintTrackingToken,
   updateComplaintStatus,
 } from "../services/staff-complaint.service.js";
 
@@ -23,4 +25,18 @@ export async function changeStatus(req, res) {
 export async function createProgressUpdate(req, res) {
   const data = await addComplaintProgressUpdate(req.user, req.params.id, req.body);
   res.status(201).json({ data });
+}
+
+export async function revokeTrackingToken(req, res) {
+  const data = await revokeComplaintTrackingToken(req.user, req.params.id, {
+    requestId: req.id,
+  });
+  res.status(200).json({ data });
+}
+
+export async function regenerateTrackingToken(req, res) {
+  const data = await regenerateComplaintTrackingToken(req.user, req.params.id, {
+    requestId: req.id,
+  });
+  res.status(200).json({ data });
 }

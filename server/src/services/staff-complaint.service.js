@@ -4,6 +4,18 @@ import { getCategoryLabel } from "../config/complaint-routing.js";
 import { AppError } from "../utils/app-error.js";
 import { triggerWorkerCycle } from "../workers/notification.worker.js";
 import { logger } from "../utils/logger.js";
+import {
+  buildTrackingUrl,
+  computeTerminalTokenExpiry,
+  generateTrackingToken,
+  isTerminalComplaintStatus,
+} from "../utils/tracking-token.js";
+import {
+  AUDIT_ACTIONS,
+  AUDIT_ENTITY_TYPES,
+  buildStaffActor,
+  recordAuditEvent,
+} from "./audit.service.js";
 
 const ALLOWED_TRANSITIONS = Object.freeze({
   SUBMITTED: ["IN_PROGRESS"],
@@ -251,7 +263,9 @@ export async function updateComplaintStatus(user, complaintId, rawBody) {
       data: {
         status: nextStatus,
         ...(nextStatus === "RESOLVED" ? { resolutionSummary, resolvedAt: now } : {}),
-        ...(nextStatus === "CLOSED" ? { closedAt: now } : {}),
+        ...(nextStatus === "CLOSED"
+          ? { closedAt: now, trackingTokenExpiresAt: computeTerminalTokenExpiry(now) }
+          : {}),
       },
       include: {
         updates: { orderBy: { createdAt: "asc" } },
@@ -385,4 +399,117 @@ export async function addComplaintProgressUpdate(user, complaintId, rawBody) {
   }
 
   return updateRecord;
+}
+
+function assertTrackingTokenManager(user) {
+  if (user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") return;
+  throw new AppError("You do not have permission to manage tracking tokens.", 403);
+}
+
+export async function revokeComplaintTrackingToken(user, complaintId, { requestId } = {}) {
+  assertTrackingTokenManager(user);
+
+  const existing = await prisma.complaint.findUnique({ where: { id: complaintId } });
+  if (!existing) {
+    throw new AppError("Complaint not found.", 404);
+  }
+
+  const now = new Date();
+  const updated = await prisma.$transaction(async (tx) => {
+    const complaint = await tx.complaint.update({
+      where: { id: existing.id },
+      data: { trackingTokenRevokedAt: now },
+      select: {
+        id: true,
+        reference: true,
+        trackingTokenRevokedAt: true,
+      },
+    });
+
+    await recordAuditEvent(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.TRACKING_TOKEN_REVOKED,
+      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+      entityId: existing.id,
+      metadata: {
+        complaintId: existing.id,
+        status: existing.status,
+        revokedAt: now.toISOString(),
+      },
+      requestId,
+    });
+
+    return complaint;
+  });
+
+  logger.info("complaint_tracking_token_revoked", {
+    requestId,
+    reference: updated.reference,
+    actorRole: user.role,
+  });
+
+  return {
+    complaintId: updated.id,
+    reference: updated.reference,
+    trackingTokenRevokedAt: updated.trackingTokenRevokedAt,
+  };
+}
+
+export async function regenerateComplaintTrackingToken(user, complaintId, { requestId } = {}) {
+  assertTrackingTokenManager(user);
+
+  const existing = await prisma.complaint.findUnique({ where: { id: complaintId } });
+  if (!existing) {
+    throw new AppError("Complaint not found.", 404);
+  }
+
+  const now = new Date();
+  const terminal = isTerminalComplaintStatus(existing.status);
+  const { token, tokenHash, expiresAt } = generateTrackingToken({ terminal, now });
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const complaint = await tx.complaint.update({
+      where: { id: existing.id },
+      data: {
+        trackingTokenHash: tokenHash,
+        trackingTokenRevokedAt: null,
+        trackingTokenExpiresAt: expiresAt,
+      },
+      select: {
+        id: true,
+        reference: true,
+        trackingTokenExpiresAt: true,
+      },
+    });
+
+    await recordAuditEvent(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.TRACKING_TOKEN_REGENERATED,
+      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+      entityId: existing.id,
+      metadata: {
+        complaintId: existing.id,
+        status: existing.status,
+        hasExpiry: expiresAt !== null,
+        regeneratedAt: now.toISOString(),
+      },
+      requestId,
+    });
+
+    return complaint;
+  });
+
+  logger.info("complaint_tracking_token_regenerated", {
+    requestId,
+    reference: updated.reference,
+    actorRole: user.role,
+  });
+
+  return {
+    complaintId: updated.id,
+    reference: updated.reference,
+    trackingToken: token,
+    trackingUrl: buildTrackingUrl(token),
+    trackingTokenExpiresAt: updated.trackingTokenExpiresAt,
+  };
 }

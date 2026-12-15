@@ -1,7 +1,7 @@
 import { z } from "zod";
 import prisma from "../db/prisma.js";
 import { getCategoryLabel } from "../config/complaint-routing.js";
-import { hashTrackingToken } from "../utils/tracking-token.js";
+import { hashTrackingToken, isTerminalComplaintStatus } from "../utils/tracking-token.js";
 import { AppError } from "../utils/app-error.js";
 
 const manualLookupSchema = z.object({
@@ -46,11 +46,14 @@ export async function trackByToken(rawToken) {
     },
   });
 
-  if (
-    !complaint ||
-    complaint.trackingTokenRevokedAt ||
-    complaint.trackingTokenExpiresAt <= new Date()
-  ) {
+  const now = new Date();
+  const isTerminal = complaint ? isTerminalComplaintStatus(complaint.status) : false;
+  const isExpired =
+    isTerminal &&
+    complaint.trackingTokenExpiresAt !== null &&
+    complaint.trackingTokenExpiresAt <= now;
+
+  if (!complaint || complaint.trackingTokenRevokedAt || isExpired) {
     throw new AppError("Tracking link is invalid or has expired.", 404);
   }
 

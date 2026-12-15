@@ -50,7 +50,7 @@ export async function submitComplaint(
         complaintData: {
           reference,
           trackingTokenHash: tokenHash,
-          trackingTokenExpiresAt: expiresAt,
+          trackingTokenExpiresAt: expiresAt ?? null,
           guestName: data.guestName,
           roomNumber: data.roomNumber,
           phone: data.phone,

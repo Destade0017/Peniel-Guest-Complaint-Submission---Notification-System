@@ -4,17 +4,29 @@ import {
   createProgressUpdate,
   getComplaintDetail,
   listComplaints,
+  regenerateTrackingToken,
+  revokeTrackingToken,
 } from "../controllers/staff-complaint.controller.js";
 import { requireAuth, requireRole } from "../middlewares/auth.js";
 
 const router = Router();
 
 router.use(requireAuth);
-router.use(requireRole("DEPARTMENT", "MANAGEMENT"));
 
-router.get("/complaints", listComplaints);
-router.get("/complaints/:id", getComplaintDetail);
-router.patch("/complaints/:id/status", changeStatus);
-router.post("/complaints/:id/updates", createProgressUpdate);
+router.get("/complaints", requireRole("DEPARTMENT", "MANAGEMENT"), listComplaints);
+router.get("/complaints/:id", requireRole("DEPARTMENT", "MANAGEMENT"), getComplaintDetail);
+router.patch("/complaints/:id/status", requireRole("DEPARTMENT", "MANAGEMENT"), changeStatus);
+router.post("/complaints/:id/updates", requireRole("DEPARTMENT", "MANAGEMENT"), createProgressUpdate);
+
+router.post(
+  "/complaints/:id/tracking-token/revoke",
+  requireRole("MANAGEMENT", "FRONT_DESK"),
+  revokeTrackingToken
+);
+router.post(
+  "/complaints/:id/tracking-token/regenerate",
+  requireRole("MANAGEMENT", "FRONT_DESK"),
+  regenerateTrackingToken
+);
 
 export default router;
