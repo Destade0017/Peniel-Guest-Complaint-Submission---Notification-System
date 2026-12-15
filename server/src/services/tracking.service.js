@@ -9,6 +9,29 @@ const manualLookupSchema = z.object({
   email: z.string().trim().toLowerCase().email("Valid email address is required."),
 });
 
+const GUEST_TRACKING_SELECT = Object.freeze({
+  reference: true,
+  subject: true,
+  category: true,
+  status: true,
+  createdAt: true,
+  resolutionSummary: true,
+  resolvedAt: true,
+  closedAt: true,
+  trackingTokenExpiresAt: true,
+  trackingTokenRevokedAt: true,
+  updates: {
+    where: { visibility: "GUEST_VISIBLE" },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      authorLabel: true,
+      message: true,
+      createdAt: true,
+    },
+  },
+});
+
 function toGuestTrackingView(complaint) {
   return {
     reference: complaint.reference,
@@ -38,12 +61,7 @@ export async function trackByToken(rawToken) {
   const tokenHash = hashTrackingToken(token);
   const complaint = await prisma.complaint.findUnique({
     where: { trackingTokenHash: tokenHash },
-    include: {
-      updates: {
-        where: { visibility: "GUEST_VISIBLE" },
-        orderBy: { createdAt: "asc" },
-      },
-    },
+    select: GUEST_TRACKING_SELECT,
   });
 
   const now = new Date();
@@ -71,11 +89,10 @@ export async function trackByReferenceAndEmail(rawInput) {
 
   const complaint = await prisma.complaint.findUnique({
     where: { reference },
-    include: {
-      updates: {
-        where: { visibility: "GUEST_VISIBLE" },
-        orderBy: { createdAt: "asc" },
-      },
+    select: {
+      ...GUEST_TRACKING_SELECT,
+      // Selected solely for internal comparison; never exposed in toGuestTrackingView()
+      email: true,
     },
   });
 

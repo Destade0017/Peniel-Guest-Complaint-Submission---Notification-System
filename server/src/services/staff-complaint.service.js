@@ -117,11 +117,218 @@ function assertValidAssignmentState(complaint) {
   return check;
 }
 
-function assertDepartmentAccess(user, complaint) {
-  if (user.role === "MANAGEMENT") return;
+const FULL_READ_ROLES = Object.freeze(new Set(["MANAGEMENT", "FRONT_DESK"]));
+
+const ALLOWED_STATUS_FILTERS = Object.freeze(
+  new Set([
+    "SUBMITTED",
+    "ASSIGNED",
+    "IN_PROGRESS",
+    "RESOLUTION_SUBMITTED",
+    "RESOLVED",
+    "CLOSED",
+    "REJECTED",
+  ])
+);
+
+const FULL_STAFF_SUMMARY_SELECT = Object.freeze({
+  id: true,
+  reference: true,
+  guestName: true,
+  roomNumber: true,
+  block: true,
+  phone: true,
+  email: true,
+  category: true,
+  suggestedDepartmentKey: true,
+  departmentKey: true,
+  subject: true,
+  status: true,
+  awaitingGuestCommunication: true,
+  lastGuestCommunicationAt: true,
+  escalationRequestedAt: true,
+  escalationAcknowledgedAt: true,
+  rejectedAt: true,
+  resolvedAt: true,
+  closedAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+const FULL_STAFF_DETAIL_SELECT = Object.freeze({
+  ...FULL_STAFF_SUMMARY_SELECT,
+  description: true,
+  resolutionSummary: true,
+  rejectionReason: true,
+  escalationReason: true,
+  escalationRequestedByAccountId: true,
+  escalationAcknowledgedByAccountId: true,
+  version: true,
+  updates: {
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      authorRole: true,
+      authorLabel: true,
+      visibility: true,
+      kind: true,
+      message: true,
+      createdAt: true,
+    },
+  },
+  statusHistory: {
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      fromStatus: true,
+      toStatus: true,
+      changedByRole: true,
+      changedByLabel: true,
+      note: true,
+      createdAt: true,
+    },
+  },
+  assignments: {
+    orderBy: { assignedAt: "asc" },
+    select: {
+      id: true,
+      fromDepartmentKey: true,
+      toDepartmentKey: true,
+      assignedByLabel: true,
+      reason: true,
+      assignedAt: true,
+      endedAt: true,
+    },
+  },
+  resolutions: {
+    orderBy: { submittedAt: "asc" },
+    select: {
+      id: true,
+      summary: true,
+      submittedByLabel: true,
+      submittedAt: true,
+      status: true,
+      reviewedByLabel: true,
+      reviewNote: true,
+      reviewedAt: true,
+    },
+  },
+  communications: {
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      sentByRole: true,
+      sentByLabel: true,
+      toEmail: true,
+      subject: true,
+      bodyText: true,
+      createdAt: true,
+    },
+  },
+});
+
+const DEPARTMENT_SUMMARY_SELECT = Object.freeze({
+  id: true,
+  reference: true,
+  guestName: true,
+  roomNumber: true,
+  block: true,
+  category: true,
+  departmentKey: true,
+  subject: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+function buildDepartmentDetailSelect(departmentKey) {
+  return {
+    ...DEPARTMENT_SUMMARY_SELECT,
+    description: true,
+    resolutionSummary: true,
+    resolvedAt: true,
+    closedAt: true,
+    // Minimal fields required for assignment invariant validation; never serialized as full history
+    assignments: {
+      orderBy: { assignedAt: "asc" },
+      select: {
+        toDepartmentKey: true,
+        assignedAt: true,
+        endedAt: true,
+      },
+    },
+    // Approved decision: DEPARTMENT sees only GUEST_VISIBLE updates + INTERNAL updates authored by own department
+    updates: {
+      where: {
+        OR: [
+          { visibility: "GUEST_VISIBLE" },
+          {
+            visibility: "INTERNAL",
+            authorRole: "DEPARTMENT",
+            authorAccount: {
+              is: {
+                departmentKey,
+              },
+            },
+          },
+        ],
+      },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        authorRole: true,
+        authorLabel: true,
+        visibility: true,
+        kind: true,
+        message: true,
+        createdAt: true,
+      },
+    },
+    // Only resolutions submitted by the department itself
+    resolutions: {
+      where: {
+        submittedBy: {
+          is: {
+            role: "DEPARTMENT",
+            departmentKey,
+          },
+        },
+      },
+      orderBy: { submittedAt: "asc" },
+      select: {
+        id: true,
+        summary: true,
+        submittedByLabel: true,
+        submittedAt: true,
+        status: true,
+        reviewedByLabel: true,
+        reviewNote: true,
+        reviewedAt: true,
+      },
+    },
+  };
+}
+
+function assertComplaintReadRole(user) {
+  if (user && FULL_READ_ROLES.has(user.role)) {
+    return "FULL";
+  }
   if (
-    user.role === "DEPARTMENT" &&
+    user?.role === "DEPARTMENT" &&
     Boolean(user.departmentKey) &&
+    user.department?.isActive !== false
+  ) {
+    return "DEPARTMENT";
+  }
+  throw new AppError("You do not have permission to access complaints.", 403);
+}
+
+function assertDepartmentAccess(user, complaint) {
+  if (user?.role === "MANAGEMENT") return;
+  if (
+    user?.role === "DEPARTMENT" &&
+    Boolean(user.departmentKey) &&
+    user.department?.isActive !== false &&
     Boolean(complaint.departmentKey) &&
     user.departmentKey === complaint.departmentKey
   ) {
@@ -130,14 +337,58 @@ function assertDepartmentAccess(user, complaint) {
   throw new AppError("You do not have permission to access this complaint.", 403);
 }
 
-function formatStaffComplaintSummary(complaint) {
+function formatFullStaffComplaintSummary(complaint) {
   return {
     id: complaint.id,
     reference: complaint.reference,
     guestName: complaint.guestName,
     roomNumber: complaint.roomNumber,
+    block: complaint.block,
     phone: complaint.phone,
     email: complaint.email,
+    category: complaint.category,
+    categoryLabel: getCategoryLabel(complaint.category),
+    suggestedDepartmentKey: complaint.suggestedDepartmentKey,
+    departmentKey: complaint.departmentKey,
+    subject: complaint.subject,
+    status: complaint.status,
+    awaitingGuestCommunication: complaint.awaitingGuestCommunication,
+    lastGuestCommunicationAt: complaint.lastGuestCommunicationAt,
+    escalationRequestedAt: complaint.escalationRequestedAt,
+    escalationAcknowledgedAt: complaint.escalationAcknowledgedAt,
+    rejectedAt: complaint.rejectedAt,
+    resolvedAt: complaint.resolvedAt,
+    closedAt: complaint.closedAt,
+    createdAt: complaint.createdAt,
+    updatedAt: complaint.updatedAt,
+  };
+}
+
+function formatFullStaffComplaintDetail(complaint) {
+  return {
+    ...formatFullStaffComplaintSummary(complaint),
+    description: complaint.description,
+    resolutionSummary: complaint.resolutionSummary,
+    rejectionReason: complaint.rejectionReason,
+    escalationReason: complaint.escalationReason,
+    escalationRequestedByAccountId: complaint.escalationRequestedByAccountId,
+    escalationAcknowledgedByAccountId: complaint.escalationAcknowledgedByAccountId,
+    version: complaint.version,
+    updates: complaint.updates || [],
+    statusHistory: complaint.statusHistory || [],
+    assignments: complaint.assignments || [],
+    resolutions: complaint.resolutions || [],
+    communications: complaint.communications || [],
+  };
+}
+
+function formatDepartmentComplaintSummary(complaint) {
+  return {
+    id: complaint.id,
+    reference: complaint.reference,
+    guestName: complaint.guestName,
+    roomNumber: complaint.roomNumber,
+    block: complaint.block,
     category: complaint.category,
     categoryLabel: getCategoryLabel(complaint.category),
     departmentKey: complaint.departmentKey,
@@ -148,50 +399,86 @@ function formatStaffComplaintSummary(complaint) {
   };
 }
 
-function formatStaffComplaintDetail(complaint) {
+function formatDepartmentComplaintDetail(complaint, assignmentState) {
+  const activeAssignment =
+    assignmentState?.activeAssignment ||
+    (complaint.assignments || []).find((a) => a.endedAt === null || a.endedAt === undefined) ||
+    null;
+
   return {
-    ...formatStaffComplaintSummary(complaint),
+    ...formatDepartmentComplaintSummary(complaint),
     description: complaint.description,
     resolutionSummary: complaint.resolutionSummary,
     resolvedAt: complaint.resolvedAt,
     closedAt: complaint.closedAt,
+    currentAssignment: activeAssignment
+      ? {
+          departmentKey: activeAssignment.toDepartmentKey,
+          assignedAt: activeAssignment.assignedAt,
+        }
+      : null,
     updates: complaint.updates || [],
-    statusHistory: complaint.statusHistory || [],
+    resolutions: complaint.resolutions || [],
   };
 }
 
 export async function listStaffComplaints(user, query = {}) {
+  const scope = assertComplaintReadRole(user);
   const where = {};
 
-  if (user.role === "DEPARTMENT") {
-    if (!user.departmentKey) {
-      throw new AppError("You do not have permission to access complaints.", 403);
-    }
+  if (scope === "DEPARTMENT") {
     where.departmentKey = user.departmentKey;
   } else if (query.departmentKey) {
     where.departmentKey = String(query.departmentKey).toUpperCase();
   }
 
-  if (query.status && ["SUBMITTED", "IN_PROGRESS", "RESOLVED", "CLOSED"].includes(query.status)) {
+  if (query.status && ALLOWED_STATUS_FILTERS.has(query.status)) {
     where.status = query.status;
+  }
+
+  if (scope === "DEPARTMENT") {
+    const complaints = await prisma.complaint.findMany({
+      where,
+      select: DEPARTMENT_SUMMARY_SELECT,
+      orderBy: { createdAt: "desc" },
+    });
+    return complaints.map(formatDepartmentComplaintSummary);
   }
 
   const complaints = await prisma.complaint.findMany({
     where,
+    select: FULL_STAFF_SUMMARY_SELECT,
     orderBy: { createdAt: "desc" },
   });
 
-  return complaints.map(formatStaffComplaintSummary);
+  return complaints.map(formatFullStaffComplaintSummary);
 }
 
 export async function getStaffComplaintById(user, complaintId) {
+  const scope = assertComplaintReadRole(user);
+
+  if (scope === "DEPARTMENT") {
+    // Enforce current department ownership in the query so out-of-scope records return 404
+    // and never trigger assignment-state invariant checks (409) before access verification.
+    const complaint = await prisma.complaint.findFirst({
+      where: {
+        id: complaintId,
+        departmentKey: user.departmentKey,
+      },
+      select: buildDepartmentDetailSelect(user.departmentKey),
+    });
+
+    if (!complaint) {
+      throw new AppError("Complaint not found.", 404);
+    }
+
+    const assignmentState = assertValidAssignmentState(complaint);
+    return formatDepartmentComplaintDetail(complaint, assignmentState);
+  }
+
   const complaint = await prisma.complaint.findUnique({
     where: { id: complaintId },
-    include: {
-      assignments: { orderBy: { assignedAt: "asc" } },
-      updates: { orderBy: { createdAt: "asc" } },
-      statusHistory: { orderBy: { createdAt: "asc" } },
-    },
+    select: FULL_STAFF_DETAIL_SELECT,
   });
 
   if (!complaint) {
@@ -199,8 +486,7 @@ export async function getStaffComplaintById(user, complaintId) {
   }
 
   assertValidAssignmentState(complaint);
-  assertDepartmentAccess(user, complaint);
-  return formatStaffComplaintDetail(complaint);
+  return formatFullStaffComplaintDetail(complaint);
 }
 
 export async function updateComplaintStatus(user, complaintId, rawBody) {
@@ -224,8 +510,8 @@ export async function updateComplaintStatus(user, complaintId, rawBody) {
     throw new AppError("Complaint not found.", 404);
   }
 
-  assertValidAssignmentState(existing);
   assertDepartmentAccess(user, existing);
+  assertValidAssignmentState(existing);
 
   if (existing.status === nextStatus) {
     throw new AppError(`Complaint is already ${nextStatus}.`, 400);
@@ -304,12 +590,14 @@ export async function updateComplaintStatus(user, complaintId, rawBody) {
       });
     }
 
+    const detailSelect =
+      user.role === "DEPARTMENT"
+        ? buildDepartmentDetailSelect(user.departmentKey)
+        : FULL_STAFF_DETAIL_SELECT;
+
     return tx.complaint.findUnique({
       where: { id: complaint.id },
-      include: {
-        updates: { orderBy: { createdAt: "asc" } },
-        statusHistory: { orderBy: { createdAt: "asc" } },
-      },
+      select: detailSelect,
     });
   });
 
@@ -326,7 +614,9 @@ export async function updateComplaintStatus(user, complaintId, rawBody) {
     // Non-blocking
   }
 
-  return formatStaffComplaintDetail(updated);
+  return user.role === "DEPARTMENT"
+    ? formatDepartmentComplaintDetail(updated)
+    : formatFullStaffComplaintDetail(updated);
 }
 
 export async function addComplaintProgressUpdate(user, complaintId, rawBody) {
@@ -348,8 +638,8 @@ export async function addComplaintProgressUpdate(user, complaintId, rawBody) {
     throw new AppError("Complaint not found.", 404);
   }
 
-  assertValidAssignmentState(existing);
   assertDepartmentAccess(user, existing);
+  assertValidAssignmentState(existing);
 
   if (existing.status === "CLOSED") {
     throw new AppError("Cannot add updates to a closed complaint.", 400);
