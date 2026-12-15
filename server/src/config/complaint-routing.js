@@ -245,9 +245,27 @@ export function resolveRouting(
     return null;
   }
 
-  const normalizedMgmt = [
-    ...new Set(managementCc.map((email) => email.trim().toLowerCase()).filter(Boolean)),
-  ];
+  if (!Array.isArray(managementCc)) {
+    throw new Error("At least one valid management recipient must be configured");
+  }
+
+  const normalizedMgmt = [];
+  const seen = new Set();
+  for (const rawEmail of managementCc) {
+    const parsed = emailValidator.safeParse(rawEmail);
+    if (!parsed.success) {
+      throw new Error("Invalid management email address");
+    }
+    if (!seen.has(parsed.data)) {
+      seen.add(parsed.data);
+      normalizedMgmt.push(parsed.data);
+    }
+  }
+
+  if (normalizedMgmt.length === 0) {
+    throw new Error("At least one valid management recipient must be configured");
+  }
+
   const to = normalizedMgmt[0];
   const cc = normalizedMgmt.slice(1);
 

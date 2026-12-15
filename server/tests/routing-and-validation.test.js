@@ -39,16 +39,31 @@ describe("Department routing & categories (v2.2)", () => {
     }
   });
 
-  it("deduplicates Management recipients and removes overlap with To", () => {
+  it("deduplicates Management recipients and preserves primary and remaining CC addresses", () => {
     const routing = resolveRouting("MAINTENANCE_FACILITIES", {
       managementCc: [
         "management@example.com",
         "MANAGEMENT@example.com",
         "gm@example.com",
+        "ops@example.com",
       ],
     });
     expect(routing.to).toBe("management@example.com");
-    expect(routing.cc).toEqual(["gm@example.com"]);
+    expect(routing.cc).toEqual(["gm@example.com", "ops@example.com"]);
+  });
+
+  it("throws when Management recipients are missing or invalid instead of silently dropping notifications", () => {
+    expect(() =>
+      resolveRouting("MAINTENANCE_FACILITIES", { managementCc: [] })
+    ).toThrow(/At least one valid management recipient must be configured/);
+
+    expect(() =>
+      resolveRouting("MAINTENANCE_FACILITIES", { managementCc: ["not-an-email"] })
+    ).toThrow(/Invalid management email address/);
+
+    expect(() =>
+      resolveRouting("MAINTENANCE_FACILITIES", { managementCc: ["   "] })
+    ).toThrow(/Invalid management email address/);
   });
 
   it("returns null for unknown categories", () => {

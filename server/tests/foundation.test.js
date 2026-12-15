@@ -45,8 +45,14 @@ describe("Phase 1 — Foundation", () => {
       );
     });
 
-    it("rejects invalid MANAGEMENT_CC_EMAILS", () => {
+    it("rejects invalid, empty, or whitespace-only MANAGEMENT_CC_EMAILS", () => {
       expect(() => parseEnv({ ...validBase, MANAGEMENT_CC_EMAILS: "bad-email" })).toThrow(
+        /MANAGEMENT_CC_EMAILS/
+      );
+      expect(() => parseEnv({ ...validBase, MANAGEMENT_CC_EMAILS: "" })).toThrow(
+        /MANAGEMENT_CC_EMAILS/
+      );
+      expect(() => parseEnv({ ...validBase, MANAGEMENT_CC_EMAILS: " ,  , " })).toThrow(
         /MANAGEMENT_CC_EMAILS/
       );
     });

@@ -5,12 +5,19 @@ import { validateComplaintForm } from "../utils/validateComplaint.js";
 const INITIAL_VALUES = {
   guestName: "",
   roomNumber: "",
+  block: "",
   phone: "",
   email: "",
   category: "",
   subject: "",
   description: "",
 };
+
+const BLOCK_OPTIONS = [
+  { value: "ELIM", label: "Elim" },
+  { value: "BETHANY", label: "Bethany" },
+  { value: "EBENEZER", label: "Ebenezer" },
+];
 
 function FieldError({ id, message }) {
   if (!message) return null;
@@ -222,6 +229,31 @@ export function ComplaintForm({ categories, categoriesLoading, categoriesError, 
           />
           <FieldError id="email-error" message={fieldErrors.email} />
         </div>
+      </div>
+
+      <div className="mt-5">
+        <label htmlFor="block" className="block text-sm font-medium text-slate-800">
+          Block <span className="text-red-600" aria-hidden="true">*</span>
+        </label>
+        <select
+          id="block"
+          name="block"
+          required
+          value={values.block}
+          onChange={handleChange}
+          disabled={isSubmitting}
+          aria-invalid={Boolean(fieldErrors.block)}
+          aria-describedby={fieldErrors.block ? "block-error" : undefined}
+          className={inputClass("block")}
+        >
+          <option value="">Select a block</option>
+          {BLOCK_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <FieldError id="block-error" message={fieldErrors.block} />
       </div>
 
       <div className="mt-5">

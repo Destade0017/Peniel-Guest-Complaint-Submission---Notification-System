@@ -1,6 +1,8 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_CHAR_REGEX = /^\+?[0-9\s\-()]+$/;
 
+export const COMPLAINT_BLOCKS = Object.freeze(["ELIM", "BETHANY", "EBENEZER"]);
+
 export function validateComplaintForm(values, validCategoryKeys = []) {
   const errors = {};
 
@@ -16,6 +18,11 @@ export function validateComplaintForm(values, validCategoryKeys = []) {
     errors.roomNumber = "Enter your apartment or room number.";
   } else if (roomNumber.length > 30) {
     errors.roomNumber = "Apartment/room number must be 30 characters or fewer.";
+  }
+
+  const block = typeof values.block === "string" ? values.block.trim() : "";
+  if (!COMPLAINT_BLOCKS.includes(block)) {
+    errors.block = "Select a block (Elim, Bethany, or Ebenezer).";
   }
 
   const phone = values.phone.trim();
