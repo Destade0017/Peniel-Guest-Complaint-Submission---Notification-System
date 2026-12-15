@@ -136,12 +136,18 @@ The complaint must be committed to the database before email delivery is attempt
 
 ## Documentation index
 
-- [Product requirements](docs/PRD.md)
-- [Project scope and acceptance criteria](docs/SCOPE.md)
-- [Architecture and design decisions](docs/ARCHITECTURE.md)
-- [Data model and API contract](docs/DATA_AND_API.md)
-- [Security, quality, and testing guidelines](docs/SECURITY_AND_QUALITY.md)
-- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
+> The sections above describe the **current implementation**. The target system (Guest Portal + Staff Portal, Management-approved workflow, feedback, Front Desk communication) is defined in the authoritative documents below and is **not yet implemented**.
+
+Authoritative (requirements baseline v2.0):
+- [Product requirements and open decisions](docs/PRD.md)
+- [Permissions](docs/PERMISSIONS.md)
+- [Complaint and feedback workflows](docs/WORKFLOW.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Database design](docs/DATABASE_DESIGN.md)
+- [Migration plan](docs/MIGRATION_PLAN.md)
+- [Acceptance criteria](docs/ACCEPTANCE_CRITERIA.md)
+
+Superseded (v1, historical): [Scope](docs/SCOPE.md), [Data and API](docs/DATA_AND_API.md), [Security and quality](docs/SECURITY_AND_QUALITY.md), [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
 
 ## Source documentation
 

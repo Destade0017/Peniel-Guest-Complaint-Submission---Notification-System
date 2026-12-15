@@ -2,32 +2,38 @@
 
 ## Mission
 
-Build the Peniel Guest Complaint Submission & Notification System exactly as defined in the project documentation.
+Build the Peniel Guest Complaints & Feedback Management System exactly as defined in the authoritative project documentation (requirements baseline v2.0, 2026-12-15).
 
 ## Mandatory reading
 
 Before making changes, read:
 1. `README.md`
-2. `docs/PRD.md`
-3. `docs/SCOPE.md`
-4. `docs/ARCHITECTURE.md`
-5. `docs/DATA_AND_API.md`
-6. `docs/SECURITY_AND_QUALITY.md`
-7. `docs/IMPLEMENTATION_PLAN.md`
+2. `docs/PRD.md` (authoritative product rules, open questions in §14)
+3. `docs/PERMISSIONS.md`
+4. `docs/WORKFLOW.md`
+5. `docs/ARCHITECTURE.md`
+6. `docs/DATABASE_DESIGN.md`
+7. `docs/MIGRATION_PLAN.md`
+8. `docs/ACCEPTANCE_CRITERIA.md`
+
+`docs/SCOPE.md`, `docs/DATA_AND_API.md`, `docs/SECURITY_AND_QUALITY.md` and `docs/IMPLEMENTATION_PLAN.md` are superseded v1 documents kept for history.
+
+Requirement labels: [C] confirmed, [E] existing, [R] recommended (not approved), [Q-n] open. Never implement [R] or [Q-n] items without explicit approval.
 
 ## Non-negotiable product rules
 
-- Guest submits one public complaint form.
-- Guest full name, room/apartment number, phone, email, category, subject, and description are compulsory.
-- Use the nine proposed categories as initial configurable placeholders.
-- Do not include urgency selection or urgency classification.
-- Save complaint before email delivery.
-- Route to the responsible department.
-- Department address goes in To.
-- Relevant department head and all configured management recipients go in CC on every complaint.
-- Guest sees confirmation on the website with a reference number.
-- Do not send the guest an email.
-- No dashboard, authentication, status tracking, escalation, analytics, uploads, or integrations in MVP.
+- Two experiences on one backend and database: a public Guest Portal (complaint, feedback, secure tracking) and an authenticated Staff Portal. Guests never access staff functionality.
+- Complaint fields full name, room/apartment, Block (Elim, Bethany, Ebenezer), phone, email, category, subject and description are compulsory for new complaints; legacy complaints may have a null Block.
+- Do not include urgency selection or urgency classification (pending re-confirmation, PRD Q-15).
+- Save every complaint and feedback record before any email delivery.
+- Complaint lifecycle: SUBMITTED -> ASSIGNED -> IN_PROGRESS -> RESOLUTION_SUBMITTED -> CLOSED, plus REJECTED. Only Management assigns, reassigns, rejects, approves or returns resolutions, and closes.
+- Departments see only complaints currently assigned to them, add internal notes and propose resolutions. Departments never email guests.
+- Front Desk sees all complaints in full and communicates with guests, but has no Management-only powers.
+- Internal notes are never exposed to guests.
+- Feedback is a separate feature with its own lifecycle; never force it through the complaint workflow.
+- Shared staff accounts only; no public registration; Management controls accounts. Audit records identify the shared account and role, never an individual.
+- Do not silently map legacy departments to the new department list.
+- Automatic guest emails and internal recipient timing are open decisions (PRD Q-10, Q-11); do not change or extend them without approval.
 
 ## Technical rules
 
@@ -56,4 +62,4 @@ Before making changes, read:
 
 ## Definition of success
 
-A valid guest complaint is persisted, assigned a unique reference, routed to the correct department, and emailed to that department with its head and management CC'd. The website confirms receipt. No extra MVP features are added.
+The system meets `docs/ACCEPTANCE_CRITERIA.md`: records are never lost, Management controls assignment and closure, permissions are enforced on the backend, guests never see internal data, and every staff action is attributable to a shared account. Local tests alone never establish production readiness.
