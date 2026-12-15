@@ -24,7 +24,7 @@ Read-only counts on the **production** database (production has not been inspect
 |---|---|---|---|
 | M1 | Enum additions (own migration, as Postgres requires) | `ComplaintStatus` + ASSIGNED, RESOLUTION_SUBMITTED, REJECTED; roles + FRONT_DESK; new notification types | Values unused, left in place |
 | M2 | Additive tables & columns | Department, ComplaintAssignment, ComplaintResolution, GuestCommunication, StaffAlert, Feedback, FeedbackActivity, AuditEvent; new nullable columns on Complaint, StaffAccount, ComplaintUpdate, StatusHistory, Notification | Down-SQL drops new objects |
-| M3 | Department seed (script, idempotent) | 11 target departments + every legacy key in use (`isLegacy = true`, `isAssignable = false`) | Delete seeded rows not referenced |
+| M3 | Department seed (script, idempotent) | 11 organisational departments (`FRONT_DESK` marked `isAssignable = false`, **Q-2**) + every legacy key in use (`isLegacy = true`, `isAssignable = false`) | Delete seeded rows not referenced |
 | M4 | Backfill (script, idempotent, `--dry-run` prints counts) | See §4 | Backfill log + backup |
 | M5 | Constraint tightening | FKs to Department; partial unique indexes; `ON DELETE RESTRICT`; check constraints | Down-SQL restores previous constraints |
 | M6 | Code release using new workflow | Old endpoints kept as aliases for one release | Redeploy previous release (schema is backward compatible) |
@@ -34,16 +34,16 @@ Read-only counts on the **production** database (production has not been inspect
 
 | Data | Rule | Status |
 |---|---|---|
-| `suggestedDepartmentKey` | Copy from current `departmentKey` for every complaint | R |
-| SUBMITTED complaints | Either clear `departmentKey` (back to Management review) or treat as assigned | **Q-16** |
+| `suggestedDepartmentKey` | Copy from current `departmentKey` for every complaint | C (Q-16) |
+| SUBMITTED complaints | Return to Management review: preserve former department in `suggestedDepartmentKey` and clear `departmentKey = null` | **C (Q-16)** |
 | IN_PROGRESS complaints | Keep `departmentKey`; create one ComplaintAssignment marked "legacy (pre-approval workflow)", actor SYSTEM | R |
 | RESOLVED complaints | → RESOLUTION_SUBMITTED + one PENDING ComplaintResolution from `resolutionSummary` | R (dev has 0) |
 | CLOSED complaints | Keep; create a closed legacy assignment row | R |
 | Legacy department keys | Keep as is. Remap open complaints **only** via approved mapping (Q-3), each remap writing an assignment row and an audit event `LEGACY_DEPARTMENT_REMAP` | C / Q-3 |
-| Existing ComplaintUpdate rows | `visibility = GUEST_VISIBLE` (guests already saw them) | R (needs approval) |
-| Complaints with no status history | Add one SYSTEM row "legacy record — history not captured"; do not invent past transitions | R |
-| Legacy md5 token hashes | Leave as is (unusable, harmless); staff can regenerate tokens later | R |
-| Raw tokens in notification payloads | Clearing them is a data change — only with explicit approval | Needs approval |
+| Existing ComplaintUpdate rows | `visibility = GUEST_VISIBLE` (guests already saw them) | **C (MIG-1)** |
+| Complaints with no status history | Add one SYSTEM row "legacy record — history not captured"; do not invent past transitions | R (MIG-4) |
+| Legacy md5 token hashes | Leave as is (unusable, harmless); guest recovery (Q-6) or staff regeneration issues a fresh SHA-256 token | R (MIG-3) |
+| Raw tokens in notification payloads | Clearing them is a data change — only with explicit approval | R (MIG-2, needs approval) |
 | Block | Legacy complaints stay NULL | C |
 | Staff accounts | Unchanged; new Front Desk account provisioned by Management after release | R |
 

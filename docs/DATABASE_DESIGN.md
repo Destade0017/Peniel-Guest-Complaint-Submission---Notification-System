@@ -1,6 +1,6 @@
-# Database Design — Proposed (not yet approved for implementation)
+# Database Design — Foundation Decisions Approved (Schema Review Pending)
 
-Labels: **[E]** existing (verified in schema and local dev DB, 2026-12-15) · **[R]** recommended · **[Q-n]** open (`PRD.md` §14).
+Labels: **[C]** confirmed (see `DECISION_REGISTER.md`) · **[E]** existing (verified in schema and local dev DB, 2026-12-15) · **[R]** recommended (not approved) · **[Q-n]** open (`PRD.md` §14).
 Supersedes the data-model section of `DATA_AND_API.md`.
 
 ## 1. Existing schema **[E]**
@@ -42,21 +42,21 @@ erDiagram
 
 | Entity | Type | Fields / changes |
 |---|---|---|
-| **Department** | New | `key` PK, `name`, `isActive`, `isAssignable`, `isLegacy`, `sortOrder`. Seeded with the 11 target departments **and** all legacy keys (`isLegacy`, not assignable) |
-| **Complaint** | Modified | + `block` enum `ELIM/BETHANY/EBENEZER` (nullable; required by API for new rows); + `suggestedDepartmentKey` (from category); `departmentKey` → **nullable**, meaning the current assignment, FK → Department; + `rejectionReason`, `rejectedAt`; + `trackingTokenRevokedAt`; + `lastGuestCommunicationAt`; + `escalationRequestedAt`; + `version` int |
-| ComplaintStatus enum | Modified | + `ASSIGNED`, `RESOLUTION_SUBMITTED`, `REJECTED`; `RESOLVED` retired after migration |
-| StaffRole / HistoryActorRole | Modified | + `FRONT_DESK` |
-| **StaffAccount** | Modified | + `tokenVersion`, `passwordChangedAt`, `mustChangePassword`, `failedLoginCount`, `lockedUntil`, `lastLoginAt`; FK `departmentKey` → Department |
-| **ComplaintAssignment** | New | `complaintId`, `departmentKey`, `assignedByAccountId?`, `note`, `assignedAt`, `endedAt?`. Partial unique index: one open row per complaint |
-| **ComplaintUpdate** | Modified | + `visibility` (`INTERNAL`, `GUEST_VISIBLE`); + `kind` (`NOTE`, `ACTION_TAKEN`, `PROGRESS`); + `authorAccountId?` |
-| **ComplaintStatusHistory** | Modified | + `actorAccountId?` |
-| **ComplaintResolution** | New | `complaintId`, `summary`, `submittedByAccountId`, `status` (`PENDING`, `APPROVED`, `RETURNED`), `reviewedByAccountId?`, `reviewNote?`, timestamps. Partial unique index: one PENDING per complaint |
-| **GuestCommunication** | New | `complaintId`, `subject`, `body`, `toEmail` snapshot, `sentByAccountId`, `clientRequestId`, `notificationId` (unique). Unique `(sentByAccountId, clientRequestId)` |
-| **Notification** | Modified | `complaintId` → nullable; + `feedbackId?`; + `dedupeKey` unique; new types for Management review, assignment, resolution submitted, Front Desk alert, guest custom message and feedback received; check: exactly one of complaint/feedback (or neither for account events, [R]) |
-| **StaffAlert** | New | `targetRole`, `targetDepartmentKey?`, `complaintId?`, `feedbackId?`, `type`, `message`, `acknowledgedAt?`, `acknowledgedByAccountId?` |
-| **Feedback** | New | `reference` unique (`FB-YYYYMMDD-XXXXXX`), `kind`, `topic`, `message`, optional guest fields and `block` (per Q-5), `status`, timestamps |
-| **FeedbackActivity** | New | `feedbackId`, `actorAccountId`, `action`, `fromStatus?`, `toStatus?`, `note?`, `createdAt` |
-| **AuditEvent** | New | `actorAccountId?`, `actorRole`, `actorLabel` (snapshot), `action`, `entityType`, `entityId`, `metadata` JSON (no secrets or tokens), `requestId`, `createdAt` |
+| **Department** | New **[C]** | `key` PK, `name`, `isActive`, `isAssignable`, `isLegacy`, `sortOrder` (**TECH-1**). Seeded with the 11 organisational departments (`FRONT_DESK` with `isAssignable = false`, **Q-2**) **and** all legacy keys (`isLegacy = true`, `isAssignable = false`) |
+| **Complaint** | Modified **[C/R]** | + `block` enum `ELIM/BETHANY/EBENEZER` (nullable; required by API for new rows) **[C]**; + `suggestedDepartmentKey` (from category / former dept for legacy `SUBMITTED`, **Q-16**) **[C]**; `departmentKey` → **nullable**, meaning the current assignment, FK → Department **[C]**; + `rejectionReason`, `rejectedAt` **[C]**; + `trackingTokenRevokedAt` **[C]**; + `lastGuestCommunicationAt` **[C]**; + `awaitingGuestCommunication` **[R]**; + `escalationRequestedAt` **[C]**; + `anonymisedAt`, `anonymisedByAccountId` (controlled PII anonymisation, **Q-13**) **[C]**; + `version` int **[R]** |
+| ComplaintStatus enum | Modified **[C]** | + `ASSIGNED`, `RESOLUTION_SUBMITTED`, `REJECTED`; `RESOLVED` retired after migration |
+| StaffRole / HistoryActorRole | Modified **[C]** | + `FRONT_DESK` |
+| **StaffAccount** | Modified **[C]** | + `tokenVersion`, `passwordChangedAt`, `mustChangePassword`, `failedLoginCount`, `lockedUntil` (**AUTH-1**), `lastLoginAt` **[R]**; FK `departmentKey` → Department (**TECH-1**) |
+| **ComplaintAssignment** | New **[C/R]** | `complaintId`, `departmentKey`, `assignedByAccountId?`, `note`, `assignedAt`, `endedAt?`. Partial unique index: one open row per complaint |
+| **ComplaintUpdate** | Modified **[C/R]** | + `visibility` (`INTERNAL`, `GUEST_VISIBLE`) **[C, Q-14a/MIG-1]**; + `kind` (`NOTE`, `ACTION_TAKEN`, `PROGRESS`) **[R]**; + `authorAccountId?` **[R]** |
+| **ComplaintStatusHistory** | Modified **[R]** | + `actorAccountId?` |
+| **ComplaintResolution** | New **[C/R]** | `complaintId`, `summary`, `submittedByAccountId`, `status` (`PENDING`, `APPROVED`, `RETURNED`), `reviewedByAccountId?`, `reviewNote?`, timestamps. Partial unique index: one PENDING per complaint |
+| **GuestCommunication** | New **[C/R]** | `complaintId`, `subject`, `body`, `toEmail` snapshot, `sentByAccountId`, `clientRequestId`, `notificationId` (unique). Unique `(sentByAccountId, clientRequestId)` |
+| **Notification** | Modified **[C/R]** | `complaintId` → nullable; + `feedbackId?`; check constraint: `NOT ("complaintId" IS NOT NULL AND "feedbackId" IS NOT NULL)` so notifications may link to a complaint, a feedback record, or neither for account events (**DB-1**) **[C]**; + `dedupeKey` unique **[R]**; new types for Management review, assignment, resolution submitted, Front Desk alert, guest custom message, tracking-link recovery, feedback received, and account events |
+| **StaffAlert** | New **[R]** | `targetRole`, `targetDepartmentKey?`, `complaintId?`, `feedbackId?`, `type`, `message`, `acknowledgedAt?`, `acknowledgedByAccountId?` |
+| **Feedback** | New **[C]** | `reference` unique (`FB-YYYYMMDD-XXXXXX`), `kind`, controlled `topic`, `message`, optional `guestName`, `email`, `phone`, `roomNumber`, `block`, `rating` (**Q-5**), `status`, timestamps |
+| **FeedbackActivity** | New **[C/R]** | `feedbackId`, `actorAccountId`, `action`, `fromStatus?`, `toStatus?`, `note?`, `createdAt` |
+| **AuditEvent** | New **[C/R]** | `actorAccountId?`, `actorRole`, `actorLabel` (snapshot), `action`, `entityType`, `entityId`, `metadata` JSON (no secrets or tokens), `requestId`, `createdAt` |
 
 ### 2.2 Relationship rules **[R]**
 
@@ -64,7 +64,7 @@ erDiagram
 - `Complaint.resolutionSummary` holds only the **approved** resolution text (guest-facing). Proposals and returns live in `ComplaintResolution`.
 - `GuestCommunication` ↔ `Notification` is 1:1; delivery status is read from the outbox, not duplicated.
 - Every actor reference stores an account FK **and** a label snapshot. It identifies the shared account, never a person.
-- History, audit, communication, resolution and assignment tables use `ON DELETE RESTRICT`. Complaints are not hard-deleted (pending Q-13).
+- History, audit, communication, resolution and assignment tables use `ON DELETE RESTRICT` **[C, Q-13]**. Complaints are never ordinarily hard-deleted; controlled PII anonymisation is supported on the complaint/feedback record while preserving audit and history rows.
 
 ### 2.3 Indexes **[R]**
 
@@ -74,6 +74,6 @@ Complaint `[departmentKey, status]` (keep), `[status, createdAt]`, `[block]`; Co
 
 A separate notes table (extend ComplaintUpdate instead), an escalation table (timestamp + audit event + alert), category tables (categories stay in config), per-recipient delivery tables.
 
-## 4. Open items
+## 4. Remaining open items (non-blocking for schema foundation)
 
-Q-2 (Front Desk as department), Q-3 (legacy mapping), Q-5 (feedback fields), Q-13 (retention and delete rules), Q-16 (existing SUBMITTED rows).
+Q-3 (legacy mapping for backfill), Q-5b (confirm controlled feedback topic list), Q-13b (retention periods), MIG-2/MIG-4 (backfill rules). See `DECISION_REGISTER.md`.

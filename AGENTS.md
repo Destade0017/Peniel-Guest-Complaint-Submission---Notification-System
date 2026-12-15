@@ -9,12 +9,13 @@ Build the Peniel Guest Complaints & Feedback Management System exactly as define
 Before making changes, read:
 1. `README.md`
 2. `docs/PRD.md` (authoritative product rules, open questions in §14)
-3. `docs/PERMISSIONS.md`
-4. `docs/WORKFLOW.md`
-5. `docs/ARCHITECTURE.md`
-6. `docs/DATABASE_DESIGN.md`
-7. `docs/MIGRATION_PLAN.md`
-8. `docs/ACCEPTANCE_CRITERIA.md`
+3. `docs/DECISION_REGISTER.md` (approved decisions and remaining open items)
+4. `docs/PERMISSIONS.md`
+5. `docs/WORKFLOW.md`
+6. `docs/ARCHITECTURE.md`
+7. `docs/DATABASE_DESIGN.md`
+8. `docs/MIGRATION_PLAN.md`
+9. `docs/ACCEPTANCE_CRITERIA.md`
 
 `docs/SCOPE.md`, `docs/DATA_AND_API.md`, `docs/SECURITY_AND_QUALITY.md` and `docs/IMPLEMENTATION_PLAN.md` are superseded v1 documents kept for history.
 
@@ -33,7 +34,7 @@ Requirement labels: [C] confirmed, [E] existing, [R] recommended (not approved),
 - Feedback is a separate feature with its own lifecycle; never force it through the complaint workflow.
 - Shared staff accounts only; no public registration; Management controls accounts. Audit records identify the shared account and role, never an individual.
 - Do not silently map legacy departments to the new department list.
-- Automatic guest emails and internal recipient timing are open decisions (PRD Q-10, Q-11); do not change or extend them without approval.
+- Keep automatic guest submission confirmation email; stop all automatic progress and status emails (Q-10). Management receives new complaint notifications upon submission; the assigned department is notified only after Management approves assignment (Q-11).
 
 ## Technical rules
 

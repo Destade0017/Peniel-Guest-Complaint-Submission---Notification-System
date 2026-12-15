@@ -54,10 +54,10 @@ Rules:
 | Action | Actors | Effect | Source |
 |---|---|---|---|
 | Internal note / action taken | MGMT, FD, assigned DEPT | Stored as INTERNAL; never guest-visible; Front Desk alerted when a department writes | C |
-| Guest-visible update | MGMT, FD (DEPT: Q-14) | Shown on tracking page; no automatic email unless Q-10 decides otherwise | C/Q |
+| Guest-visible update | MGMT, FD (not DEPT, Q-14a) | Shown on tracking page; no automatic email (Q-10) | C |
 | Guest email | MGMT, FD | Recorded in communication history; delivered via outbox; updates last-communication date when sent | C |
 | Escalation request | FD | Recorded; Management alerted; follow-up per Q-9 | C |
-| Regenerate / revoke tracking token | MGMT, FD (R) | Old token stops working | C/R |
+| Regenerate / revoke tracking token | MGMT, FD (R, PERM-4) | Old token stops working | C/R |
 
 Allowed in which states: notes and guest emails in any state ([R] including CLOSED/REJECTED, for follow-up communication); departments only while the complaint is assigned to them and not terminal.
 
@@ -94,4 +94,6 @@ stateDiagram-v2
 | W-1 | May Management reject a complaint after it has been assigned? |
 | W-2 | Are CLOSED or REJECTED complaints ever reopened? |
 | W-3 | Approve the feedback shortcuts (NEW → ARCHIVED; reopen by Management only)? |
-| Q-9, Q-10, Q-14, Q-16, Q-18 | See `PRD.md` §14 |
+| WF-4 | Allow internal notes and guest emails from Front Desk/Management after CLOSED/REJECTED? |
+| PERM-3 | Disallow Management from self-proposing resolutions? |
+| Q-8, Q-9, Q-17, Q-18 | See `DECISION_REGISTER.md` and `PRD.md` §14 |

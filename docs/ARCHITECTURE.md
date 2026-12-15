@@ -73,16 +73,17 @@ flowchart TB
 | D6 | Every state change is one transaction writing entity, history, audit event and outbox rows, with optimistic concurrency | R |
 | D7 | Internal and guest-visible updates are distinguished by an explicit visibility field; public projections whitelist fields | C (field design R) |
 | D8 | Guest emails composed by staff go through the same outbox, with a client-supplied idempotency key for duplicate protection | C (mechanism R) |
-| D9 | Audit events are append-only and never cascade-deleted | C (mechanism R) |
-| D10 | Departments become a database table (key, name, active, assignable, legacy flag); recipient addresses stay in env/config | R |
+| D9 | Audit events are append-only and never cascade-deleted (`ON DELETE RESTRICT`, Q-13) | C (mechanism R) |
+| D10 | Departments become a database table (`isActive`, `isAssignable`, `isLegacy`, TECH-1); recipient addresses stay in env/config | C |
 
 ## 5. Notifications
 
 - **[E]** Outbox types today: internal new complaint, guest confirmation, guest status, progress, resolved and closed updates.
-- **[C]** Department actions must not trigger guest emails. Which automatic guest emails remain is **[Q-10]**.
+- **[C]** Keep automatic submission confirmation email to guests; stop all automatic progress and status emails (**Q-10**). Front Desk and Management handle subsequent guest communication.
+- **[C]** Management receives new complaint notifications upon submission; the assigned department is notified only after Management approves assignment (**Q-11**).
 - **[C]** Front Desk receives internal notifications of departmental updates. **[R]** Implemented as in-app alerts stored in the database; email copies optional.
-- **[R]** Outbox extended so feedback and account events can use it (complaint link optional) and gains a unique dedupe key.
-- **[R]** Management can view and retry FAILED notifications.
+- **[C]** Outbox extended so notifications may link to a complaint, a feedback record, or neither for account events (**DB-1**); **[R]** add a unique dedupe key.
+- **[R]** Management can view and retry FAILED notifications (**PERM-5**).
 - **[C]** A mocked test passing is not evidence that email delivery works. Real delivery is verified per environment.
 
 ## 6. Security architecture
@@ -90,9 +91,9 @@ flowchart TB
 | Area | Existing [E] | Required / recommended |
 |---|---|---|
 | Input validation | Zod on every endpoint; category allowlist; 16 kb body limit | [C] Block and feedback validated on the server |
-| Authentication | bcrypt; JWT 12h; account re-checked per request; production refuses the default secret | [R] token version for session revocation on reset/rotation; lockout; JWT secret ≥32 chars; [Q-12] cookie sessions |
+| Authentication | bcrypt; JWT 12h; account re-checked per request; production refuses the default secret | [C] session revocation (`tokenVersion`), login lockout, forced password change after reset (**AUTH-1**); [R] JWT secret ≥32 chars; [Q-12] cookie sessions |
 | Authorization | Role middleware + department scope check | [C] full matrix in `PERMISSIONS.md`, enforced server-side |
-| Tracking tokens | 256-bit, SHA-256 at rest, 90-day expiry | [C] revoke/regenerate; [R] token in body not URL path; never store raw token in notification payloads |
+| Tracking tokens | 256-bit, SHA-256 at rest, 90-day expiry | [C] revoke/regenerate; [C] replace manual lookup with secure email recovery (**Q-6**); [R] token in body not URL path; never store raw token in notification payloads |
 | Rate limiting | In-memory per IP on submit, login, tracking | [R] also feedback submit and guest-email send; per-account login lockout |
 | Logging | JSON logs with request id; no stack traces to clients | [R] redact token-bearing paths; never log secrets, tokens or full guest PII |
 | CORS/headers | Single `CLIENT_ORIGIN`; Helmet; basic Vercel headers | [R] add a CSP on the SPA |
@@ -107,7 +108,7 @@ Existing endpoints remain as compatibility aliases for one release.
 
 | Area | Endpoints |
 |---|---|
-| Public | `GET /public/meta`; `POST /complaints`; `POST /feedback`; `POST /tracking/view`; `POST /tracking/lookup` (Q-6) |
+| Public | `GET /public/meta`; `POST /complaints`; `POST /feedback`; `POST /tracking/view`; `POST /tracking/recover` (Q-6, replaces `/tracking/lookup`) |
 | Auth | `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password` |
 | Complaints (staff) | `GET /staff/complaints`, `GET /staff/complaints/:id`, `POST …/assign`, `…/reject`, `…/start`, `…/notes`, `…/resolution`, `…/resolution/approve`, `…/resolution/return`, `…/escalation`, `GET/POST …/communications`, `POST …/tracking-token` |
 | Alerts | `GET /staff/alerts`, `POST /staff/alerts/:id/ack` |

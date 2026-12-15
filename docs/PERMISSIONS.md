@@ -15,7 +15,7 @@ Labels: **[C]** confirmed · **[E]** existing · **[R]** recommended (not approv
 | Role | Account model |
 |---|---|
 | MANAGEMENT | Shared account(s) **[C]** (how many Management accounts: [R] at least one) |
-| FRONT_DESK | Shared account **[C]** (new role; does not exist in code today) |
+| FRONT_DESK | Shared account **[C]** (permissions come from the `FRONT_DESK` role; Front Desk is not an assignable operational department, **Q-2**) |
 | DEPARTMENT | One shared account per department **[C]**, bound to one department |
 
 ## 3. Complaint permission matrix
@@ -23,21 +23,21 @@ Labels: **[C]** confirmed · **[E]** existing · **[R]** recommended (not approv
 | Capability | MANAGEMENT | FRONT_DESK | DEPARTMENT | Source |
 |---|:-:|:-:|:-:|---|
 | List and view **all** complaints (full record: guest details, notes, history, communications, resolution) | ✅ | ✅ | ❌ | C |
-| View complaints **currently assigned** to own department | ✅ | ✅ | ✅ | C |
-| View guest contact details on assigned complaints | ✅ | ✅ | **Q-14** | C/Q |
+| View complaints **currently assigned** to own department | ✅ | n/a (sees all; not assignable, Q-2) | ✅ | C |
+| View guest name, room, and block on assigned complaints | ✅ | ✅ | ✅ (Q-14b) | C |
+| View guest phone, email, and communication history | ✅ | ✅ | ❌ (Q-14b) | C |
 | Approve assignment / assign / reassign | ✅ | ❌ | ❌ | C |
 | Reject complaint (reason required) | ✅ | ❌ | ❌ | C |
-| Start work (ASSIGNED → IN_PROGRESS) | ✅ | ❌ | ✅ assigned | C (R for Mgmt) |
-| Add internal note / action taken | ✅ | ✅ | ✅ assigned | C |
-| Publish guest-visible update | ✅ | ✅ | **Q-14** | Q |
-| Submit proposed resolution | ✅ (R) | ❌ | ✅ assigned | C |
+| Start work (ASSIGNED → IN_PROGRESS) | ✅ (R) | ❌ | ✅ assigned | C (R for Mgmt) |
+| Add internal note / action taken | ✅ | ✅ | ✅ assigned (Q-14a) | C |
+| Publish guest-visible update | ✅ | ✅ | ❌ (Q-14a) | C |
+| Submit proposed resolution | ❌ (R, PERM-3) | ❌ | ✅ assigned | C / R |
 | Approve or return proposed resolution | ✅ | ❌ | ❌ | C |
 | Close complaint | ✅ (via approval only) | ❌ | ❌ | C |
 | Compose / send guest email | ✅ | ✅ | ❌ | C |
-| View guest communication history | ✅ | ✅ | **Q-14** | C/Q |
 | Request Management escalation | n/a | ✅ | ❌ (R) | C |
-| Regenerate / revoke guest tracking token | ✅ | ✅ (R) | ❌ | C/R |
-| Access after reassignment away | — | — | **Q-14** ([R] none) | Q |
+| Regenerate / revoke guest tracking token | ✅ | ✅ (R, PERM-4) | ❌ | C / R |
+| Access after reassignment away | ✅ (all) | ✅ (all) | ❌ (Q-14c) | C |
 
 ## 4. Feedback permission matrix
 
@@ -57,8 +57,8 @@ Labels: **[C]** confirmed · **[E]** existing · **[R]** recommended (not approv
 | Reset another account's password | ✅ | ❌ | ❌ | C |
 | Change own password | ✅ | ✅ | ✅ | E |
 | Change system configuration (departments, categories) | ✅ | ❌ | ❌ | C |
-| View audit log | ✅ (R) | ❌ | ❌ | R |
-| View / retry failed notifications | ✅ (R) | ❌ | ❌ | R |
+| View audit log | ✅ (R, PERM-5) | ❌ | ❌ | R |
+| View / retry failed notifications | ✅ (R, PERM-5) | ❌ | ❌ | R |
 | Reports | ✅ | Q-7 | Q-7 | C/Q |
 
 ## 6. Guest (public) access
@@ -67,11 +67,11 @@ Labels: **[C]** confirmed · **[E]** existing · **[R]** recommended (not approv
 |---|---|
 | Submit complaint, submit feedback | C |
 | View own complaint with a valid, unexpired, unrevoked tracking token: status, guest-visible updates, approved resolution | C |
-| Manual lookup by reference + email | E, under review (Q-6) |
+| Secure tracking-link recovery by email (replaces manual reference + email lookup) | C (Q-6) |
 | Never: internal notes, audit records, assignment history internals, staff account identifiers, recipient addresses | C |
 
 ## 7. Shared-account accountability limits **[C]**
 
 - Actions are recorded as "performed by account *X* (role *R*)". The system must not claim an individual performed them.
 - Individual accountability depends on Peniel's operational controls (shift logs, password custody, rotation when staff leave).
-- **[R]** A password reset or deactivation immediately ends every active session of that account.
+- **[C]** A password change, administrative reset, or deactivation immediately ends every active session of that account (**AUTH-1**).
