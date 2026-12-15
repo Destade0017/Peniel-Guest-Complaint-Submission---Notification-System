@@ -6,6 +6,7 @@ import prisma from "../src/db/prisma.js";
 import { DEPARTMENTS } from "../src/config/complaint-routing.js";
 import { env } from "../src/config/env.js";
 import { createComplaintRateLimiter } from "../src/middlewares/rateLimitter.js";
+import { seedDepartments } from "../prisma/seed-departments.js";
 
 const validPayload = {
   guestName: "Jane Doe",
@@ -19,12 +20,23 @@ const validPayload = {
 
 describe("Complaint API integration tests", () => {
   beforeEach(async () => {
+    await prisma.guestCommunication.deleteMany();
     await prisma.notification.deleteMany();
+    await prisma.complaintUpdate.deleteMany();
+    await prisma.complaintStatusHistory.deleteMany();
+    await prisma.complaintResolution.deleteMany();
+    await prisma.complaintAssignment.deleteMany();
     await prisma.complaint.deleteMany();
+    await seedDepartments({ extraLegacyKeys: Object.keys(DEPARTMENTS) });
   });
 
   afterAll(async () => {
+    await prisma.guestCommunication.deleteMany();
     await prisma.notification.deleteMany();
+    await prisma.complaintUpdate.deleteMany();
+    await prisma.complaintStatusHistory.deleteMany();
+    await prisma.complaintResolution.deleteMany();
+    await prisma.complaintAssignment.deleteMany();
     await prisma.complaint.deleteMany();
     await prisma.$disconnect();
   });

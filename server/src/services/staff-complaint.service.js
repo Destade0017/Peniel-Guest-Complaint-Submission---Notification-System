@@ -31,9 +31,90 @@ const progressUpdateSchema = z.object({
     .max(1500, "Update message must be 1500 characters or fewer."),
 });
 
+/**
+ * Validate the 5-case legacy vs. v2 assignment invariant.
+ * Never silently falls back to legacy behaviour for inconsistent v2 records.
+ */
+export function evaluateComplaintAssignmentState(complaint, assignments = []) {
+  const list = Array.isArray(assignments) ? assignments : [];
+  const activeAssignments = list.filter((a) => a.endedAt === null || a.endedAt === undefined);
+
+  if (activeAssignments.length > 1) {
+    return { ok: false, code: "MULTIPLE_ACTIVE_ASSIGNMENTS" };
+  }
+
+  const active = activeAssignments[0] || null;
+
+  // Case 4: Active assignment department mismatches Complaint.departmentKey
+  if (active && active.toDepartmentKey !== complaint.departmentKey) {
+    return { ok: false, code: "ASSIGNMENT_DEPARTMENT_MISMATCH" };
+  }
+
+  // Case 5: Closed complaint with historical assignments and no active assignment
+  if (complaint.status === "CLOSED") {
+    if (active) {
+      return { ok: false, code: "CLOSED_COMPLAINT_WITH_ACTIVE_ASSIGNMENT" };
+    }
+    return { ok: true, mode: list.length === 0 ? "LEGACY" : "V2_CLOSED" };
+  }
+
+  if (complaint.status === "SUBMITTED" || complaint.status === "REJECTED") {
+    if (active) {
+      return { ok: false, code: "UNASSIGNED_STATUS_WITH_ACTIVE_ASSIGNMENT" };
+    }
+    return { ok: true, mode: "UNASSIGNED" };
+  }
+
+  // Statuses requiring an assigned department: ASSIGNED, IN_PROGRESS, RESOLUTION_SUBMITTED, (legacy RESOLVED)
+  if (!complaint.departmentKey) {
+    return { ok: false, code: "MISSING_DEPARTMENT_KEY" };
+  }
+
+  // Case 2: Valid v2 active assignment
+  if (active) {
+    return { ok: true, mode: "V2_ACTIVE", activeAssignment: active };
+  }
+
+  // Case 1: Legacy pre-v2 complaint (IN_PROGRESS or legacy RESOLVED with 0 assignment rows)
+  if (
+    (complaint.status === "IN_PROGRESS" || complaint.status === "RESOLVED") &&
+    list.length === 0
+  ) {
+    return { ok: true, mode: "LEGACY" };
+  }
+
+  // Case 3: Inconsistent v2 record (ASSIGNED / RESOLUTION_SUBMITTED without active assignment,
+  // or IN_PROGRESS that has historical assignments yet 0 active assignments)
+  return { ok: false, code: "MISSING_ACTIVE_ASSIGNMENT" };
+}
+
+function assertValidAssignmentState(complaint) {
+  const check = evaluateComplaintAssignmentState(complaint, complaint.assignments || []);
+  if (!check.ok) {
+    logger.error("complaint_assignment_invariant_violation", {
+      complaintId: complaint.id,
+      status: complaint.status,
+      departmentKey: complaint.departmentKey,
+      code: check.code,
+    });
+    throw new AppError(
+      "Complaint assignment state is inconsistent and requires remediation.",
+      409
+    );
+  }
+  return check;
+}
+
 function assertDepartmentAccess(user, complaint) {
   if (user.role === "MANAGEMENT") return;
-  if (user.role === "DEPARTMENT" && user.departmentKey === complaint.departmentKey) return;
+  if (
+    user.role === "DEPARTMENT" &&
+    Boolean(user.departmentKey) &&
+    Boolean(complaint.departmentKey) &&
+    user.departmentKey === complaint.departmentKey
+  ) {
+    return;
+  }
   throw new AppError("You do not have permission to access this complaint.", 403);
 }
 
@@ -71,6 +152,9 @@ export async function listStaffComplaints(user, query = {}) {
   const where = {};
 
   if (user.role === "DEPARTMENT") {
+    if (!user.departmentKey) {
+      throw new AppError("You do not have permission to access complaints.", 403);
+    }
     where.departmentKey = user.departmentKey;
   } else if (query.departmentKey) {
     where.departmentKey = String(query.departmentKey).toUpperCase();
@@ -92,6 +176,7 @@ export async function getStaffComplaintById(user, complaintId) {
   const complaint = await prisma.complaint.findUnique({
     where: { id: complaintId },
     include: {
+      assignments: { orderBy: { assignedAt: "asc" } },
       updates: { orderBy: { createdAt: "asc" } },
       statusHistory: { orderBy: { createdAt: "asc" } },
     },
@@ -101,6 +186,7 @@ export async function getStaffComplaintById(user, complaintId) {
     throw new AppError("Complaint not found.", 404);
   }
 
+  assertValidAssignmentState(complaint);
   assertDepartmentAccess(user, complaint);
   return formatStaffComplaintDetail(complaint);
 }
@@ -118,11 +204,15 @@ export async function updateComplaintStatus(user, complaintId, rawBody) {
 
   const { status: nextStatus, resolutionSummary, note } = parsed.data;
 
-  const existing = await prisma.complaint.findUnique({ where: { id: complaintId } });
+  const existing = await prisma.complaint.findUnique({
+    where: { id: complaintId },
+    include: { assignments: { orderBy: { assignedAt: "asc" } } },
+  });
   if (!existing) {
     throw new AppError("Complaint not found.", 404);
   }
 
+  assertValidAssignmentState(existing);
   assertDepartmentAccess(user, existing);
 
   if (existing.status === nextStatus) {
@@ -172,6 +262,7 @@ export async function updateComplaintStatus(user, complaintId, rawBody) {
     await tx.complaintStatusHistory.create({
       data: {
         complaintId: existing.id,
+        actorAccountId: user.id,
         fromStatus: existing.status,
         toStatus: nextStatus,
         changedByRole: user.role,
@@ -180,22 +271,24 @@ export async function updateComplaintStatus(user, complaintId, rawBody) {
       },
     });
 
-    await tx.notification.create({
-      data: {
-        complaintId: existing.id,
-        type: notificationType,
-        toEmail: existing.email,
-        ccEmails: [],
-        payload: {
-          fromStatus: existing.status,
-          toStatus: nextStatus,
-          resolutionSummary: nextStatus === "RESOLVED" ? resolutionSummary : existing.resolutionSummary,
-          changedByLabel: user.displayName,
+    if (existing.email) {
+      await tx.notification.create({
+        data: {
+          complaintId: existing.id,
+          type: notificationType,
+          toEmail: existing.email,
+          ccEmails: [],
+          payload: {
+            fromStatus: existing.status,
+            toStatus: nextStatus,
+            resolutionSummary: nextStatus === "RESOLVED" ? resolutionSummary : existing.resolutionSummary,
+            changedByLabel: user.displayName,
+          },
+          status: "PENDING",
+          attempts: 0,
         },
-        status: "PENDING",
-        attempts: 0,
-      },
-    });
+      });
+    }
 
     return tx.complaint.findUnique({
       where: { id: complaint.id },
@@ -233,11 +326,15 @@ export async function addComplaintProgressUpdate(user, complaintId, rawBody) {
     throw new AppError("Please correct the highlighted fields.", 400, errors);
   }
 
-  const existing = await prisma.complaint.findUnique({ where: { id: complaintId } });
+  const existing = await prisma.complaint.findUnique({
+    where: { id: complaintId },
+    include: { assignments: { orderBy: { assignedAt: "asc" } } },
+  });
   if (!existing) {
     throw new AppError("Complaint not found.", 404);
   }
 
+  assertValidAssignmentState(existing);
   assertDepartmentAccess(user, existing);
 
   if (existing.status === "CLOSED") {
@@ -248,26 +345,30 @@ export async function addComplaintProgressUpdate(user, complaintId, rawBody) {
     const created = await tx.complaintUpdate.create({
       data: {
         complaintId: existing.id,
+        authorAccountId: user.id,
         authorRole: user.role,
         authorLabel: user.displayName,
+        visibility: "GUEST_VISIBLE",
         message: parsed.data.message,
       },
     });
 
-    await tx.notification.create({
-      data: {
-        complaintId: existing.id,
-        type: "GUEST_PROGRESS_UPDATE",
-        toEmail: existing.email,
-        ccEmails: [],
-        payload: {
-          authorLabel: user.displayName,
-          message: parsed.data.message,
+    if (existing.email) {
+      await tx.notification.create({
+        data: {
+          complaintId: existing.id,
+          type: "GUEST_PROGRESS_UPDATE",
+          toEmail: existing.email,
+          ccEmails: [],
+          payload: {
+            authorLabel: user.displayName,
+            message: parsed.data.message,
+          },
+          status: "PENDING",
+          attempts: 0,
         },
-        status: "PENDING",
-        attempts: 0,
-      },
-    });
+      });
+    }
 
     return created;
   });

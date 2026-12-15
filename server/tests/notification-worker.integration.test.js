@@ -8,6 +8,7 @@ import {
 } from "../src/workers/notification.worker.js";
 import { DEPARTMENTS } from "../src/config/complaint-routing.js";
 import { env } from "../src/config/env.js";
+import { seedDepartments } from "../prisma/seed-departments.js";
 
 const validPayload = {
   guestName: "Chidi Okafor",
@@ -21,12 +22,23 @@ const validPayload = {
 
 describe("Notification outbox & worker integration tests", () => {
   beforeEach(async () => {
+    await prisma.guestCommunication.deleteMany();
     await prisma.notification.deleteMany();
+    await prisma.complaintUpdate.deleteMany();
+    await prisma.complaintStatusHistory.deleteMany();
+    await prisma.complaintResolution.deleteMany();
+    await prisma.complaintAssignment.deleteMany();
     await prisma.complaint.deleteMany();
+    await seedDepartments({ extraLegacyKeys: Object.keys(DEPARTMENTS) });
   });
 
   afterAll(async () => {
+    await prisma.guestCommunication.deleteMany();
     await prisma.notification.deleteMany();
+    await prisma.complaintUpdate.deleteMany();
+    await prisma.complaintStatusHistory.deleteMany();
+    await prisma.complaintResolution.deleteMany();
+    await prisma.complaintAssignment.deleteMany();
     await prisma.complaint.deleteMany();
     await prisma.$disconnect();
   });
