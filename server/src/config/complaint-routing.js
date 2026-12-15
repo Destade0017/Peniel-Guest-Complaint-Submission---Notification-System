@@ -228,23 +228,10 @@ export function getCategoryLabel(categoryKey) {
 }
 
 /**
- * Resolve a server-approved v2.2 category key into a suggested canonical department
- * and Management-only submission notification recipients (Q-11).
- * Never assigns a department and never includes department email recipients at submission.
+ * Resolve validated, deduplicated Management notification recipients from MANAGEMENT_CC_EMAILS.
+ * Returns { to, cc } in the format expected by the notification outbox.
  */
-export function resolveRouting(
-  categoryKey,
-  { departments = CANONICAL_DEPARTMENTS, managementCc = env.MANAGEMENT_CC_EMAILS } = {}
-) {
-  const category = CATEGORIES.find((c) => c.key === categoryKey);
-  if (!category) return null;
-
-  const suggestedDepartmentKey = category.departmentKey;
-  const suggestedDept = suggestedDepartmentKey ? departments[suggestedDepartmentKey] : null;
-  if (suggestedDepartmentKey !== null && !suggestedDept) {
-    return null;
-  }
-
+export function resolveManagementRecipients({ managementCc = env.MANAGEMENT_CC_EMAILS } = {}) {
   if (!Array.isArray(managementCc)) {
     throw new Error("At least one valid management recipient must be configured");
   }
@@ -266,8 +253,82 @@ export function resolveRouting(
     throw new Error("At least one valid management recipient must be configured");
   }
 
-  const to = normalizedMgmt[0];
-  const cc = normalizedMgmt.slice(1);
+  return {
+    to: normalizedMgmt[0],
+    cc: normalizedMgmt.slice(1),
+  };
+}
+
+/**
+ * Resolve validated, deduplicated department recipients for an assignable canonical department.
+ * Rejects unknown, inactive, or non-assignable departments (including FRONT_DESK).
+ * Returns { departmentKey, departmentName, to, cc }.
+ */
+export function resolveDepartmentRecipients(
+  departmentKey,
+  { departments = CANONICAL_DEPARTMENTS } = {}
+) {
+  const key = typeof departmentKey === "string" ? departmentKey.trim().toUpperCase() : "";
+  if (!key || key === "FRONT_DESK" || !Object.prototype.hasOwnProperty.call(departments, key)) {
+    throw new Error(`Department "${key || "(empty)"}" is not an assignable canonical department`);
+  }
+
+  const dept = departments[key];
+  if (!dept || dept.isActive === false || dept.isAssignable === false) {
+    throw new Error(`Department "${key}" is inactive or not assignable`);
+  }
+
+  if (typeof dept.email !== "string" || dept.email.trim().length === 0) {
+    throw new Error(`Department email is not configured for ${key}`);
+  }
+  const primaryParsed = emailValidator.safeParse(dept.email);
+  if (!primaryParsed.success) {
+    throw new Error(`Invalid department email for ${key}`);
+  }
+
+  const cc = [];
+  if (dept.headEmail !== undefined && dept.headEmail !== null) {
+    if (typeof dept.headEmail !== "string") {
+      throw new Error(`Invalid department head email for ${key}`);
+    }
+    if (dept.headEmail.trim().length > 0) {
+      const headParsed = emailValidator.safeParse(dept.headEmail);
+      if (!headParsed.success) {
+        throw new Error(`Invalid department head email for ${key}`);
+      }
+      if (headParsed.data !== primaryParsed.data) {
+        cc.push(headParsed.data);
+      }
+    }
+  }
+
+  return {
+    departmentKey: key,
+    departmentName: dept.name || key,
+    to: primaryParsed.data,
+    cc,
+  };
+}
+
+/**
+ * Resolve a server-approved v2.2 category key into a suggested canonical department
+ * and Management-only submission notification recipients (Q-11).
+ * Never assigns a department and never includes department email recipients at submission.
+ */
+export function resolveRouting(
+  categoryKey,
+  { departments = CANONICAL_DEPARTMENTS, managementCc = env.MANAGEMENT_CC_EMAILS } = {}
+) {
+  const category = CATEGORIES.find((c) => c.key === categoryKey);
+  if (!category) return null;
+
+  const suggestedDepartmentKey = category.departmentKey;
+  const suggestedDept = suggestedDepartmentKey ? departments[suggestedDepartmentKey] : null;
+  if (suggestedDepartmentKey !== null && !suggestedDept) {
+    return null;
+  }
+
+  const { to, cc } = resolveManagementRecipients({ managementCc });
 
   return {
     category: { key: category.key, label: category.label },

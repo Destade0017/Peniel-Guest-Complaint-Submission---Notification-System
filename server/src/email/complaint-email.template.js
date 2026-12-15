@@ -10,6 +10,11 @@ export function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
+function buildStaffPortalUrl() {
+  const base = String(env.CLIENT_ORIGIN || "").replace(/\/+$/, "");
+  return base ? `${base}/staff` : "";
+}
+
 /**
  * Format a UTC Date into a human-readable string in Africa/Lagos (WAT) timezone.
  */
@@ -88,8 +93,16 @@ export function buildComplaintEmail(complaint, { timeZone = env.EMAIL_TIMEZONE }
             <td style="padding: 6px 0;">${escapeHtml(submittedAt)}</td>
           </tr>
           <tr>
+            <td style="padding: 6px 0; color: #6b7280;">Block</td>
+            <td style="padding: 6px 0;">${escapeHtml(blockLabel)}</td>
+          </tr>
+          <tr>
             <td style="padding: 6px 0; color: #6b7280;">Category</td>
             <td style="padding: 6px 0; font-weight: 600;">${escapeHtml(categoryLabel)}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #6b7280;">Suggested Department</td>
+            <td style="padding: 6px 0;">${escapeHtml(suggestedLabel)}</td>
           </tr>
         </table>
 
@@ -290,9 +303,211 @@ export function buildNotificationEmail(notification, { timeZone = env.EMAIL_TIME
       return { subject, html, text };
     }
 
+    case "INTERNAL_COMPLAINT_ASSIGNED": {
+      const categoryLabel = getCategoryLabel(complaint.category);
+      const assignedDept = String(data.departmentKey || complaint.departmentKey || "Assigned Department");
+      const assignedByLabel = String(data.assignedByLabel || "Peniel Management");
+      const assignedAt = formatLagosTimestamp(
+        data.assignedAt || notification.createdAt || new Date(),
+        timeZone
+      );
+      const blockLabel = complaint.block || "Not specified";
+      const roomLabel = complaint.roomNumber || "Not specified";
+      const guestName = complaint.guestName || "Not specified";
+      const reason = data.reason ? String(data.reason) : "";
+      const staffPortalUrl = buildStaffPortalUrl();
+      const subject = `Complaint Assigned [${complaint.reference}] — ${categoryLabel}`;
+
+      const textLines = [
+        `Complaint Assignment Notice — Peniel Serviced Apartments`,
+        ``,
+        `Reference: ${complaint.reference}`,
+        `Assigned Department: ${assignedDept}`,
+        `Assigned By: ${assignedByLabel}`,
+        `Assigned At: ${assignedAt}`,
+        `Category: ${categoryLabel}`,
+        `Block: ${blockLabel}`,
+        `Apartment / Room: ${roomLabel}`,
+        `Guest Name: ${guestName}`,
+        ...(reason ? [`Assignment Note: ${reason}`] : []),
+        ``,
+        `Subject: ${complaint.subject}`,
+        ``,
+        complaint.description,
+        ...(staffPortalUrl ? [``, `Open Staff Portal: ${staffPortalUrl}`] : []),
+      ];
+
+      const htmlDescription = escapeHtml(complaint.description).replaceAll("\n", "<br />");
+      const htmlReasonRow = reason
+        ? `<tr><td style="padding: 5px 0; color: #6b7280;">Assignment Note</td><td style="padding: 5px 0;">${escapeHtml(reason)}</td></tr>`
+        : "";
+      const htmlPortalLink = staffPortalUrl
+        ? `<div style="margin-top: 20px;"><a href="${escapeHtml(staffPortalUrl)}" style="display: inline-block; background-color: #111827; color: #ffffff; text-decoration: none; padding: 10px 16px; border-radius: 6px; font-size: 14px; font-weight: 600;">Open Staff Portal</a></div>`
+        : "";
+
+      const html = `<!DOCTYPE html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>${escapeHtml(subject)}</title></head>
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color: #1f2937; line-height: 1.5; margin: 0; padding: 24px; background-color: #f9fafb;">
+    <div style="max-width: 640px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
+      <div style="background-color: #111827; color: #ffffff; padding: 20px 24px;">
+        <h1 style="margin: 0; font-size: 18px; font-weight: 600;">Complaint Assigned</h1>
+        <p style="margin: 6px 0 0; font-size: 14px; color: #d1d5db;">Peniel Serviced Apartments &bull; Department Assignment</p>
+      </div>
+      <div style="padding: 24px; font-size: 14px;">
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px;">
+          <tr><td style="padding: 5px 0; color: #6b7280; width: 165px;">Reference</td><td style="padding: 5px 0; font-weight: 600;">${escapeHtml(complaint.reference)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Assigned Department</td><td style="padding: 5px 0; font-weight: 600;">${escapeHtml(assignedDept)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Assigned By</td><td style="padding: 5px 0;">${escapeHtml(assignedByLabel)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Assigned At</td><td style="padding: 5px 0;">${escapeHtml(assignedAt)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Category</td><td style="padding: 5px 0;">${escapeHtml(categoryLabel)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Block</td><td style="padding: 5px 0;">${escapeHtml(blockLabel)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Apartment / Room</td><td style="padding: 5px 0;">${escapeHtml(roomLabel)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Guest Name</td><td style="padding: 5px 0;">${escapeHtml(guestName)}</td></tr>
+          ${htmlReasonRow}
+        </table>
+        <p style="margin: 0 0 10px;"><strong>Subject:</strong> ${escapeHtml(complaint.subject)}</p>
+        <div style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 14px;">${htmlDescription}</div>
+        ${htmlPortalLink}
+      </div>
+    </div>
+  </body>
+</html>`;
+
+      return { subject, html, text: textLines.join("\n") };
+    }
+
+    case "INTERNAL_RESOLUTION_SUBMITTED": {
+      const categoryLabel = getCategoryLabel(complaint.category);
+      const assignedDept = String(data.departmentKey || complaint.departmentKey || "Unassigned");
+      const submittedByLabel = String(data.submittedByLabel || "Assigned Department");
+      const submittedAt = formatLagosTimestamp(
+        data.submittedAt || notification.createdAt || new Date(),
+        timeZone
+      );
+      const summary = String(data.resolutionSummary || data.summary || complaint.resolutionSummary || "");
+      const staffPortalUrl = buildStaffPortalUrl();
+      const subject = `Resolution Proposed [${complaint.reference}] — Management Review Required`;
+
+      const textLines = [
+        `Proposed Resolution Submitted — Peniel Serviced Apartments`,
+        ``,
+        `Reference: ${complaint.reference}`,
+        `Category: ${categoryLabel}`,
+        `Assigned Department: ${assignedDept}`,
+        `Submitted By: ${submittedByLabel}`,
+        `Submitted At: ${submittedAt}`,
+        `Subject: ${complaint.subject}`,
+        ``,
+        `Proposed Resolution Summary:`,
+        summary,
+        ...(staffPortalUrl ? [``, `Review in Staff Portal: ${staffPortalUrl}`] : []),
+      ];
+
+      const htmlSummary = escapeHtml(summary).replaceAll("\n", "<br />");
+      const htmlPortalLink = staffPortalUrl
+        ? `<div style="margin-top: 20px;"><a href="${escapeHtml(staffPortalUrl)}" style="display: inline-block; background-color: #111827; color: #ffffff; text-decoration: none; padding: 10px 16px; border-radius: 6px; font-size: 14px; font-weight: 600;">Review in Staff Portal</a></div>`
+        : "";
+
+      const html = `<!DOCTYPE html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>${escapeHtml(subject)}</title></head>
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color: #1f2937; line-height: 1.5; margin: 0; padding: 24px; background-color: #f9fafb;">
+    <div style="max-width: 640px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
+      <div style="background-color: #111827; color: #ffffff; padding: 20px 24px;">
+        <h1 style="margin: 0; font-size: 18px; font-weight: 600;">Resolution Proposed for Approval</h1>
+        <p style="margin: 6px 0 0; font-size: 14px; color: #d1d5db;">Peniel Serviced Apartments &bull; Management Review</p>
+      </div>
+      <div style="padding: 24px; font-size: 14px;">
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px;">
+          <tr><td style="padding: 5px 0; color: #6b7280; width: 165px;">Reference</td><td style="padding: 5px 0; font-weight: 600;">${escapeHtml(complaint.reference)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Category</td><td style="padding: 5px 0;">${escapeHtml(categoryLabel)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Assigned Department</td><td style="padding: 5px 0; font-weight: 600;">${escapeHtml(assignedDept)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Submitted By</td><td style="padding: 5px 0;">${escapeHtml(submittedByLabel)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Submitted At</td><td style="padding: 5px 0;">${escapeHtml(submittedAt)}</td></tr>
+        </table>
+        <p style="margin: 0 0 10px;"><strong>Subject:</strong> ${escapeHtml(complaint.subject)}</p>
+        <div style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 14px;">
+          <p style="margin: 0 0 6px; font-weight: 600;">Proposed Resolution Summary</p>
+          <p style="margin: 0;">${htmlSummary}</p>
+        </div>
+        ${htmlPortalLink}
+      </div>
+    </div>
+  </body>
+</html>`;
+
+      return { subject, html, text: textLines.join("\n") };
+    }
+
+    case "INTERNAL_RESOLUTION_RETURNED": {
+      const categoryLabel = getCategoryLabel(complaint.category);
+      const assignedDept = String(data.departmentKey || complaint.departmentKey || "Assigned Department");
+      const reviewedByLabel = String(data.reviewedByLabel || "Peniel Management");
+      const reviewedAt = formatLagosTimestamp(
+        data.reviewedAt || notification.createdAt || new Date(),
+        timeZone
+      );
+      const reviewNote = String(data.reviewNote || data.reason || "");
+      const staffPortalUrl = buildStaffPortalUrl();
+      const subject = `Resolution Returned [${complaint.reference}] — Further Action Required`;
+
+      const textLines = [
+        `Proposed Resolution Returned — Peniel Serviced Apartments`,
+        ``,
+        `Reference: ${complaint.reference}`,
+        `Category: ${categoryLabel}`,
+        `Assigned Department: ${assignedDept}`,
+        `Returned By: ${reviewedByLabel}`,
+        `Returned At: ${reviewedAt}`,
+        `Subject: ${complaint.subject}`,
+        ``,
+        `Management Review Note:`,
+        reviewNote,
+        ...(staffPortalUrl ? [``, `Open Staff Portal: ${staffPortalUrl}`] : []),
+      ];
+
+      const htmlNote = escapeHtml(reviewNote).replaceAll("\n", "<br />");
+      const htmlPortalLink = staffPortalUrl
+        ? `<div style="margin-top: 20px;"><a href="${escapeHtml(staffPortalUrl)}" style="display: inline-block; background-color: #111827; color: #ffffff; text-decoration: none; padding: 10px 16px; border-radius: 6px; font-size: 14px; font-weight: 600;">Open Staff Portal</a></div>`
+        : "";
+
+      const html = `<!DOCTYPE html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>${escapeHtml(subject)}</title></head>
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color: #1f2937; line-height: 1.5; margin: 0; padding: 24px; background-color: #f9fafb;">
+    <div style="max-width: 640px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
+      <div style="background-color: #111827; color: #ffffff; padding: 20px 24px;">
+        <h1 style="margin: 0; font-size: 18px; font-weight: 600;">Proposed Resolution Returned</h1>
+        <p style="margin: 6px 0 0; font-size: 14px; color: #d1d5db;">Peniel Serviced Apartments &bull; Further Action Required</p>
+      </div>
+      <div style="padding: 24px; font-size: 14px;">
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px;">
+          <tr><td style="padding: 5px 0; color: #6b7280; width: 165px;">Reference</td><td style="padding: 5px 0; font-weight: 600;">${escapeHtml(complaint.reference)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Category</td><td style="padding: 5px 0;">${escapeHtml(categoryLabel)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Assigned Department</td><td style="padding: 5px 0; font-weight: 600;">${escapeHtml(assignedDept)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Returned By</td><td style="padding: 5px 0;">${escapeHtml(reviewedByLabel)}</td></tr>
+          <tr><td style="padding: 5px 0; color: #6b7280;">Returned At</td><td style="padding: 5px 0;">${escapeHtml(reviewedAt)}</td></tr>
+        </table>
+        <p style="margin: 0 0 10px;"><strong>Subject:</strong> ${escapeHtml(complaint.subject)}</p>
+        <div style="background-color: #fef3c7; border: 1px solid #fcd34d; border-radius: 6px; padding: 14px;">
+          <p style="margin: 0 0 6px; font-weight: 600; color: #92400e;">Management Review Note</p>
+          <p style="margin: 0;">${htmlNote}</p>
+        </div>
+        ${htmlPortalLink}
+      </div>
+    </div>
+  </body>
+</html>`;
+
+      return { subject, html, text: textLines.join("\n") };
+    }
+
     case "INTERNAL_COMPLAINT_SUBMITTED_MGMT":
     case "INTERNAL_NEW_COMPLAINT":
-    default:
       return buildComplaintEmail(complaint, { timeZone });
+
+    default:
+      throw new Error(`Unsupported notification type: ${String(type || "UNKNOWN")}`);
   }
 }
