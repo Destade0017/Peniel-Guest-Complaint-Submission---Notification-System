@@ -114,9 +114,9 @@ model Department {
 model Complaint {
   id                       String          @id @default(uuid())
   reference                String          @unique
-  trackingTokenHash        String          @unique
-  trackingTokenExpiresAt   DateTime
-  trackingTokenRevokedAt   DateTime?
+  trackingTokenHash               String          @unique
+  trackingTokenExpiresAt          DateTime?
+  trackingTokenRevokedAt          DateTime?
   guestName                String?
   roomNumber               String?
   block                    ComplaintBlock?
@@ -135,8 +135,16 @@ model Complaint {
   closedAt                 DateTime?
   rejectionReason          String?
   rejectedAt               DateTime?
-  lastGuestCommunicationAt DateTime?
-  anonymisedAt             DateTime?
+  lastGuestCommunicationAt        DateTime?
+  awaitingGuestCommunication      Boolean         @default(false)
+  escalationRequestedAt           DateTime?
+  escalationReason                String?
+  escalationRequestedByAccountId  String?
+  escalationRequestedBy           StaffAccount?   @relation("ComplaintEscalationRequestedBy", fields: [escalationRequestedByAccountId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  escalationAcknowledgedAt        DateTime?
+  escalationAcknowledgedByAccountId String?
+  escalationAcknowledgedBy        StaffAccount?   @relation("ComplaintEscalationAcknowledgedBy", fields: [escalationAcknowledgedByAccountId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  anonymisedAt                    DateTime?
   anonymisedByAccountId    String?
   anonymisedBy             StaffAccount?   @relation("ComplaintAnonymisedBy", fields: [anonymisedByAccountId], references: [id], onDelete: Restrict)
   version                  Int             @default(1)
@@ -154,6 +162,8 @@ model Complaint {
   @@index([departmentKey, status])
   @@index([status, createdAt])
   @@index([block])
+  @@index([awaitingGuestCommunication, status])
+  @@index([escalationRequestedAt, escalationAcknowledgedAt])
 }
 
 model StaffAccount {
@@ -183,8 +193,10 @@ model StaffAccount {
   communicationsSent   GuestCommunication[]
   feedbackActivities   FeedbackActivity[]
   auditEvents          AuditEvent[]
-  complaintsAnonymised Complaint[]              @relation("ComplaintAnonymisedBy")
-  feedbacksAnonymised  Feedback[]               @relation("FeedbackAnonymisedBy")
+  complaintsAnonymised    Complaint[]              @relation("ComplaintAnonymisedBy")
+  escalationsRequested    Complaint[]              @relation("ComplaintEscalationRequestedBy")
+  escalationsAcknowledged Complaint[]              @relation("ComplaintEscalationAcknowledgedBy")
+  feedbacksAnonymised     Feedback[]               @relation("FeedbackAnonymisedBy")
 
   @@index([role, departmentKey])
   @@index([isActive])
