@@ -82,11 +82,11 @@ describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () =>
         .set("Authorization", `Bearer ${hkToken}`)
     ).body.data[0].id;
 
-    // Maintenance cannot view or update Housekeeping's complaint
+    // Maintenance cannot view Housekeeping's complaint (out-of-scope returns 404 to prevent existence leak)
     const forbiddenDetail = await request(app)
       .get(`/api/v1/staff/complaints/${hkComplaintId}`)
       .set("Authorization", `Bearer ${maintToken}`);
-    expect(forbiddenDetail.status).toBe(403);
+    expect(forbiddenDetail.status).toBe(404);
 
     // Management sees both
     const mgmtList = await request(app)
