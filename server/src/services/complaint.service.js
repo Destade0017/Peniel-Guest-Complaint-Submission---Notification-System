@@ -53,15 +53,17 @@ export async function submitComplaint(
           trackingTokenExpiresAt: expiresAt ?? null,
           guestName: data.guestName,
           roomNumber: data.roomNumber,
+          block: data.block,
           phone: data.phone,
           email: data.email,
           category: data.category,
-          departmentKey: routing.departmentKey,
+          suggestedDepartmentKey: routing.suggestedDepartmentKey,
+          departmentKey: null,
           subject: data.subject,
           description: data.description,
           status: "SUBMITTED",
         },
-        internalNotification: {
+        managementNotification: {
           toEmail: routing.to,
           ccEmails: routing.cc,
         },
@@ -69,6 +71,7 @@ export async function submitComplaint(
           toEmail: data.email,
           payload: { trackingUrl },
         },
+        requestId,
       });
       break;
     } catch (error) {
@@ -90,7 +93,7 @@ export async function submitComplaint(
     requestId,
     reference: saved.complaint.reference,
     notificationId: saved.notification.id,
-    departmentKey: routing.departmentKey,
+    suggestedDepartmentKey: routing.suggestedDepartmentKey,
   });
 
   if (typeof notificationTrigger === "function") {

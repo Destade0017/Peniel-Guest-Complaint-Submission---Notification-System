@@ -42,17 +42,24 @@ async function seedActors() {
   return { mgmtToken, frontDeskToken, deptToken, frontDesk };
 }
 
-async function submitComplaint() {
+async function submitComplaint(assignedDepartmentKey = null) {
   const res = await request(app).post("/api/v1/complaints").send({
     guestName: "Adaeze Nwosu",
     roomNumber: "B-12",
+    block: "ELIM",
     phone: "+2348012345678",
     email: "adaeze@example.com",
-    category: "MAINTENANCE_ELECTRICAL",
+    category: "MAINTENANCE_FACILITIES",
     subject: "Air conditioner noise",
     description: "The AC unit makes a loud rattling sound at night.",
   });
   expect(res.status).toBe(201);
+  if (assignedDepartmentKey) {
+    await prisma.complaint.update({
+      where: { reference: res.body.data.reference },
+      data: { departmentKey: assignedDepartmentKey },
+    });
+  }
   const complaint = await prisma.complaint.findUnique({
     where: { reference: res.body.data.reference },
   });
@@ -100,7 +107,7 @@ describe("Phase 4A — Tracking Token Safety, Revocation, Regeneration & Log Red
 
   it("sets 30-day expiry on CLOSED, enforces expiry for CLOSED and REJECTED fixtures, and prevents repeated CLOSED transitions from extending expiry", async () => {
     const { mgmtToken, deptToken } = await seedActors();
-    const { complaint, trackingToken } = await submitComplaint();
+    const { complaint, trackingToken } = await submitComplaint("MAINTENANCE");
 
     // Move SUBMITTED -> IN_PROGRESS -> RESOLVED -> CLOSED
     await request(app)
@@ -295,16 +302,17 @@ describe("Phase 4A — Tracking Token Safety, Revocation, Regeneration & Log Red
     // Verify AuditEvents recorded with correct actions, requestIds, and ZERO raw tokens/hashes/URLs
     const audits = await prisma.auditEvent.findMany({ orderBy: { createdAt: "asc" } });
     expect(audits.map((a) => a.action)).toEqual([
+      "COMPLAINT_SUBMITTED",
       "TRACKING_TOKEN_REVOKED",
       "TRACKING_TOKEN_REGENERATED",
       "TRACKING_TOKEN_REGENERATED",
       "TRACKING_TOKEN_REVOKED",
       "TRACKING_TOKEN_REGENERATED",
     ]);
-    expect(audits[0].actorRole).toBe("FRONT_DESK");
-    expect(audits[0].requestId).toBe("req-revoke-1");
-    expect(audits[1].actorRole).toBe("MANAGEMENT");
-    expect(audits[1].requestId).toBe("req-regen-1");
+    expect(audits[1].actorRole).toBe("FRONT_DESK");
+    expect(audits[1].requestId).toBe("req-revoke-1");
+    expect(audits[2].actorRole).toBe("MANAGEMENT");
+    expect(audits[2].requestId).toBe("req-regen-1");
 
     const serializedAudits = JSON.stringify(audits);
     expect(serializedAudits).not.toContain(trackingToken);

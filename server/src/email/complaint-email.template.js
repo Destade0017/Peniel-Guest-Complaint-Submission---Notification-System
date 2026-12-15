@@ -35,6 +35,8 @@ export function formatLagosTimestamp(dateInput, timeZone = env.EMAIL_TIMEZONE) {
 export function buildComplaintEmail(complaint, { timeZone = env.EMAIL_TIMEZONE } = {}) {
   const categoryLabel = getCategoryLabel(complaint.category);
   const submittedAt = formatLagosTimestamp(complaint.createdAt, timeZone);
+  const blockLabel = complaint.block || "Not specified";
+  const suggestedLabel = complaint.suggestedDepartmentKey || "Management Review (No automatic suggestion)";
   const subject = `New Guest Complaint ${complaint.reference} — ${categoryLabel}`;
 
   const text = [
@@ -42,7 +44,10 @@ export function buildComplaintEmail(complaint, { timeZone = env.EMAIL_TIMEZONE }
     ``,
     `Reference: ${complaint.reference}`,
     `Submitted At: ${submittedAt}`,
+    `Block: ${blockLabel}`,
     `Category: ${categoryLabel}`,
+    `Suggested Department: ${suggestedLabel}`,
+    `Status: Awaiting Management Review & Assignment`,
     ``,
     `Guest Details`,
     `-------------`,
@@ -285,6 +290,7 @@ export function buildNotificationEmail(notification, { timeZone = env.EMAIL_TIME
       return { subject, html, text };
     }
 
+    case "INTERNAL_COMPLAINT_SUBMITTED_MGMT":
     case "INTERNAL_NEW_COMPLAINT":
     default:
       return buildComplaintEmail(complaint, { timeZone });

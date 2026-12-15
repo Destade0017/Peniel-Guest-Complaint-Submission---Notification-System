@@ -9,37 +9,27 @@ import {
 import { DEPARTMENTS } from "../src/config/complaint-routing.js";
 import { env } from "../src/config/env.js";
 import { seedDepartments } from "../prisma/seed-departments.js";
+import { cleanTestDatabase } from "./helpers/test-db-cleanup.js";
 
 const validPayload = {
   guestName: "Chidi Okafor",
   roomNumber: "B-04",
+  block: "BETHANY",
   phone: "+2348098765432",
   email: "chidi@example.com",
-  category: "PLUMBING_WATER",
+  category: "MAINTENANCE_FACILITIES",
   subject: "Bathroom sink leaking",
   description: "Water is leaking steadily from the pipe under the bathroom sink.",
 };
 
 describe("Notification outbox & worker integration tests", () => {
   beforeEach(async () => {
-    await prisma.guestCommunication.deleteMany();
-    await prisma.notification.deleteMany();
-    await prisma.complaintUpdate.deleteMany();
-    await prisma.complaintStatusHistory.deleteMany();
-    await prisma.complaintResolution.deleteMany();
-    await prisma.complaintAssignment.deleteMany();
-    await prisma.complaint.deleteMany();
+    await cleanTestDatabase(prisma);
     await seedDepartments({ extraLegacyKeys: Object.keys(DEPARTMENTS) });
   });
 
   afterAll(async () => {
-    await prisma.guestCommunication.deleteMany();
-    await prisma.notification.deleteMany();
-    await prisma.complaintUpdate.deleteMany();
-    await prisma.complaintStatusHistory.deleteMany();
-    await prisma.complaintResolution.deleteMany();
-    await prisma.complaintAssignment.deleteMany();
-    await prisma.complaint.deleteMany();
+    await cleanTestDatabase(prisma);
     await prisma.$disconnect();
   });
 
@@ -63,14 +53,11 @@ describe("Notification outbox & worker integration tests", () => {
 
     expect(sendEmail).toHaveBeenCalledTimes(1);
     const callArg = sendEmail.mock.calls[0][0];
-    expect(callArg.to).toBe(DEPARTMENTS.MAINTENANCE.email);
-    expect(callArg.cc).toContain(DEPARTMENTS.MAINTENANCE.headEmail);
-    for (const mgmt of env.MANAGEMENT_CC_EMAILS) {
-      expect(callArg.cc).toContain(mgmt);
-    }
+    expect(callArg.to).toBe(env.MANAGEMENT_CC_EMAILS[0]);
+    expect(callArg.cc).toEqual(env.MANAGEMENT_CC_EMAILS.slice(1));
     expect(callArg.replyTo).toBeUndefined();
     expect(callArg.subject).toBe(
-      `New Guest Complaint ${res.body.data.reference} — Plumbing / Water Supply`
+      `New Guest Complaint ${res.body.data.reference} — Maintenance & Facilities`
     );
     expect(callArg.idempotencyKey).toBe(`peniel-notification-${processed.id}`);
   });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CATEGORY_KEYS } from "../config/complaint-routing.js";
+import { CATEGORY_KEYS, COMPLAINT_BLOCKS } from "../config/complaint-routing.js";
 
 function normalizeWhitespace(value) {
   return value.trim().replace(/\s+/g, " ");
@@ -37,6 +37,9 @@ export const createComplaintSchema = z.object({
         .min(1, "Enter your apartment or room number.")
         .max(30, "Apartment/room number must be 30 characters or fewer.")
     ),
+  block: z.enum(COMPLAINT_BLOCKS, {
+    error: "Select a valid block (Elim, Bethany, or Ebenezer).",
+  }),
   phone: phoneSchema,
   email: z
     .string({ error: "Enter a valid email address." })

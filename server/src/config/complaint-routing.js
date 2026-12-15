@@ -3,17 +3,76 @@ import { env } from "./env.js";
 
 const emailValidator = z.string().trim().toLowerCase().email();
 
-export const DEPARTMENTS = Object.freeze({
-  MAINTENANCE: Object.freeze({
-    name: "Maintenance",
-    email: env.DEPT_MAINTENANCE_EMAIL || "maintenance@example.com",
-    headEmail: env.DEPT_MAINTENANCE_HEAD_EMAIL || "maintenance.head@example.com",
+export const COMPLAINT_BLOCKS = Object.freeze(["ELIM", "BETHANY", "EBENEZER"]);
+
+/**
+ * 10 canonical assignable operational departments (v2.2).
+ * FRONT_DESK is non-assignable (role-based) and is intentionally excluded here.
+ */
+export const CANONICAL_DEPARTMENTS = Object.freeze({
+  PPCM: Object.freeze({
+    name: "People, Process and Culture Management (PPCM)",
+    email: env.DEPT_PPCM_EMAIL || "ppcm@example.com",
+    headEmail: env.DEPT_PPCM_HEAD_EMAIL || "ppcm.head@example.com",
+  }),
+  OPERATIONS: Object.freeze({
+    name: "Operations",
+    email: env.DEPT_OPERATIONS_EMAIL || "operations@example.com",
+    headEmail: env.DEPT_OPERATIONS_HEAD_EMAIL || "operations.head@example.com",
+  }),
+  IT: Object.freeze({
+    name: "IT",
+    email: env.DEPT_IT_EMAIL || "it@example.com",
+    headEmail: env.DEPT_IT_HEAD_EMAIL || "it.head@example.com",
+  }),
+  SECURITY: Object.freeze({
+    name: "Security",
+    email: env.DEPT_SECURITY_EMAIL || "security@example.com",
+    headEmail: env.DEPT_SECURITY_HEAD_EMAIL || "security.head@example.com",
+  }),
+  ACCOUNTS: Object.freeze({
+    name: "Accounts",
+    email: env.DEPT_ACCOUNTS_EMAIL || "accounts@example.com",
+    headEmail: env.DEPT_ACCOUNTS_HEAD_EMAIL || "accounts.head@example.com",
+  }),
+  AUDIT: Object.freeze({
+    name: "Audit",
+    email: env.DEPT_AUDIT_EMAIL || "audit@example.com",
+    headEmail: env.DEPT_AUDIT_HEAD_EMAIL || "audit.head@example.com",
+  }),
+  FOOD_AND_BEVERAGE: Object.freeze({
+    name: "Food and Beverage",
+    email: env.DEPT_FOOD_AND_BEVERAGE_EMAIL || "food.beverage@example.com",
+    headEmail: env.DEPT_FOOD_AND_BEVERAGE_HEAD_EMAIL || "food.beverage.head@example.com",
+  }),
+  LAUNDRY: Object.freeze({
+    name: "Laundry",
+    email: env.DEPT_LAUNDRY_EMAIL || "laundry@example.com",
+    headEmail: env.DEPT_LAUNDRY_HEAD_EMAIL || "laundry.head@example.com",
   }),
   HOUSEKEEPING: Object.freeze({
     name: "Housekeeping",
     email: env.DEPT_HOUSEKEEPING_EMAIL || "housekeeping@example.com",
     headEmail: env.DEPT_HOUSEKEEPING_HEAD_EMAIL || "housekeeping.head@example.com",
   }),
+  FACILITY: Object.freeze({
+    name: "Facility",
+    email: env.DEPT_FACILITY_EMAIL || "facility@example.com",
+    headEmail: env.DEPT_FACILITY_HEAD_EMAIL || "facility.head@example.com",
+  }),
+});
+
+/**
+ * Legacy v1 department map preserved temporarily for seed-staff.js backward compatibility.
+ * Not used for new v2.2 category routing.
+ */
+export const DEPARTMENTS = Object.freeze({
+  MAINTENANCE: Object.freeze({
+    name: "Maintenance",
+    email: env.DEPT_MAINTENANCE_EMAIL || "maintenance@example.com",
+    headEmail: env.DEPT_MAINTENANCE_HEAD_EMAIL || "maintenance.head@example.com",
+  }),
+  HOUSEKEEPING: CANONICAL_DEPARTMENTS.HOUSEKEEPING,
   RESERVATIONS: Object.freeze({
     name: "Reservations",
     email: env.DEPT_RESERVATIONS_EMAIL || "reservations@example.com",
@@ -24,16 +83,8 @@ export const DEPARTMENTS = Object.freeze({
     email: env.DEPT_FINANCE_EMAIL || "finance@example.com",
     headEmail: env.DEPT_FINANCE_HEAD_EMAIL || "finance.head@example.com",
   }),
-  OPERATIONS: Object.freeze({
-    name: "Operations",
-    email: env.DEPT_OPERATIONS_EMAIL || "operations@example.com",
-    headEmail: env.DEPT_OPERATIONS_HEAD_EMAIL || "operations.head@example.com",
-  }),
-  SECURITY: Object.freeze({
-    name: "Security",
-    email: env.DEPT_SECURITY_EMAIL || "security@example.com",
-    headEmail: env.DEPT_SECURITY_HEAD_EMAIL || "security.head@example.com",
-  }),
+  OPERATIONS: CANONICAL_DEPARTMENTS.OPERATIONS,
+  SECURITY: CANONICAL_DEPARTMENTS.SECURITY,
   FACILITIES: Object.freeze({
     name: "Facilities",
     email: env.DEPT_FACILITIES_EMAIL || "facilities@example.com",
@@ -41,62 +92,99 @@ export const DEPARTMENTS = Object.freeze({
   }),
 });
 
+/**
+ * 12 approved v2.2 guest complaint categories and their suggested canonical departments.
+ * Categories suggest a department only; Management retains final assignment authority.
+ * OTHER_NOT_LISTED has no automatic suggestion (departmentKey: null).
+ */
 export const CATEGORIES = Object.freeze([
   Object.freeze({
-    key: "MAINTENANCE_ELECTRICAL",
-    label: "Maintenance / Electrical",
-    departmentKey: "MAINTENANCE",
-  }),
-  Object.freeze({
-    key: "HOUSEKEEPING_CLEANING",
-    label: "Housekeeping / Cleaning",
+    key: "ROOM_CLEANLINESS_HOUSEKEEPING",
+    label: "Room Cleanliness & Housekeeping",
     departmentKey: "HOUSEKEEPING",
   }),
   Object.freeze({
-    key: "PLUMBING_WATER",
-    label: "Plumbing / Water Supply",
-    departmentKey: "MAINTENANCE",
+    key: "MAINTENANCE_FACILITIES",
+    label: "Maintenance & Facilities",
+    departmentKey: "FACILITY",
   }),
   Object.freeze({
-    key: "RESERVATIONS_BOOKING",
-    label: "Reservations / Booking",
-    departmentKey: "RESERVATIONS",
+    key: "FOOD_DINING",
+    label: "Food & Dining",
+    departmentKey: "FOOD_AND_BEVERAGE",
   }),
   Object.freeze({
-    key: "PAYMENT_BILLING",
-    label: "Payment / Billing",
-    departmentKey: "FINANCE",
+    key: "LAUNDRY_SERVICES",
+    label: "Laundry Services",
+    departmentKey: "LAUNDRY",
   }),
   Object.freeze({
-    key: "STAFF_CONDUCT",
-    label: "Staff Conduct / Customer Service",
-    departmentKey: "OPERATIONS",
+    key: "STAFF_CONDUCT_PROFESSIONALISM",
+    label: "Staff Conduct & Professionalism",
+    departmentKey: "PPCM",
   }),
   Object.freeze({
     key: "SECURITY_SAFETY",
-    label: "Security / Safety",
+    label: "Security & Safety",
     departmentKey: "SECURITY",
   }),
   Object.freeze({
-    key: "FACILITIES_AMENITIES",
-    label: "Facilities / Amenities",
-    departmentKey: "FACILITIES",
+    key: "INTERNET_TECHNOLOGY",
+    label: "Internet & Technology",
+    departmentKey: "IT",
   }),
   Object.freeze({
-    key: "GENERAL_OTHER",
-    label: "General Complaint / Other",
+    key: "BILLING_PAYMENTS",
+    label: "Billing & Payments",
+    departmentKey: "ACCOUNTS",
+  }),
+  Object.freeze({
+    key: "RESERVATIONS_ACCOMMODATION",
+    label: "Reservations & Accommodation",
     departmentKey: "OPERATIONS",
   }),
+  Object.freeze({
+    key: "GENERAL_SERVICE_OPERATIONS",
+    label: "General Service & Operations",
+    departmentKey: "OPERATIONS",
+  }),
+  Object.freeze({
+    key: "SUSPECTED_IRREGULARITIES",
+    label: "Suspected Irregularities",
+    departmentKey: "AUDIT",
+  }),
+  Object.freeze({
+    key: "OTHER_NOT_LISTED",
+    label: "Other / Not Listed",
+    departmentKey: null,
+  }),
 ]);
+
+/**
+ * Historical v1 category display labels preserved read-only so legacy complaints remain readable
+ * without silently remapping legacy categories to new ones (Q-3).
+ */
+export const LEGACY_CATEGORY_LABELS = Object.freeze({
+  MAINTENANCE_ELECTRICAL: "Maintenance / Electrical",
+  HOUSEKEEPING_CLEANING: "Housekeeping / Cleaning",
+  PLUMBING_WATER: "Plumbing / Water Supply",
+  RESERVATIONS_BOOKING: "Reservations / Booking",
+  PAYMENT_BILLING: "Payment / Billing",
+  STAFF_CONDUCT: "Staff Conduct / Customer Service",
+  SECURITY_SAFETY: "Security / Safety",
+  FACILITIES_AMENITIES: "Facilities / Amenities",
+  GENERAL_OTHER: "General Complaint / Other",
+});
 
 export const CATEGORY_KEYS = Object.freeze(CATEGORIES.map((c) => c.key));
 
 /**
- * Validate at startup that every configured department has valid email addresses
- * and every category maps to an existing department.
+ * Validate at startup that every canonical department has valid email addresses,
+ * every non-null category suggestion maps to an existing canonical department,
+ * and at least one valid management recipient is configured.
  */
 export function validateRoutingConfiguration(
-  departments = DEPARTMENTS,
+  departments = CANONICAL_DEPARTMENTS,
   categories = CATEGORIES,
   managementCc = env.MANAGEMENT_CC_EMAILS
 ) {
@@ -110,19 +198,19 @@ export function validateRoutingConfiguration(
   }
 
   for (const category of categories) {
-    if (!departments[category.departmentKey]) {
+    if (category.departmentKey !== null && !departments[category.departmentKey]) {
       throw new Error(
-        `Category ${category.key} maps to unknown department ${category.departmentKey}`
+        `Category ${category.key} maps to unknown canonical department ${category.departmentKey}`
       );
     }
   }
 
   if (!Array.isArray(managementCc) || managementCc.length === 0) {
-    throw new Error("At least one management CC recipient must be configured");
+    throw new Error("At least one management recipient must be configured");
   }
   for (const address of managementCc) {
     if (!emailValidator.safeParse(address).success) {
-      throw new Error("Invalid management CC email address");
+      throw new Error("Invalid management email address");
     }
   }
 }
@@ -135,35 +223,38 @@ export function getPublicCategories() {
 
 export function getCategoryLabel(categoryKey) {
   const match = CATEGORIES.find((c) => c.key === categoryKey);
-  return match ? match.label : categoryKey;
+  if (match) return match.label;
+  return LEGACY_CATEGORY_LABELS[categoryKey] || categoryKey;
 }
 
 /**
- * Resolve a server-approved category key into department & email recipients.
- * Returns null if the category is not in the server allowlist.
+ * Resolve a server-approved v2.2 category key into a suggested canonical department
+ * and Management-only submission notification recipients (Q-11).
+ * Never assigns a department and never includes department email recipients at submission.
  */
 export function resolveRouting(
   categoryKey,
-  { departments = DEPARTMENTS, managementCc = env.MANAGEMENT_CC_EMAILS } = {}
+  { departments = CANONICAL_DEPARTMENTS, managementCc = env.MANAGEMENT_CC_EMAILS } = {}
 ) {
   const category = CATEGORIES.find((c) => c.key === categoryKey);
   if (!category) return null;
 
-  const department = departments[category.departmentKey];
-  if (!department) return null;
+  const suggestedDepartmentKey = category.departmentKey;
+  const suggestedDept = suggestedDepartmentKey ? departments[suggestedDepartmentKey] : null;
+  if (suggestedDepartmentKey !== null && !suggestedDept) {
+    return null;
+  }
 
-  const to = department.email.trim().toLowerCase();
-  const cc = [
-    ...new Set([
-      department.headEmail.trim().toLowerCase(),
-      ...managementCc.map((email) => email.trim().toLowerCase()),
-    ]),
-  ].filter((email) => email !== to);
+  const normalizedMgmt = [
+    ...new Set(managementCc.map((email) => email.trim().toLowerCase()).filter(Boolean)),
+  ];
+  const to = normalizedMgmt[0];
+  const cc = normalizedMgmt.slice(1);
 
   return {
     category: { key: category.key, label: category.label },
-    departmentKey: category.departmentKey,
-    departmentName: department.name,
+    suggestedDepartmentKey,
+    suggestedDepartmentName: suggestedDept ? suggestedDept.name : null,
     to,
     cc,
   };

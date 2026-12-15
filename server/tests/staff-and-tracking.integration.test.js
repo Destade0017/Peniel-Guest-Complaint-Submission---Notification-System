@@ -3,23 +3,16 @@ import request from "supertest";
 import app from "../src/app.js";
 import prisma from "../src/db/prisma.js";
 import { seedStaffAccounts } from "../prisma/seed-staff.js";
+import { cleanTestDatabase } from "./helpers/test-db-cleanup.js";
 
 describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () => {
   beforeEach(async () => {
-    await prisma.notification.deleteMany();
-    await prisma.complaintUpdate.deleteMany();
-    await prisma.complaintStatusHistory.deleteMany();
-    await prisma.complaint.deleteMany();
-    await prisma.staffAccount.deleteMany();
+    await cleanTestDatabase(prisma);
     await seedStaffAccounts({ password: "TestPassword123!" });
   });
 
   afterAll(async () => {
-    await prisma.notification.deleteMany();
-    await prisma.complaintUpdate.deleteMany();
-    await prisma.complaintStatusHistory.deleteMany();
-    await prisma.complaint.deleteMany();
-    await prisma.staffAccount.deleteMany();
+    await cleanTestDatabase(prisma);
     await prisma.$disconnect();
   });
 
@@ -32,10 +25,14 @@ describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () =>
     return res.body.data.token;
   }
 
-  async function submitSample(category = "MAINTENANCE_ELECTRICAL") {
+  async function submitSample(
+    category = "MAINTENANCE_FACILITIES",
+    assignedDepartmentKey = "MAINTENANCE"
+  ) {
     const res = await request(app).post("/api/v1/complaints").send({
       guestName: "Adaeze Nwosu",
       roomNumber: "B-10",
+      block: "ELIM",
       phone: "+2348012345678",
       email: "adaeze@example.com",
       category,
@@ -43,6 +40,13 @@ describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () =>
       description: "The water heater in the master bathroom is not warming up.",
     });
     expect(res.status).toBe(201);
+    if (assignedDepartmentKey) {
+      // Simulate assigned legacy complaint for legacy v1 status-workflow test coverage
+      await prisma.complaint.update({
+        where: { reference: res.body.data.reference },
+        data: { departmentKey: assignedDepartmentKey },
+      });
+    }
     return res.body.data;
   }
 
@@ -58,8 +62,8 @@ describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () =>
   });
 
   it("enforces department isolation: Maintenance sees Maintenance only, Management sees all", async () => {
-    await submitSample("MAINTENANCE_ELECTRICAL");
-    await submitSample("HOUSEKEEPING_CLEANING");
+    await submitSample("MAINTENANCE_FACILITIES", "MAINTENANCE");
+    await submitSample("ROOM_CLEANLINESS_HOUSEKEEPING", "HOUSEKEEPING");
 
     const maintToken = await loginAs("maintenance@peniel.example");
     const hkToken = await loginAs("housekeeping@peniel.example");
@@ -93,7 +97,7 @@ describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () =>
   });
 
   it("supports controlled status transitions, progress updates, resolution, closure, and guest tracking", async () => {
-    const { reference, trackingToken } = await submitSample("MAINTENANCE_ELECTRICAL");
+    const { reference, trackingToken } = await submitSample("MAINTENANCE_FACILITIES", "MAINTENANCE");
     const maintToken = await loginAs("maintenance@peniel.example");
     const mgmtToken = await loginAs("management@peniel.example");
 
@@ -192,7 +196,7 @@ describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () =>
       where: { complaintId },
     });
     const types = notifications.map((n) => n.type);
-    expect(types).toContain("INTERNAL_NEW_COMPLAINT");
+    expect(types).toContain("INTERNAL_COMPLAINT_SUBMITTED_MGMT");
     expect(types).toContain("GUEST_CONFIRMATION");
     expect(types).toContain("GUEST_STATUS_UPDATE");
     expect(types).toContain("GUEST_PROGRESS_UPDATE");

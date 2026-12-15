@@ -10,45 +10,45 @@ import { generateComplaintReference } from "../src/utils/reference-number.js";
 import { submitComplaint } from "../src/services/complaint.service.js";
 import { buildComplaintEmail } from "../src/email/complaint-email.template.js";
 
-describe("Department routing & categories", () => {
+describe("Department routing & categories (v2.2)", () => {
   const expectedMapping = [
-    ["MAINTENANCE_ELECTRICAL", "MAINTENANCE"],
-    ["HOUSEKEEPING_CLEANING", "HOUSEKEEPING"],
-    ["PLUMBING_WATER", "MAINTENANCE"],
-    ["RESERVATIONS_BOOKING", "RESERVATIONS"],
-    ["PAYMENT_BILLING", "FINANCE"],
-    ["STAFF_CONDUCT", "OPERATIONS"],
+    ["ROOM_CLEANLINESS_HOUSEKEEPING", "HOUSEKEEPING"],
+    ["MAINTENANCE_FACILITIES", "FACILITY"],
+    ["FOOD_DINING", "FOOD_AND_BEVERAGE"],
+    ["LAUNDRY_SERVICES", "LAUNDRY"],
+    ["STAFF_CONDUCT_PROFESSIONALISM", "PPCM"],
     ["SECURITY_SAFETY", "SECURITY"],
-    ["FACILITIES_AMENITIES", "FACILITIES"],
-    ["GENERAL_OTHER", "OPERATIONS"],
+    ["INTERNET_TECHNOLOGY", "IT"],
+    ["BILLING_PAYMENTS", "ACCOUNTS"],
+    ["RESERVATIONS_ACCOMMODATION", "OPERATIONS"],
+    ["GENERAL_SERVICE_OPERATIONS", "OPERATIONS"],
+    ["SUSPECTED_IRREGULARITIES", "AUDIT"],
+    ["OTHER_NOT_LISTED", null],
   ];
 
-  it("maps all 9 categories to the documented responsible department", () => {
-    expect(CATEGORIES).toHaveLength(9);
+  it("maps all 12 approved categories to suggested canonical departments and routes submission to Management only", () => {
+    expect(CATEGORIES).toHaveLength(12);
     for (const [categoryKey, expectedDept] of expectedMapping) {
       const routing = resolveRouting(categoryKey, {
         managementCc: ["gm@example.com", "ops.director@example.com"],
       });
       expect(routing).not.toBeNull();
-      expect(routing.departmentKey).toBe(expectedDept);
-      expect(routing.to).toBe(DEPARTMENTS[expectedDept].email);
-      expect(routing.cc).toContain(DEPARTMENTS[expectedDept].headEmail);
-      expect(routing.cc).toContain("gm@example.com");
-      expect(routing.cc).toContain("ops.director@example.com");
+      expect(routing.suggestedDepartmentKey).toBe(expectedDept);
+      expect(routing.to).toBe("gm@example.com");
+      expect(routing.cc).toEqual(["ops.director@example.com"]);
     }
   });
 
-  it("deduplicates CC recipients and removes any overlap with To", () => {
-    const routing = resolveRouting("MAINTENANCE_ELECTRICAL", {
+  it("deduplicates Management recipients and removes overlap with To", () => {
+    const routing = resolveRouting("MAINTENANCE_FACILITIES", {
       managementCc: [
-        "maintenance@example.com",
-        "maintenance.head@example.com",
         "management@example.com",
         "MANAGEMENT@example.com",
+        "gm@example.com",
       ],
     });
-    expect(routing.to).toBe("maintenance@example.com");
-    expect(routing.cc).toEqual(["maintenance.head@example.com", "management@example.com"]);
+    expect(routing.to).toBe("management@example.com");
+    expect(routing.cc).toEqual(["gm@example.com"]);
   });
 
   it("returns null for unknown categories", () => {
@@ -56,9 +56,9 @@ describe("Department routing & categories", () => {
     expect(resolveRouting("")).toBeNull();
   });
 
-  it("getPublicCategories exposes only key and label", () => {
+  it("getPublicCategories exposes only key and label for all 12 categories", () => {
     const list = getPublicCategories();
-    expect(list).toHaveLength(9);
+    expect(list).toHaveLength(12);
     for (const item of list) {
       expect(Object.keys(item).sort()).toEqual(["key", "label"]);
     }
@@ -69,9 +69,10 @@ describe("Zod complaint input validation", () => {
   const validPayload = {
     guestName: "  Jane   Doe  ",
     roomNumber: " A-12 ",
+    block: "ELIM",
     phone: "+234 801 234 5678",
     email: "Jane@Example.com ",
-    category: "MAINTENANCE_ELECTRICAL",
+    category: "MAINTENANCE_FACILITIES",
     subject: "Air conditioner is not working",
     description: "The air conditioner in the bedroom does not turn on.",
   };
@@ -171,9 +172,10 @@ describe("Reference generator & collision retry", () => {
       {
         guestName: "Jane Doe",
         roomNumber: "A-12",
+        block: "ELIM",
         phone: "+2348012345678",
         email: "jane@example.com",
-        category: "MAINTENANCE_ELECTRICAL",
+        category: "MAINTENANCE_FACILITIES",
         subject: "Air conditioner is not working",
         description: "The air conditioner in the bedroom does not turn on.",
       },
