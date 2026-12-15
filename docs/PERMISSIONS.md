@@ -16,7 +16,7 @@ Labels: **[C]** confirmed · **[E]** existing · **[R]** recommended (not approv
 |---|---|
 | MANAGEMENT | Shared account(s) **[C]** (how many Management accounts: [R] at least one) |
 | FRONT_DESK | Shared account **[C]** (permissions come from the `FRONT_DESK` role; Front Desk is not an assignable operational department, **Q-2**) |
-| DEPARTMENT | One shared account per department **[C]**, bound to one department |
+| DEPARTMENT | One shared account per assignable operational department **[C]**, bound to one department. PPCM (People, Process and Culture Management) and Audit have the same baseline permissions as other departments (**Q-1**) |
 
 ## 3. Complaint permission matrix
 
@@ -27,27 +27,28 @@ Labels: **[C]** confirmed · **[E]** existing · **[R]** recommended (not approv
 | View guest name, room, and block on assigned complaints | ✅ | ✅ | ✅ (Q-14b) | C |
 | View guest phone, email, and communication history | ✅ | ✅ | ❌ (Q-14b) | C |
 | Approve assignment / assign / reassign | ✅ | ❌ | ❌ | C |
-| Reject complaint (reason required) | ✅ | ❌ | ❌ | C |
+| Reject complaint (SUBMITTED only, reason required) | ✅ | ❌ | ❌ | C (W-1) |
 | Start work (ASSIGNED → IN_PROGRESS) | ✅ (R) | ❌ | ✅ assigned | C (R for Mgmt) |
-| Add internal note / action taken | ✅ | ✅ | ✅ assigned (Q-14a) | C |
-| Publish guest-visible update | ✅ | ✅ | ❌ (Q-14a) | C |
-| Submit proposed resolution | ❌ (R, PERM-3) | ❌ | ✅ assigned | C / R |
+| Add internal note / action taken (incl. post-close for Mgmt/FD) | ✅ | ✅ | ✅ assigned (active only) | C (Q-14a, WF-4) |
+| Publish guest-visible update (incl. post-close for Mgmt/FD) | ✅ | ✅ | ❌ (Q-14a) | C (Q-14a, WF-4) |
+| Submit proposed resolution | ❌ (PERM-3) | ❌ | ✅ assigned | C (PERM-3) |
 | Approve or return proposed resolution | ✅ | ❌ | ❌ | C |
 | Close complaint | ✅ (via approval only) | ❌ | ❌ | C |
-| Compose / send guest email | ✅ | ✅ | ❌ | C |
-| Request Management escalation | n/a | ✅ | ❌ (R) | C |
-| Regenerate / revoke guest tracking token | ✅ | ✅ (R, PERM-4) | ❌ | C / R |
+| Compose / send guest email (incl. post-close/reject) | ✅ | ✅ | ❌ | C (WF-4) |
+| Dismiss `awaitingGuestCommunication` flag (audited) | ✅ | ✅ | ❌ | C (Q-8) |
+| Flag complaint for Management escalation | ✅ | ✅ | ❌ (R) | C (Q-9) |
+| Regenerate / revoke guest tracking token | ✅ | ✅ | ❌ | C (PERM-4) |
 | Access after reassignment away | ✅ (all) | ✅ (all) | ❌ (Q-14c) | C |
 
-## 4. Feedback permission matrix
+## 4. Feedback permission matrix **[C, PERM-1 / PERM-2 / W-3]**
 
 | Capability | MANAGEMENT | FRONT_DESK | DEPARTMENT | Source |
 |---|:-:|:-:|:-:|---|
-| View all feedback | ✅ | ✅ (R) | ✅ | C (Front Desk: R) |
-| Change feedback status / add notes | ✅ | ✅ (R) | ✅ (R) | R |
-| Reopen archived feedback | ✅ | ❌ (R) | ❌ (R) | R |
-
-> "All departments and Management can view guest feedback" is **[C]**. Front Desk access to feedback and who may change feedback status are **[R]** and need approval.
+| View all feedback | ✅ | ✅ | ✅ | C |
+| Add internal feedback notes | ✅ | ✅ | ✅ | C |
+| Update feedback status (`NEW → REVIEWED → ACTION_REQUIRED → COMPLETED → ARCHIVED`) | ✅ | ✅ | ❌ | C |
+| Archive feedback directly (e.g. `NEW → ARCHIVED`) | ✅ | ❌ | ❌ | C (W-3) |
+| Reopen archived feedback | ✅ | ❌ | ❌ | C (W-3) |
 
 ## 5. Administration
 
@@ -57,18 +58,20 @@ Labels: **[C]** confirmed · **[E]** existing · **[R]** recommended (not approv
 | Reset another account's password | ✅ | ❌ | ❌ | C |
 | Change own password | ✅ | ✅ | ✅ | E |
 | Change system configuration (departments, categories) | ✅ | ❌ | ❌ | C |
-| View audit log | ✅ (R, PERM-5) | ❌ | ❌ | R |
-| View / retry failed notifications | ✅ (R, PERM-5) | ❌ | ❌ | R |
-| Reports | ✅ | Q-7 | Q-7 | C/Q |
+| View audit log | ✅ | ❌ | ❌ | C (PERM-5) |
+| Modify or delete audit records | ❌ | ❌ | ❌ | C (C8) |
+| View / manually retry failed notifications | ✅ | ❌ | ❌ | C (PERM-5) |
+| Initiate controlled PII anonymisation | ✅ | ❌ | ❌ | C (Q-13) |
+| Management reporting & CSV export | ✅ | ❌ | ❌ | C (Q-7) |
 
 ## 6. Guest (public) access
 
 | Capability | Source |
 |---|---|
 | Submit complaint, submit feedback | C |
-| View own complaint with a valid, unexpired, unrevoked tracking token: status, guest-visible updates, approved resolution | C |
-| Secure tracking-link recovery by email (replaces manual reference + email lookup) | C (Q-6) |
-| Never: internal notes, audit records, assignment history internals, staff account identifiers, recipient addresses | C |
+| View own complaint with a valid, unexpired, unrevoked tracking token (active while open; expires 30 days after closure/rejection): status, guest-visible updates, approved resolution | C (Q-17) |
+| Secure tracking-link recovery by email (replaces manual reference + email lookup; required for legacy MD5 hashes) | C (Q-6, MIG-3) |
+| Never: internal notes, internal rejection reasons (Q-18), audit records, assignment history internals, staff account identifiers, recipient addresses | C |
 
 ## 7. Shared-account accountability limits **[C]**
 

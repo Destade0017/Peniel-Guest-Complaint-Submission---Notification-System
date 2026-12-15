@@ -48,7 +48,7 @@ flowchart TB
 
 - **[C]** One backend and one database serve both portals.
 - **[E]** One SPA bundle. **[R]** Separate guest and staff layouts; lazy-load `/staff/*`; no staff link in the guest navigation.
-- **[R]** Adding `react-router-dom` for the larger staff portal needs explicit approval (dependency rule in AGENTS.md).
+- **[C, TECH-2]** Inspect the existing frontend routing implementation before changing it; retain it if it cleanly supports the public Guest Portal and authenticated Staff Portal. Adopt `react-router-dom` **only** if a documented technical need justifies the change (no dependency change authorised yet).
 
 ## 3. Backend layering **[E]** (extend, do not rewrite)
 
@@ -73,8 +73,8 @@ flowchart TB
 | D6 | Every state change is one transaction writing entity, history, audit event and outbox rows, with optimistic concurrency | R |
 | D7 | Internal and guest-visible updates are distinguished by an explicit visibility field; public projections whitelist fields | C (field design R) |
 | D8 | Guest emails composed by staff go through the same outbox, with a client-supplied idempotency key for duplicate protection | C (mechanism R) |
-| D9 | Audit events are append-only and never cascade-deleted (`ON DELETE RESTRICT`, Q-13) | C (mechanism R) |
-| D10 | Departments become a database table (`isActive`, `isAssignable`, `isLegacy`, TECH-1); recipient addresses stay in env/config | C |
+| D9 | Audit events are protected against ordinary modification and deletion via both application-level and PostgreSQL-level safeguards (tested), without claiming triggers stop privileged DBAs (`ON DELETE RESTRICT`, Q-13, C8) | C *(trigger pending Phase 3 migration)* |
+| D10 | Departments are stored in a `Department` database table (`isActive`, `isAssignable`, `isLegacy`, TECH-1); recipient addresses stay in env/config | C *(implemented in Phase 2A)* |
 
 ## 5. Notifications
 
@@ -83,7 +83,7 @@ flowchart TB
 - **[C]** Management receives new complaint notifications upon submission; the assigned department is notified only after Management approves assignment (**Q-11**).
 - **[C]** Front Desk receives internal notifications of departmental updates. **[R]** Implemented as in-app alerts stored in the database; email copies optional.
 - **[C]** Outbox extended so notifications may link to a complaint, a feedback record, or neither for account events (**DB-1**); **[R]** add a unique dedupe key.
-- **[R]** Management can view and retry FAILED notifications (**PERM-5**).
+- **[C]** Management can view and manually retry `FAILED` notifications (`PERM-5`); automatic notification-worker retries remain enabled.
 - **[C]** A mocked test passing is not evidence that email delivery works. Real delivery is verified per environment.
 
 ## 6. Security architecture
@@ -91,13 +91,13 @@ flowchart TB
 | Area | Existing [E] | Required / recommended |
 |---|---|---|
 | Input validation | Zod on every endpoint; category allowlist; 16 kb body limit | [C] Block and feedback validated on the server |
-| Authentication | bcrypt; JWT 12h; account re-checked per request; production refuses the default secret | [C] session revocation (`tokenVersion`), login lockout, forced password change after reset (**AUTH-1**); [R] JWT secret ≥32 chars; [Q-12] cookie sessions |
+| Authentication | bcrypt; JWT 12h; account re-checked per request; production refuses the default secret | [C] session revocation (`tokenVersion`), login lockout, forced password change after reset (**AUTH-1**); [C] bearer-token auth for now + CSP, reconsider `httpOnly` cookies when shared custom-domain infra supports it (**Q-12**); [R] JWT secret ≥32 chars |
 | Authorization | Role middleware + department scope check | [C] full matrix in `PERMISSIONS.md`, enforced server-side |
-| Tracking tokens | 256-bit, SHA-256 at rest, 90-day expiry | [C] revoke/regenerate; [C] replace manual lookup with secure email recovery (**Q-6**); [R] token in body not URL path; never store raw token in notification payloads |
-| Rate limiting | In-memory per IP on submit, login, tracking | [R] also feedback submit and guest-email send; per-account login lockout |
-| Logging | JSON logs with request id; no stack traces to clients | [R] redact token-bearing paths; never log secrets, tokens or full guest PII |
-| CORS/headers | Single `CLIENT_ORIGIN`; Helmet; basic Vercel headers | [R] add a CSP on the SPA |
-| Audit protection | none | [R] append-only, Management-only read, no cascade delete |
+| Tracking tokens | 256-bit, SHA-256 at rest | [C] active while open, expire 30 days after closure/rejection (**Q-17**); [C] revoke/regenerate by Management & Front Desk (**PERM-4**); [C] replace manual lookup with secure email recovery (**Q-6**); [C] protect against log/referrer leakage + CSP; [R] token in body not URL path |
+| Rate limiting | In-memory per IP on submit, login, tracking | [R] also feedback submit and guest-email send; [C] per-account login lockout (**AUTH-1**) |
+| Logging | JSON logs with request id; no stack traces to clients | [C] protect tracking tokens from log leakage; never log secrets, tokens, or unnecessary guest PII |
+| CORS/headers | Single `CLIENT_ORIGIN`; Helmet; basic Vercel headers | [C] apply appropriate CSP protections on the SPA (**Q-12**) |
+| Audit protection | `ON DELETE RESTRICT` implemented in Phase 2A | [C] Management-only read (**PERM-5**); application-level + PostgreSQL-level safeguards against ordinary update/delete (tested; does not stop privileged DBAs) |
 | Configuration | Env validated at startup | [R] in production, refuse to start if any active department uses placeholder (`example.com`) recipients |
 
 Known findings to fix (from audit): tokens logged via URL path (High); raw tracking URL stored in notification payloads (High); department-triggered automatic guest emails and department self-resolve (High); silent `example.com` fallback recipients (High); sessions survive password change; no lockout; status update race; cascade deletes on history (Medium).
@@ -113,7 +113,7 @@ Existing endpoints remain as compatibility aliases for one release.
 | Complaints (staff) | `GET /staff/complaints`, `GET /staff/complaints/:id`, `POST …/assign`, `…/reject`, `…/start`, `…/notes`, `…/resolution`, `…/resolution/approve`, `…/resolution/return`, `…/escalation`, `GET/POST …/communications`, `POST …/tracking-token` |
 | Alerts | `GET /staff/alerts`, `POST /staff/alerts/:id/ack` |
 | Feedback (staff) | `GET /staff/feedback`, `GET /staff/feedback/:id`, `POST …/transition`, `POST …/notes` |
-| Admin | `/admin/accounts` (create, activate, deactivate, reset password), `/admin/departments`, `/admin/notifications` (failed/retry), `/admin/audit`, `/admin/reports/summary` |
+| Admin | `/admin/accounts` (create, activate, deactivate, reset password), `/admin/departments`, `/admin/notifications` (failed/retry, **PERM-5**), `/admin/audit` (**PERM-5**), `/admin/reports/summary` + CSV export (**Q-7**) |
 
 Authorization for each endpoint follows `PERMISSIONS.md`.
 

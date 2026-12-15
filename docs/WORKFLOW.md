@@ -39,29 +39,30 @@ stateDiagram-v2
 | T3 | SUBMITTED → REJECTED | MANAGEMENT | Reason (required) | C |
 | T4 | ASSIGNED → IN_PROGRESS | DEPARTMENT (assigned); MANAGEMENT [R] | — | C |
 | T5 | ASSIGNED/IN_PROGRESS → ASSIGNED (other dept) | MANAGEMENT | New department, reason | C |
-| T6 | IN_PROGRESS → RESOLUTION_SUBMITTED | DEPARTMENT (assigned); MANAGEMENT [R] | Resolution summary | C |
+| T6 | IN_PROGRESS → RESOLUTION_SUBMITTED | DEPARTMENT (assigned) only (**PERM-3**) | Resolution summary | C |
 | T7 | RESOLUTION_SUBMITTED → CLOSED | MANAGEMENT | Optional note | C |
 | T8 | RESOLUTION_SUBMITTED → IN_PROGRESS | MANAGEMENT | Reason (required) | C |
 
 Rules:
-- **[C]** No other transitions. Departments can never reach ASSIGNED, CLOSED or REJECTED, or skip RESOLUTION_SUBMITTED. Front Desk performs **no** status transitions.
-- **[R]** REJECTED from states other than SUBMITTED (for example after assignment) is not allowed unless approved. See open point W-1.
-- **[R]** Reopening CLOSED or REJECTED complaints is not supported. See W-2.
-- **[R]** Every transition is atomic: state change, status history, assignment/resolution record, audit event and any outbox rows in one database transaction, guarded by an optimistic version check so concurrent actions cannot both succeed.
+- **[C]** No other transitions. Departments can never reach `ASSIGNED`, `CLOSED`, or `REJECTED`, or skip `RESOLUTION_SUBMITTED`. Management cannot directly propose a departmental resolution and approve its own proposal (**PERM-3**). Front Desk performs **no** status transitions.
+- **[C]** Management can reject complaints **only** while they are `SUBMITTED` (**W-1**). Internal rejection reasons remain private (**Q-18**).
+- **[C]** `CLOSED` and `REJECTED` are terminal states. Complaints cannot be reopened (**W-2**). Recurring issues require a new complaint (which may reference a previous complaint).
+- **[C]** Every transition is atomic: state change, status history, assignment/resolution record, audit event, and any outbox rows in one database transaction, guarded by optimistic concurrency (`version`).
 
 ## 3. Non-transition complaint actions
 
 | Action | Actors | Effect | Source |
 |---|---|---|---|
-| Internal note / action taken | MGMT, FD, assigned DEPT | Stored as INTERNAL; never guest-visible; Front Desk alerted when a department writes | C |
-| Guest-visible update | MGMT, FD (not DEPT, Q-14a) | Shown on tracking page; no automatic email (Q-10) | C |
-| Guest email | MGMT, FD | Recorded in communication history; delivered via outbox; updates last-communication date when sent | C |
-| Escalation request | FD | Recorded; Management alerted; follow-up per Q-9 | C |
-| Regenerate / revoke tracking token | MGMT, FD (R, PERM-4) | Old token stops working | C/R |
+| Internal note / action taken | MGMT, FD (any state); assigned DEPT (active states only) | Stored as `INTERNAL`; never guest-visible; ordinary internal notes must **not** trigger `awaitingGuestCommunication` (**Q-8**) | C |
+| Guest-visible update | MGMT, FD (any state, incl. post-close/reject) | Shown on tracking page; no automatic email (**Q-10**); used for guest-facing rejection explanations (**Q-18**) | C (Q-14a, WF-4) |
+| Guest email | MGMT, FD (any state, incl. post-close/reject) | Recorded in communication history; delivered via outbox; clears `awaitingGuestCommunication` and updates `lastGuestCommunicationAt` on `SENT`; does **not** reopen terminal complaints | C (WF-4, Q-8) |
+| Dismiss `awaitingGuestCommunication` | MGMT, FD | Clears flag when guest communication is unnecessary; recorded in `AuditEvent` | C (Q-8) |
+| Escalation flag | FD, MGMT | Flags complaint for Management review and notifies Management; no automatic reassignment, disciplinary action, or invented SLA deadline | C (Q-9) |
+| Regenerate / revoke tracking token | MGMT, FD (not DEPT) | Invalidates previous token; active while open, expires 30 days after `CLOSED`/`REJECTED` | C (PERM-4, Q-17) |
 
-Allowed in which states: notes and guest emails in any state ([R] including CLOSED/REJECTED, for follow-up communication); departments only while the complaint is assigned to them and not terminal.
+Allowed in which states **[C, WF-4]**: Front Desk and Management may add internal notes, post guest-visible updates, and send guest emails in any state including `CLOSED` and `REJECTED` (without reopening the complaint). Departments may add internal notes only while the complaint is actively assigned to them and not terminal.
 
-## 4. Feedback lifecycle (proposed) **[C as proposal]**
+## 4. Feedback lifecycle **[C, W-3, PERM-1, PERM-2]**
 
 | State | Meaning |
 |---|---|
@@ -69,31 +70,25 @@ Allowed in which states: notes and guest emails in any state ([R] including CLOS
 | REVIEWED | Read by staff |
 | ACTION_REQUIRED | Needs follow-up |
 | COMPLETED | Follow-up done |
-| ARCHIVED | Filed (terminal for normal use) |
+| ARCHIVED | Filed (reopenable by Management only) |
 
 ```mermaid
 stateDiagram-v2
   [*] --> NEW
-  NEW --> REVIEWED
-  NEW --> ARCHIVED: e.g. simple compliment
-  REVIEWED --> ACTION_REQUIRED
-  REVIEWED --> ARCHIVED
-  ACTION_REQUIRED --> COMPLETED
-  COMPLETED --> ARCHIVED
-  ARCHIVED --> REVIEWED: Management reopen (R)
+  NEW --> REVIEWED: Management / Front Desk
+  NEW --> ARCHIVED: Management direct archive
+  REVIEWED --> ACTION_REQUIRED: Management / Front Desk
+  REVIEWED --> ARCHIVED: Management / Front Desk
+  ACTION_REQUIRED --> COMPLETED: Management / Front Desk
+  COMPLETED --> ARCHIVED: Management / Front Desk
+  ARCHIVED --> REVIEWED: Management only (reopen)
 ```
 
-- **[C]** Feedback never enters the complaint workflow and has no Management approval gate.
-- **[R]** The direct NEW → ARCHIVED shortcut and Management-only reopen need approval (W-3).
-- **[R]** Each change writes a feedback activity record and an audit event.
+- **[C]** Feedback never enters the complaint workflow, has no Management approval gate, and topics do not auto-assign feedback to departments.
+- **[C]** Management and Front Desk change feedback statuses; Management can archive directly and alone can reopen archived feedback (**W-3**).
+- **[C]** Departments can view all feedback and add internal notes, but cannot change feedback statuses (**PERM-2**).
+- **[C]** Every status change and note writes a `FeedbackActivity` record and an `AuditEvent`.
 
-## 5. Open workflow points
+## 5. Remaining Open Workflow Points
 
-| ID | Question |
-|---|---|
-| W-1 | May Management reject a complaint after it has been assigned? |
-| W-2 | Are CLOSED or REJECTED complaints ever reopened? |
-| W-3 | Approve the feedback shortcuts (NEW → ARCHIVED; reopen by Management only)? |
-| WF-4 | Allow internal notes and guest emails from Front Desk/Management after CLOSED/REJECTED? |
-| PERM-3 | Disallow Management from self-proposing resolutions? |
-| Q-8, Q-9, Q-17, Q-18 | See `DECISION_REGISTER.md` and `PRD.md` §14 |
+None for core complaint/feedback transitions. See `DECISION_REGISTER.md` §3 for non-workflow gated items (`Q-13b`, `MIG-2`, `TECH-2`, `ALERT-MECHANISM`, optional `ESCALATION-THRESHOLD`).

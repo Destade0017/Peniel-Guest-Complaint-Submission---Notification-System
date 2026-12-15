@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD) — Authoritative
 
 **Product:** Peniel Guest Complaints & Feedback Management System
-**Status:** Requirements baseline v2.1 (2026-12-15, aligned with `DECISION_REGISTER.md`). Supersedes PRD v1 (MVP "submission & notification only") and `docs/SCOPE.md`.
+**Status:** Requirements baseline v2.2 (2026-12-15, aligned with `DECISION_REGISTER.md` v2.2). Supersedes PRD v1 (MVP "submission & notification only") and `docs/SCOPE.md`.
 **Companion documents:** `DECISION_REGISTER.md`, `PERMISSIONS.md`, `WORKFLOW.md`, `ARCHITECTURE.md`, `DATABASE_DESIGN.md`, `MIGRATION_PLAN.md`, `ACCEPTANCE_CRITERIA.md`.
 
 ## 0. How to read this document
@@ -37,7 +37,7 @@ Peniel Serviced Apartments needs one system where guests report complaints and g
 
 ## 3. Non-goals (this release)
 
-**[C]** No public staff registration. No individual employee accounts. **[R]** No chat, uploads, SMS/WhatsApp, AI classification, multi-property support, urgency selection or classification, Redis/queues or microservices. (Urgency exclusion carried over from v1 **[E]**; re-confirm in **[Q-15]**.)
+**[C]** No public staff registration. No individual employee accounts. No guest-selected urgency or priority field (**Q-15**). No automatic deletion or anonymisation in v1 (**Q-13**). No advanced analytics, staff performance rankings, or automated SLA reporting in v1 (**Q-7**, **Q-9**). **[R]** No chat, uploads, SMS/WhatsApp, AI classification, multi-property support, Redis/queues, or microservices.
 
 ## 4. Users and roles
 
@@ -52,16 +52,35 @@ Detailed access rules are in `PERMISSIONS.md`.
 
 ## 5. Departments
 
-**[C]** Target department list (display names):
+**[C]** Target department list (11 organisational departments):
 
-PPCM · Operations · IT · Security · Accounts · Audit · Food and Beverage · Laundry · Housekeeping · Facility · Front Desk
+PPCM (People, Process and Culture Management) · Operations · IT · Security · Accounts · Audit · Food and Beverage · Laundry · Housekeeping · Facility · Front Desk
 
-- **[C]** The meaning of "PPCM" and its routing categories are **not** defined here. See **[Q-1]**.
-- **[C]** Front Desk remains in the organisational department list but is **not** an assignable operational department (`isAssignable = false`, **Q-2**). Its permissions come from the `FRONT_DESK` staff role.
+- **[C]** **PPCM** means **People, Process and Culture Management** (**Q-1**). PPCM and Audit are ordinary operational departments with the same baseline permissions as other departments.
+- **[C]** Front Desk remains in the 11-department organisational list but is **not** an assignable operational department (`isAssignable = false`, **Q-2**). Its permissions come from the `FRONT_DESK` staff role.
 - **[E]** Legacy department keys in code and data: `MAINTENANCE, HOUSEKEEPING, RESERVATIONS, FINANCE, OPERATIONS, SECURITY, FACILITIES`.
-- **[C]** Legacy departments are not silently mapped. Historical assignments are preserved. The mapping is **[Q-3]**; the procedure is in `MIGRATION_PLAN.md`.
+- **[C]** Legacy departments and original legacy complaint categories are preserved without silent mapping (**Q-3**). Open legacy complaints are manually reviewed and reassigned by Management; closed and rejected historical complaints are not altered merely to fit new categories.
 - **[C]** Departments are stored in a `Department` database model with `isActive` and `isAssignable` properties (**TECH-1**).
 - **[E]** Department and department-head email addresses live in one server-side configuration and are never exposed to the client.
+
+### 5.1 Approved Complaint Categories & Suggested Departments **[C, Q-4]**
+
+Categories **suggest** a department only; they never auto-assign. Management retains final assignment and reassignment authority. Staff conduct complaints always suggest **PPCM** regardless of the employee's department.
+
+| Complaint category | Suggested department |
+|---|---|
+| Room Cleanliness & Housekeeping | Housekeeping |
+| Maintenance & Facilities | Facility |
+| Food & Dining | Food and Beverage |
+| Laundry Services | Laundry |
+| Staff Conduct & Professionalism | PPCM |
+| Security & Safety | Security |
+| Internet & Technology | IT |
+| Billing & Payments | Accounts |
+| Reservations & Accommodation | Operations |
+| General Service & Operations | Operations |
+| Suspected Irregularities | Audit |
+| Other / Not Listed | None (Management review) |
 
 ## 6. Guest Portal
 
@@ -74,7 +93,7 @@ PPCM · Operations · IT · Security · Accounts · Audit · Food and Beverage �
 | **Block** | Required for new complaints; one of **Elim, Bethany, Ebenezer**; validated on the server | [C] |
 | Phone | Required, 7–20 chars, ≥7 digits | [E] |
 | Email | Required, valid, ≤254 | [E] |
-| Category | Required; must match a server-approved category | [E] (list may change, [Q-4]) |
+| Category | Required; must match one of the 12 approved server categories (§5.1) | [C, Q-4] |
 | Subject | Required, 3–150 | [E] |
 | Description | Required, 10–3000, plain text | [E] |
 
@@ -86,19 +105,19 @@ PPCM · Operations · IT · Security · Accounts · Audit · Food and Beverage �
 ### 6.2 Feedback submission
 
 - **[C]** A dedicated Feedback page, separate from complaints, with its own data model, lifecycle, activity history and staff section.
-- **[C]** Feedback kinds: general feedback, suggestions, compliments. Uses a controlled feedback topic list covering facilities, accommodation, food, staff, services and other (**Q-5**; exact final topic list confirmation under **[Q-5b]**).
+- **[C]** Feedback kinds: general feedback, suggestions, compliments. Approved controlled feedback topics (8, **Q-5 / Q-5b**): **Facilities, Accommodation, Food, Staff, Services, Security, Overall Experience, Other**. Feedback topics do **not** automatically assign feedback to departments.
 - **[C]** Anonymous feedback is allowed. Contact details (name, email, phone), room/block and rating are optional (**Q-5**).
-- **[R]** The guest sees an on-screen confirmation with a feedback reference. No feedback tracking (**FB-1**).
+- **[C]** Guests receive an on-screen confirmation and unique feedback reference. No feedback tracking portal, tracking link, or automatic progress emails (**FB-1**).
 
 ### 6.3 Complaint tracking
 
-- **[C]** Tracking uses secure, unguessable tokens. A reference number alone is never authentication.
-- **[C]** Tokens can expire and can be revoked or regenerated by authorised staff.
-- **[C]** Guests see status, guest-visible updates and the approved resolution only. Internal notes, audit records, staff identities beyond role labels, and assignment internals are never exposed.
-- **[E]** Tokens are 256-bit, stored only as SHA-256 hashes, with a default 90-day expiry.
+- **[C]** Tracking uses secure, unpredictable bearer tokens for now, protected against exposure through logs, referrers, and other avoidable leakage, alongside Content Security Policy protections (**Q-6 / Q-12**). A reference number alone is never authentication.
+- **[C]** Tracking links remain valid while complaints are active and **expire 30 days after closure or rejection** (**Q-17**).
+- **[C]** Management and Front Desk can revoke and regenerate tracking tokens; regenerating a token invalidates the previous token. Departments cannot manage tracking tokens (**PERM-4**).
+- **[C]** Guests see status, guest-visible updates and the approved resolution only. Internal notes, internal rejection reasons (**Q-18**), audit records, staff identities beyond role labels, and assignment internals are never exposed.
 - **[C]** Replace manual reference + email lookup with **secure tracking-link recovery by email** (**Q-6**).
-- **[R]** Submit the token in a request body, not the URL path, so it cannot appear in access logs (audit finding S1).
-- **[Q-17]** Tracking-token lifetime after closure or rejection (currently 90 days from submission **[E]**).
+- **[C]** Legacy MD5 tracking hashes are preserved but never treated as modern secure credentials; guests require a new secure tracking link via the approved recovery process (**MIG-3**).
+- **[R]** Submit the token in a request body (`POST /api/v1/tracking/view`), not the URL path, so it cannot appear in access logs (audit finding S1).
 
 ## 7. Staff Portal
 
@@ -107,7 +126,7 @@ PPCM · Operations · IT · Security · Accounts · Audit · Food and Beverage �
 - Management dashboard **[C]**: review queue (SUBMITTED), resolutions awaiting approval, all complaints, feedback, accounts, configuration.
 - Front Desk dashboard **[C]**: all complaints, internal notifications of departmental updates, complaints awaiting guest communication, last communication date, communication history, escalation requests.
 - Department dashboard **[C]**: complaints currently assigned to the department; feedback.
-- Reporting **[C]** (scope per **[Q-7]**). **[R]** Initial reporting = counts by status, department, block and age.
+- Reporting **[C, Q-7]** (Management): complaints by status, department, block, and age; feedback volume, topics, and status distribution; date-range filtering; and CSV export. Excludes advanced analytics, staff performance rankings, and automated SLA reporting in v1.
 
 ## 8. Complaint workflow (summary)
 
@@ -115,15 +134,16 @@ PPCM · Operations · IT · Security · Accounts · Audit · Food and Beverage �
 
 ## 9. Feedback workflow (summary)
 
-**[C]** Separate lifecycle, proposed `NEW → REVIEWED → ACTION_REQUIRED → COMPLETED → ARCHIVED`. Compliments and suggestions are never forced through complaint resolution. Details and open points are in `WORKFLOW.md`.
+**[C]** Separate lifecycle: `NEW → REVIEWED → ACTION_REQUIRED → COMPLETED → ARCHIVED` (**W-3**). Management and Front Desk change statuses; Management can archive directly and alone can reopen archived feedback; departments view feedback and add internal notes only (**PERM-1 / PERM-2**). Compliments and suggestions are never forced through complaint resolution. Details are in `WORKFLOW.md`.
 
 ## 10. Communications and notifications
 
 ### 10.1 Guest communication
-- **[C]** Front Desk and Management can compose and send custom emails to the guest about a complaint and review communication history.
+- **[C]** Front Desk and Management can compose and send custom emails to the guest about a complaint (including after `CLOSED` or `REJECTED`, without reopening the complaint, **WF-4**) and review communication history.
 - **[C]** Departments cannot email guests.
-- **[C]** The system shows the last guest communication date and identifies complaints awaiting guest communication. The definition of "awaiting" is **[Q-8]**.
-- **[C]** Front Desk can request Management escalation. What happens after the request is **[Q-9]**.
+- **[C]** Internal rejection reasons are private; guest-facing explanations must be written separately as guest-visible updates or guest communications (**Q-18**).
+- **[C]** The system tracks `lastGuestCommunicationAt` and an `awaitingGuestCommunication` flag visible to Front Desk and Management (**Q-8**): meaningful progress updates or resolution events can trigger it; **ordinary internal notes must not trigger it**; successful guest communication clears it; Front Desk or Management can dismiss it when unnecessary (audited).
+- **[C]** No formal Peniel complaint-resolution SLA exists (**Q-9**). Complaints needing attention can be flagged for Management review via Management-controlled escalation; Management receives escalation notifications. No automatic reassignment, disciplinary action, invented deadlines, or guest-facing resolution promises. Any configurable internal escalation threshold must remain configurable and never be presented as an approved SLA.
 - **[R]** Sends are idempotent (one email per compose action), use the existing outbox with retries, and show *queued / sent / failed*, never "delivered".
 
 ### 10.2 Automatic guest emails **[C]**
@@ -145,16 +165,17 @@ PPCM · Operations · IT · Security · Accounts · Audit · Food and Beverage �
 - **[C]** Secure password rotation, session revocation on password change/reset/deactivation, login lockout after repeated failures, and forced password change after administrative reset (**AUTH-1**).
 - **[C]** Backend-enforced role and department permissions.
 - **[E]** JWT bearer authentication, 12h expiry, account re-checked on every request.
-- **[Q-12]** Session storage: keep JWT bearer in `localStorage` or move to an `httpOnly` cookie.
+- **[C]** Use bearer-token authentication for now with CSP and `AUTH-1` session revocation; `httpOnly` cookie authentication can be reconsidered when shared custom-domain infrastructure supports it (**Q-12**).
 
 ## 12. Audit history and data retention
 
 - **[C]** Audit records identify the **shared account and role**, the action, the record and the timestamp. They never claim to identify an individual employee.
 - **[C]** Covered actions: submission, review, assignment and reassignment, status transitions, internal notes, proposed resolutions, approvals and returns, rejections, guest emails, escalation requests, feedback actions, account administration and login events.
 - **[C]** Audit records are never exposed to guests.
-- **[C]** No ordinary hard deletion. Preserve audit and history records (`ON DELETE RESTRICT`). Support controlled anonymisation of guest personal information (**Q-13**).
-- **[R]** Append-only audit events (no edit or delete via the application).
-- **[Q-13b]** Retention periods for complaints, feedback, guest personal data and audit records remain undecided.
+- **[C]** No ordinary hard deletion and no automatic deletion or anonymisation in v1 (**Q-13**). Management can initiate controlled PII anonymisation while preserving audit records and operational history.
+- **[C]** Audit records are protected against ordinary modification and deletion via **both application-level and PostgreSQL-level safeguards** (tested), without claiming database triggers prevent privileged database administrators from modifying records (**PERM-5 / C8**).
+- **[C]** Management alone can view audit logs (**PERM-5**).
+- **[Q-13b]** Automated retention rules must wait for Peniel's formal retention policy and applicable data-protection requirements.
 
 ## 13. Security, privacy and architecture expectations
 
@@ -164,21 +185,15 @@ Summarised here; normative detail is in `ARCHITECTURE.md` and `ACCEPTANCE_CRITER
 - **[C]** Internal notes never reach guest responses or guest emails.
 - **[C]** Local test results are not evidence of production readiness.
 
-## 14. Open business decisions (see `DECISION_REGISTER.md` for full status & recommended defaults)
+## 14. Remaining Open Decisions (see `DECISION_REGISTER.md` v2.2)
 
-*Approved on 2026-12-15 (moved to [C]): Q-2, Q-5 (core fields), Q-6, Q-10, Q-11, Q-13 (no hard deletes + controlled anonymisation), Q-14a/b/c, Q-16, TECH-1, DB-1, AUTH-1, MIG-1.*
+*All core product, routing, workflow, permission, tracking, reporting, and legacy-handling decisions (`Q-1` through `Q-18`, `W-1`–`W-3`, `WF-4`, `PERM-1`–`PERM-5`, `FB-1`, `MIG-1`/`MIG-3`/`MIG-4`, `TECH-1`, `DB-1`, `AUTH-1`) are now approved **[C]**.*
 
-| ID | Question | Blocks |
+| ID | Question / Gated Item | Blocks |
 |---|---|---|
-| Q-1 | What is PPCM, and which categories route to PPCM, IT, Audit, Food and Beverage and Laundry? | Routing config |
-| Q-3 | Mapping for legacy keys MAINTENANCE, RESERVATIONS, FINANCE, FACILITIES, and for open complaints that use them | Backfill (if scripted) |
-| Q-4 | Does the guest category list change, and what is the category → suggested department mapping? | Routing config |
-| Q-5b | Confirm the controlled feedback topic list | Feedback config |
-| Q-7 | Reporting scope for this release | Reporting |
-| Q-8 | Definition of "awaiting guest communication" | Front Desk queue |
-| Q-9 | What Management does with an escalation request; any response-time policy? | Escalation |
-| Q-12 | Session storage: keep the bearer token in localStorage or move to an httpOnly cookie? | Auth |
-| Q-13b | Data retention periods for complaints, feedback, guest PII and audit records | Retention policy |
-| Q-15 | Re-confirm: no urgency/priority field in this release | Form |
-| Q-17 | Tracking token lifetime after closure or rejection | Tracking |
-| Q-18 | Should the guest see the rejection reason? | Tracking, emails |
+| Q-13b | Peniel's formal data-retention periods for automated retention rules (no automatic deletion/anonymisation in v1) | Post-v1 automated retention |
+| MIG-2 (Redaction) | Dry-run audit of historical `Notification.payload` rows is approved; actual redaction requires review and explicit approval of the dry-run report | Historical payload redaction |
+| TECH-2 | Inspect existing frontend routing first; adopt `react-router-dom` only if a documented technical need justifies it | Phase 7/8 frontend routing |
+| PROD-ENV | Production email addresses for the 10 assignable departments and read-only production DB preflight | Production launch |
+| ESCALATION-THRESHOLD | Optional configurable internal escalation threshold (no value set; never presented as an approved SLA) | Optional Phase 4/6 config |
+| ALERT-MECHANISM | Technical choice of email outbox vs `StaffAlert` table (or both) for internal Front Desk / Management notifications | Phase 4/6 notification design |

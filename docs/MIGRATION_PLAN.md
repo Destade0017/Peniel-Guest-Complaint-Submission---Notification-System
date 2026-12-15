@@ -1,13 +1,14 @@
 # Migration Plan — Data Preservation, Order & Rollback
 
-Labels: **[C]** confirmed · **[R]** recommended · **[Q-n]** open (`PRD.md` §14). Nothing here is to be executed until approved.
+Labels: **[C]** confirmed · **[E]** implemented locally in Phase 2A (production untouched) · **[R]** recommended · **[Q-n]** open (`DECISION_REGISTER.md` v2.2). Production has **not** been inspected or migrated.
 
 ## 1. Principles **[C]**
 
-1. No existing record is deleted or silently changed. Historical department keys and history rows keep their original values.
-2. Legacy departments are **not** silently mapped to new departments. Any remapping uses an explicit, approved mapping table (Q-3).
-3. Migrations are additive first, then backfill, then constraint tightening, then removal of retired values in a later release.
-4. A production backup is taken before every deploy that includes a migration or backfill.
+1. No existing record is deleted or silently changed. Historical department keys, legacy complaint categories, and history rows keep their original values.
+2. Legacy departments and legacy complaint categories are **not** silently mapped or guessed (**Q-3**). Open legacy complaints are manually reviewed and reassigned by Management; closed and rejected historical complaints are not altered merely to fit new categories.
+3. Do **not** fabricate historical assignment, resolution, staff-action, or timestamp records (**MIG-4**).
+4. Migrations are additive first, then approved backfill, then constraint tightening, then retirement of `RESOLVED` in a later release.
+5. A verified `pg_dump` production backup and non-production restore check are mandatory before any production migration.
 
 ## 2. Pre-migration checks **[R]**
 
@@ -18,41 +19,37 @@ Read-only counts on the **production** database (production has not been inspect
 - Distinct `category` values against the current config.
 - Staff accounts by role and department.
 
-## 3. Migration order **[R]**
+## 3. Migration order
 
-| Step | Migration / script | Content | Reversible by |
+| Step | Migration / script | Status | Content |
 |---|---|---|---|
-| M1 | Enum additions (own migration, as Postgres requires) | `ComplaintStatus` + ASSIGNED, RESOLUTION_SUBMITTED, REJECTED; roles + FRONT_DESK; new notification types | Values unused, left in place |
-| M2 | Additive tables & columns | Department, ComplaintAssignment, ComplaintResolution, GuestCommunication, StaffAlert, Feedback, FeedbackActivity, AuditEvent; new nullable columns on Complaint, StaffAccount, ComplaintUpdate, StatusHistory, Notification | Down-SQL drops new objects |
-| M3 | Department seed (script, idempotent) | 11 organisational departments (`FRONT_DESK` marked `isAssignable = false`, **Q-2**) + every legacy key in use (`isLegacy = true`, `isAssignable = false`) | Delete seeded rows not referenced |
-| M4 | Backfill (script, idempotent, `--dry-run` prints counts) | See §4 | Backfill log + backup |
-| M5 | Constraint tightening | FKs to Department; partial unique indexes; `ON DELETE RESTRICT`; check constraints | Down-SQL restores previous constraints |
-| M6 | Code release using new workflow | Old endpoints kept as aliases for one release | Redeploy previous release (schema is backward compatible) |
-| M7 | Later release: retire `RESOLVED` | Recreate enum without RESOLVED once no rows or code use it | Requires backup restore; do last |
+| M1 | `20261215174000_m1_add_v2_enum_values` | **[E]** local | `ComplaintStatus` (+ASSIGNED, RESOLUTION_SUBMITTED, REJECTED); `StaffRole` (+FRONT_DESK); `HistoryActorRole` (+FRONT_DESK, ANONYMOUS); `NotificationType` (+8 v2 types). |
+| M2 | `20261215174100_m2_add_v2_foundation_tables_and_columns` | **[E]** local | 7 new tables (`Department`, `ComplaintAssignment`, `ComplaintResolution`, `GuestCommunication`, `Feedback`, `FeedbackActivity`, `AuditEvent`); new nullable columns; `ComplaintUpdate.visibility` nullable with temporary `DEFAULT 'GUEST_VISIBLE'`. No `Department` FKs yet. |
+| M3 | `server/prisma/seed-departments.js` | **[E]** local | Canonical-first idempotent seed (`update: {}`): 11 organisational departments (`FRONT_DESK` `isAssignable = false`) + discovered legacy keys (`isActive = true, isAssignable = false, isLegacy = true`). |
+| M4a | `server/prisma/backfill-phase2a.js` (`--dry-run` first) | **[E]** local | Approved one-time pre-v2 backfill: `Q-16` (`SUBMITTED` only) + `MIG-1` (`ComplaintUpdate.visibility`). |
+| Deploy 1 | Compatibility backend | **[E]** local | Backend `GUEST_VISIBLE` filter + revoked-token rejection + null-safe notification worker before M5. |
+| M5 | `20261215174500_m5_tighten_constraints_and_defaults` | **[E]** local | `ComplaintUpdate.visibility SET DEFAULT 'INTERNAL', SET NOT NULL`; `Department` FKs; `CASCADE → RESTRICT`; constraints **C1–C7** + native composite FK on `GuestCommunication`. |
+| M6 | Future Phase 3/4 additive migration | **[C]** pending | Add `Complaint.awaitingGuestCommunication` (**Q-8**), escalation fields (**Q-9**), PostgreSQL `AuditEvent` update/delete trigger (**C8**), and `trackingTokenExpiresAt` active/30-day alignment (**Q-17**). |
+| M7 | Later release: retire `RESOLVED` | **[R]** future | Recreate enum without `RESOLVED` once no rows or code use it. |
 
-## 4. Backfill rules
+## 4. Data Preservation & Backfill Rules **[C]**
 
 | Data | Rule | Status |
 |---|---|---|
-| `suggestedDepartmentKey` | Copy from current `departmentKey` for every complaint | C (Q-16) |
-| SUBMITTED complaints | Return to Management review: preserve former department in `suggestedDepartmentKey` and clear `departmentKey = null` | **C (Q-16)** |
-| IN_PROGRESS complaints | Keep `departmentKey`; create one ComplaintAssignment marked "legacy (pre-approval workflow)", actor SYSTEM | R |
-| RESOLVED complaints | → RESOLUTION_SUBMITTED + one PENDING ComplaintResolution from `resolutionSummary` | R (dev has 0) |
-| CLOSED complaints | Keep; create a closed legacy assignment row | R |
-| Legacy department keys | Keep as is. Remap open complaints **only** via approved mapping (Q-3), each remap writing an assignment row and an audit event `LEGACY_DEPARTMENT_REMAP` | C / Q-3 |
-| Existing ComplaintUpdate rows | `visibility = GUEST_VISIBLE` (guests already saw them) | **C (MIG-1)** |
-| Complaints with no status history | Add one SYSTEM row "legacy record — history not captured"; do not invent past transitions | R (MIG-4) |
-| Legacy md5 token hashes | Leave as is (unusable, harmless); guest recovery (Q-6) or staff regeneration issues a fresh SHA-256 token | R (MIG-3) |
-| Raw tokens in notification payloads | Clearing them is a data change — only with explicit approval | R (MIG-2, needs approval) |
-| Block | Legacy complaints stay NULL | C |
-| Staff accounts | Unchanged; new Front Desk account provisioned by Management after release | R |
+| `SUBMITTED` complaints | Return to Management review: `suggestedDepartmentKey = COALESCE(suggestedDepartmentKey, departmentKey)`, `departmentKey = NULL` | **C (Q-16)** — implemented in M4a |
+| `IN_PROGRESS` & `CLOSED` complaints | Keep `departmentKey` and `suggestedDepartmentKey = NULL`; **do not** fabricate `ComplaintAssignment` or `ComplaintResolution` rows | **C (Q-16, MIG-4)** |
+| Legacy categories & legacy department keys | Preserve original categories and keys; Management manually reviews and reassigns open legacy complaints; do not alter closed/rejected rows | **C (Q-3)** |
+| Existing `ComplaintUpdate` rows | `visibility = GUEST_VISIBLE` | **C (MIG-1)** — implemented in M4a |
+| Complaints missing `ComplaintStatusHistory` | Leave empty; **do not** fabricate synthetic history rows | **C (MIG-4)** *(supersedes v2.1 synthetic-row recommendation)* |
+| Legacy MD5 tracking hashes | Preserve as-is; never treat as modern secure credentials; require new secure link via approved recovery (`Q-6`) | **C (MIG-3)** |
+| Raw tokens in historical `Notification.payload` | Audit first and produce a dry-run report; **no redaction until dry-run is reviewed and explicitly approved** | **Q (MIG-2 gated)** |
+| Block | Legacy complaints stay `NULL` | **C** |
+| Staff accounts | Unchanged; legacy accounts remain linked to `isLegacy = true` departments until Management retires them | **C (Q-3)** |
 
-## 5. Rollback strategy **[R]**
+## 5. Rollback & Recovery Boundaries
 
-- Every migration ships with reviewed down-SQL (Prisma has no automatic down migrations).
-- Backups: `pg_dump` before M2, M4, M5 and M7; restore tested on staging.
-- M1–M5 are backward compatible with the current code, so the app can be rolled back without reverting schema.
-- Backfill scripts log every changed row id to allow targeted reversal.
+- M1 PostgreSQL enum additions cannot be dropped via `ALTER TYPE`.
+- After M4a transforms live data or v2 traffic writes new records, destructive down-SQL would erase real data. Recovery requires restoring the verified pre-migration `pg_dump` backup (prior to live v2 writes) or forward-fixing.
 
 ## 6. Verification
 

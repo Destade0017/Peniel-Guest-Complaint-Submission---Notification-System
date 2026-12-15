@@ -2,7 +2,7 @@
 
 ## Mission
 
-Build the Peniel Guest Complaints & Feedback Management System exactly as defined in the authoritative project documentation (requirements baseline v2.0, 2026-12-15).
+Build the Peniel Guest Complaints & Feedback Management System exactly as defined in the authoritative project documentation (requirements baseline v2.2, 2026-12-15).
 
 ## Mandatory reading
 
@@ -25,15 +25,15 @@ Requirement labels: [C] confirmed, [E] existing, [R] recommended (not approved),
 
 - Two experiences on one backend and database: a public Guest Portal (complaint, feedback, secure tracking) and an authenticated Staff Portal. Guests never access staff functionality.
 - Complaint fields full name, room/apartment, Block (Elim, Bethany, Ebenezer), phone, email, category, subject and description are compulsory for new complaints; legacy complaints may have a null Block.
-- Do not include urgency selection or urgency classification (pending re-confirmation, PRD Q-15).
+- Do not include guest-selected urgency or priority fields (Q-15).
 - Save every complaint and feedback record before any email delivery.
-- Complaint lifecycle: SUBMITTED -> ASSIGNED -> IN_PROGRESS -> RESOLUTION_SUBMITTED -> CLOSED, plus REJECTED. Only Management assigns, reassigns, rejects, approves or returns resolutions, and closes.
-- Departments see only complaints currently assigned to them, add internal notes and propose resolutions. Departments never email guests.
-- Front Desk sees all complaints in full and communicates with guests, but has no Management-only powers.
-- Internal notes are never exposed to guests.
-- Feedback is a separate feature with its own lifecycle; never force it through the complaint workflow.
-- Shared staff accounts only; no public registration; Management controls accounts. Audit records identify the shared account and role, never an individual.
-- Do not silently map legacy departments to the new department list.
+- Complaint lifecycle: SUBMITTED -> ASSIGNED -> IN_PROGRESS -> RESOLUTION_SUBMITTED -> CLOSED, plus REJECTED (from SUBMITTED only, W-1). CLOSED and REJECTED are terminal and cannot be reopened (W-2). Only Management assigns, reassigns, rejects, approves or returns resolutions, and closes. Management cannot self-propose and approve a departmental resolution (PERM-3).
+- Departments see only complaints currently assigned to them, add internal notes and propose resolutions. Departments never email guests or manage tracking tokens.
+- Front Desk sees all complaints in full and communicates with guests (including post-closure/rejection without reopening, WF-4), but has no Management-only powers.
+- Internal notes and internal rejection reasons are never exposed to guests (Q-18).
+- Feedback is a separate feature (`NEW -> REVIEWED -> ACTION_REQUIRED -> COMPLETED -> ARCHIVED`); Management and Front Desk change statuses, Management alone can archive directly or reopen archived feedback, and departments view and add internal notes only.
+- Shared staff accounts only; no public registration; Management controls accounts. Audit records identify the shared account and role, never an individual, and are protected at both application and PostgreSQL levels.
+- Preserve legacy departments and legacy complaint categories without silent mapping or fabricating historical records (Q-3, MIG-4).
 - Keep automatic guest submission confirmation email; stop all automatic progress and status emails (Q-10). Management receives new complaint notifications upon submission; the assigned department is notified only after Management approves assignment (Q-11).
 
 ## Technical rules

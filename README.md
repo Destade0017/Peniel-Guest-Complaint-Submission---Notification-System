@@ -138,8 +138,8 @@ The complaint must be committed to the database before email delivery is attempt
 
 > The sections above describe the **current implementation**. The target system (Guest Portal + Staff Portal, Management-approved workflow, feedback, Front Desk communication) is defined in the authoritative documents below and is **not yet implemented**.
 
-Authoritative (requirements baseline v2.1):
-- [Product requirements and open decisions](docs/PRD.md)
+Authoritative (requirements baseline v2.2):
+- [Product requirements and remaining open items](docs/PRD.md)
 - [Decision register](docs/DECISION_REGISTER.md)
 - [Permissions](docs/PERMISSIONS.md)
 - [Complaint and feedback workflows](docs/WORKFLOW.md)
