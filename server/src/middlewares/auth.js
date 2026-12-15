@@ -25,10 +25,22 @@ export async function requireAuth(req, res, next) {
         departmentKey: true,
         displayName: true,
         isActive: true,
+        department: {
+          select: {
+            key: true,
+            isActive: true,
+            isAssignable: true,
+            isLegacy: true,
+          },
+        },
       },
     });
 
     if (!account || !account.isActive) {
+      return next(new AppError("Invalid or expired session.", 401));
+    }
+
+    if (account.role === "DEPARTMENT" && (!account.departmentKey || (account.department && !account.department.isActive))) {
       return next(new AppError("Invalid or expired session.", 401));
     }
 

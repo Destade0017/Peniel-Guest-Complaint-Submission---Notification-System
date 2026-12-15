@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import prisma from "../src/db/prisma.js";
 import { DEPARTMENTS } from "../src/config/complaint-routing.js";
 import { validatePasswordPolicy } from "../src/utils/password-policy.js";
+import { seedDepartments } from "./seed-departments.js";
 
 const ACCOUNT_DEFINITIONS = [
   {
@@ -51,6 +52,8 @@ export async function seedStaffAccounts({
       rawPassword,
     };
   });
+
+  await seedDepartments({ extraLegacyKeys: Object.keys(DEPARTMENTS) });
 
   for (const acc of resolvedAccounts) {
     const passwordHash = await bcrypt.hash(acc.rawPassword, 10);

@@ -6,22 +6,65 @@ datasource db {
   provider = "postgresql"
 }
 
+enum ComplaintBlock {
+  ELIM
+  BETHANY
+  EBENEZER
+}
+
 enum ComplaintStatus {
   SUBMITTED
+  ASSIGNED
   IN_PROGRESS
+  RESOLUTION_SUBMITTED
   RESOLVED
   CLOSED
+  REJECTED
+}
+
+enum ResolutionDecisionStatus {
+  PENDING
+  APPROVED
+  RETURNED
+}
+
+enum UpdateVisibility {
+  INTERNAL
+  GUEST_VISIBLE
+}
+
+enum UpdateKind {
+  NOTE
+  ACTION_TAKEN
+  PROGRESS
 }
 
 enum StaffRole {
   DEPARTMENT
+  FRONT_DESK
   MANAGEMENT
 }
 
 enum HistoryActorRole {
   SYSTEM
+  ANONYMOUS
   DEPARTMENT
+  FRONT_DESK
   MANAGEMENT
+}
+
+enum FeedbackKind {
+  GENERAL
+  SUGGESTION
+  COMPLIMENT
+}
+
+enum FeedbackStatus {
+  NEW
+  REVIEWED
+  ACTION_REQUIRED
+  COMPLETED
+  ARCHIVED
 }
 
 enum NotificationType {
@@ -31,6 +74,14 @@ enum NotificationType {
   GUEST_PROGRESS_UPDATE
   GUEST_RESOLVED
   GUEST_CLOSED
+  INTERNAL_COMPLAINT_SUBMITTED_MGMT
+  INTERNAL_COMPLAINT_ASSIGNED
+  INTERNAL_RESOLUTION_SUBMITTED
+  INTERNAL_RESOLUTION_RETURNED
+  INTERNAL_FEEDBACK_RECEIVED
+  GUEST_CUSTOM_MESSAGE
+  GUEST_TRACKING_RECOVERY
+  ACCOUNT_PASSWORD_RESET
 }
 
 enum NotificationStatus {
@@ -40,64 +91,166 @@ enum NotificationStatus {
   FAILED
 }
 
+model Department {
+  key          String   @id
+  name         String   @unique
+  isActive     Boolean  @default(true)
+  isAssignable Boolean  @default(true)
+  isLegacy     Boolean  @default(false)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  assignedComplaints  Complaint[]           @relation("AssignedDepartment")
+  suggestedComplaints Complaint[]           @relation("SuggestedDepartment")
+  staffAccounts       StaffAccount[]
+  assignmentsFrom     ComplaintAssignment[] @relation("AssignmentFromDepartment")
+  assignmentsTo       ComplaintAssignment[] @relation("AssignmentToDepartment")
+
+  @@index([isActive, isAssignable, sortOrder])
+}
+
 model Complaint {
-  id                     String                   @id @default(uuid())
-  reference              String                   @unique
-  trackingTokenHash      String                   @unique
-  trackingTokenExpiresAt DateTime
-  guestName              String
-  roomNumber             String
-  phone                  String
-  email                  String
-  category               String
-  departmentKey          String
-  subject                String
-  description            String
-  status                 ComplaintStatus          @default(SUBMITTED)
-  resolutionSummary      String?
-  resolvedAt             DateTime?
-  closedAt               DateTime?
-  createdAt              DateTime                 @default(now())
-  updatedAt              DateTime                 @updatedAt
-  updates                ComplaintUpdate[]
-  statusHistory          ComplaintStatusHistory[]
-  notifications          Notification[]
+  id                       String          @id @default(uuid())
+  reference                String          @unique
+  trackingTokenHash        String          @unique
+  trackingTokenExpiresAt   DateTime
+  trackingTokenRevokedAt   DateTime?
+  guestName                String?
+  roomNumber               String?
+  block                    ComplaintBlock?
+  phone                    String?
+  email                    String?
+  category                 String
+  suggestedDepartmentKey   String?
+  suggestedDepartment      Department?     @relation("SuggestedDepartment", fields: [suggestedDepartmentKey], references: [key], onDelete: Restrict)
+  departmentKey            String?
+  department               Department?     @relation("AssignedDepartment", fields: [departmentKey], references: [key], onDelete: Restrict)
+  subject                  String
+  description              String
+  status                   ComplaintStatus @default(SUBMITTED)
+  resolutionSummary        String?
+  resolvedAt               DateTime?
+  closedAt                 DateTime?
+  rejectionReason          String?
+  rejectedAt               DateTime?
+  lastGuestCommunicationAt DateTime?
+  anonymisedAt             DateTime?
+  anonymisedByAccountId    String?
+  anonymisedBy             StaffAccount?   @relation("ComplaintAnonymisedBy", fields: [anonymisedByAccountId], references: [id], onDelete: Restrict)
+  version                  Int             @default(1)
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
+
+  assignments    ComplaintAssignment[]
+  resolutions    ComplaintResolution[]
+  updates        ComplaintUpdate[]
+  statusHistory  ComplaintStatusHistory[]
+  communications GuestCommunication[]
+  notifications  Notification[]
 
   @@index([createdAt])
   @@index([departmentKey, status])
-  @@index([status])
+  @@index([status, createdAt])
+  @@index([block])
 }
 
 model StaffAccount {
-  id            String   @id @default(uuid())
-  email         String   @unique
-  passwordHash  String
-  role          StaffRole
-  departmentKey String?
-  displayName   String
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id                 String      @id @default(uuid())
+  email              String      @unique
+  passwordHash       String
+  role               StaffRole
+  departmentKey      String?
+  department         Department? @relation(fields: [departmentKey], references: [key], onDelete: Restrict)
+  displayName        String
+  isActive           Boolean     @default(true)
+  tokenVersion       Int         @default(1)
+  failedLoginCount   Int         @default(0)
+  lockedUntil        DateTime?
+  mustChangePassword Boolean     @default(false)
+  passwordChangedAt  DateTime?
+  lastLoginAt        DateTime?
+  deactivatedAt      DateTime?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  assignmentsMade      ComplaintAssignment[]    @relation("AssignedByAccount")
+  resolutionsSubmitted ComplaintResolution[]    @relation("ResolutionSubmittedBy")
+  resolutionsReviewed  ComplaintResolution[]    @relation("ResolutionReviewedBy")
+  updatesAuthored      ComplaintUpdate[]
+  statusChangesMade    ComplaintStatusHistory[]
+  communicationsSent   GuestCommunication[]
+  feedbackActivities   FeedbackActivity[]
+  auditEvents          AuditEvent[]
+  complaintsAnonymised Complaint[]              @relation("ComplaintAnonymisedBy")
+  feedbacksAnonymised  Feedback[]               @relation("FeedbackAnonymisedBy")
 
   @@index([role, departmentKey])
+  @@index([isActive])
+}
+
+model ComplaintAssignment {
+  id                  String       @id @default(uuid())
+  complaintId         String
+  complaint           Complaint    @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+  fromDepartmentKey   String?
+  fromDepartment      Department?  @relation("AssignmentFromDepartment", fields: [fromDepartmentKey], references: [key], onDelete: Restrict)
+  toDepartmentKey     String
+  toDepartment        Department   @relation("AssignmentToDepartment", fields: [toDepartmentKey], references: [key], onDelete: Restrict)
+  assignedByAccountId String
+  assignedBy          StaffAccount @relation("AssignedByAccount", fields: [assignedByAccountId], references: [id], onDelete: Restrict)
+  assignedByLabel     String
+  reason              String?
+  assignedAt          DateTime     @default(now())
+  endedAt             DateTime?
+
+  @@index([complaintId, assignedAt])
+  @@index([toDepartmentKey, endedAt])
+}
+
+model ComplaintResolution {
+  id                   String                   @id @default(uuid())
+  complaintId          String
+  complaint            Complaint                @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+  summary              String
+  submittedByAccountId String
+  submittedBy          StaffAccount             @relation("ResolutionSubmittedBy", fields: [submittedByAccountId], references: [id], onDelete: Restrict)
+  submittedByLabel     String
+  submittedAt          DateTime                 @default(now())
+  status               ResolutionDecisionStatus @default(PENDING)
+  reviewedByAccountId  String?
+  reviewedBy           StaffAccount?            @relation("ResolutionReviewedBy", fields: [reviewedByAccountId], references: [id], onDelete: Restrict)
+  reviewedByLabel      String?
+  reviewNote           String?
+  reviewedAt           DateTime?
+
+  @@index([complaintId, submittedAt])
+  @@index([status, submittedAt])
 }
 
 model ComplaintUpdate {
-  id          String    @id @default(uuid())
-  complaintId String
-  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
-  authorRole  StaffRole
-  authorLabel String
-  message     String
-  createdAt   DateTime  @default(now())
+  id              String           @id @default(uuid())
+  complaintId     String
+  complaint       Complaint        @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+  authorAccountId String?
+  authorAccount   StaffAccount?    @relation(fields: [authorAccountId], references: [id], onDelete: Restrict)
+  authorRole      StaffRole
+  authorLabel     String
+  visibility      UpdateVisibility @default(INTERNAL)
+  kind            UpdateKind       @default(NOTE)
+  message         String
+  createdAt       DateTime         @default(now())
 
   @@index([complaintId, createdAt])
+  @@index([complaintId, visibility, createdAt])
 }
 
 model ComplaintStatusHistory {
   id             String           @id @default(uuid())
   complaintId    String
-  complaint      Complaint        @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  complaint      Complaint        @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+  actorAccountId String?
+  actorAccount   StaffAccount?    @relation(fields: [actorAccountId], references: [id], onDelete: Restrict)
   fromStatus     ComplaintStatus?
   toStatus       ComplaintStatus
   changedByRole  HistoryActorRole
@@ -108,11 +261,98 @@ model ComplaintStatusHistory {
   @@index([complaintId, createdAt])
 }
 
+model GuestCommunication {
+  id              String       @id @default(uuid())
+  complaintId     String
+  complaint       Complaint    @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+  sentByAccountId String
+  sentBy          StaffAccount @relation(fields: [sentByAccountId], references: [id], onDelete: Restrict)
+  sentByRole      StaffRole
+  sentByLabel     String
+  toEmail         String
+  subject         String
+  bodyText        String
+  clientRequestId String
+  notificationId  String       @unique
+  notification    Notification @relation(fields: [notificationId, complaintId], references: [id, complaintId], onDelete: Restrict)
+  createdAt       DateTime     @default(now())
+
+  @@unique([sentByAccountId, clientRequestId])
+  @@unique([notificationId, complaintId])
+  @@index([complaintId, createdAt])
+}
+
+model Feedback {
+  id                    String          @id @default(uuid())
+  reference             String          @unique
+  kind                  FeedbackKind
+  topic                 String
+  message               String
+  rating                Int?
+  guestName             String?
+  email                 String?
+  phone                 String?
+  roomNumber            String?
+  block                 ComplaintBlock?
+  status                FeedbackStatus  @default(NEW)
+  anonymisedAt          DateTime?
+  anonymisedByAccountId String?
+  anonymisedBy          StaffAccount?   @relation("FeedbackAnonymisedBy", fields: [anonymisedByAccountId], references: [id], onDelete: Restrict)
+  version               Int             @default(1)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  activities    FeedbackActivity[]
+  notifications Notification[]
+
+  @@index([status, createdAt])
+  @@index([kind, status])
+  @@index([topic])
+}
+
+model FeedbackActivity {
+  id             String           @id @default(uuid())
+  feedbackId     String
+  feedback       Feedback         @relation(fields: [feedbackId], references: [id], onDelete: Restrict)
+  actorAccountId String?
+  actorAccount   StaffAccount?    @relation(fields: [actorAccountId], references: [id], onDelete: Restrict)
+  actorRole      HistoryActorRole
+  actorLabel     String
+  action         String
+  fromStatus     FeedbackStatus?
+  toStatus       FeedbackStatus?
+  note           String?
+  createdAt      DateTime         @default(now())
+
+  @@index([feedbackId, createdAt])
+}
+
+model AuditEvent {
+  id             String           @id @default(uuid())
+  actorAccountId String?
+  actorAccount   StaffAccount?    @relation(fields: [actorAccountId], references: [id], onDelete: Restrict)
+  actorRole      HistoryActorRole
+  actorLabel     String
+  action         String
+  entityType     String
+  entityId       String
+  metadata       Json?
+  requestId      String?
+  createdAt      DateTime         @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorAccountId, createdAt])
+  @@index([createdAt])
+}
+
 model Notification {
   id                String             @id @default(uuid())
-  complaintId       String
-  complaint         Complaint          @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  complaintId       String?
+  complaint         Complaint?         @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+  feedbackId        String?
+  feedback          Feedback?          @relation(fields: [feedbackId], references: [id], onDelete: Restrict)
   type              NotificationType   @default(INTERNAL_NEW_COMPLAINT)
+  dedupeKey         String?            @unique
   toEmail           String
   ccEmails          String[]
   payload           Json?
@@ -126,6 +366,10 @@ model Notification {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
+  guestCommunication GuestCommunication?
+
+  @@unique([id, complaintId])
   @@index([status, nextAttemptAt])
   @@index([complaintId])
+  @@index([feedbackId])
 }

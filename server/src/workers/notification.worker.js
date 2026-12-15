@@ -48,7 +48,7 @@ export async function claimNextNotification({ leaseMs = env.NOTIFICATION_LEASE_M
 
   return prisma.notification.findUnique({
     where: { id: claimedId },
-    include: { complaint: true },
+    include: { complaint: true, feedback: true },
   });
 }
 

@@ -180,8 +180,43 @@ function wrapGuestEmail({ title, intro, complaint, bodyHtml, bodyText, trackingU
 }
 
 export function buildNotificationEmail(notification, { timeZone = env.EMAIL_TIMEZONE } = {}) {
-  const { complaint, type, payload } = notification;
+  const { complaint, feedback, type, payload } = notification;
   const data = payload && typeof payload === "object" ? payload : {};
+
+  if (type === "INTERNAL_FEEDBACK_RECEIVED") {
+    if (!feedback) {
+      throw new Error("Feedback record is required for INTERNAL_FEEDBACK_RECEIVED notification.");
+    }
+    const submittedAt = formatLagosTimestamp(feedback.createdAt, timeZone);
+    const subject = `New Guest Feedback ${feedback.reference} — ${feedback.kind}`;
+    const text = [
+      `New Guest Feedback — Peniel Serviced Apartments`,
+      ``,
+      `Reference: ${feedback.reference}`,
+      `Kind: ${feedback.kind}`,
+      `Topic: ${feedback.topic}`,
+      `Submitted At: ${submittedAt}`,
+      ``,
+      feedback.message,
+    ].join("\n");
+    const html = `<!DOCTYPE html><html lang="en"><body><h1>New Guest Feedback (${escapeHtml(feedback.reference)})</h1><p><strong>Kind:</strong> ${escapeHtml(feedback.kind)} | <strong>Topic:</strong> ${escapeHtml(feedback.topic)}</p><p>${escapeHtml(feedback.message).replaceAll("\n", "<br />")}</p></body></html>`;
+    return { subject, html, text };
+  }
+
+  if (type === "ACCOUNT_PASSWORD_RESET") {
+    const accountLabel = String(data.displayName || "Peniel Staff Account");
+    const subject = `Staff Account Security Notice — Peniel Serviced Apartments`;
+    const bodyMessage = String(
+      data.message || "Your Peniel staff account password has been reset by Management. You will be required to set a new password at next login."
+    );
+    const text = `${accountLabel}\n\n${bodyMessage}`;
+    const html = `<!DOCTYPE html><html lang="en"><body><h1>Account Security Notice</h1><p>${escapeHtml(accountLabel)}</p><p>${escapeHtml(bodyMessage).replaceAll("\n", "<br />")}</p></body></html>`;
+    return { subject, html, text };
+  }
+
+  if (!complaint) {
+    throw new Error(`Complaint record is required for ${type} notification.`);
+  }
 
   switch (type) {
     case "GUEST_CONFIRMATION": {

@@ -40,12 +40,17 @@ export async function trackByToken(rawToken) {
     where: { trackingTokenHash: tokenHash },
     include: {
       updates: {
+        where: { visibility: "GUEST_VISIBLE" },
         orderBy: { createdAt: "asc" },
       },
     },
   });
 
-  if (!complaint || complaint.trackingTokenExpiresAt <= new Date()) {
+  if (
+    !complaint ||
+    complaint.trackingTokenRevokedAt ||
+    complaint.trackingTokenExpiresAt <= new Date()
+  ) {
     throw new AppError("Tracking link is invalid or has expired.", 404);
   }
 
@@ -65,13 +70,14 @@ export async function trackByReferenceAndEmail(rawInput) {
     where: { reference },
     include: {
       updates: {
+        where: { visibility: "GUEST_VISIBLE" },
         orderBy: { createdAt: "asc" },
       },
     },
   });
 
-  // Return identical generic error whether reference or email is wrong
-  if (!complaint || complaint.email.toLowerCase() !== email) {
+  // Return identical generic error whether reference or email is wrong (or anonymised)
+  if (!complaint || !complaint.email || complaint.email.toLowerCase() !== email) {
     throw new AppError("No complaint matched the provided reference and email.", 404);
   }
 

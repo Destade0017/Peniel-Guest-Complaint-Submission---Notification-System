@@ -40,7 +40,10 @@ export async function deliverNotification(
     now = () => new Date(),
   } = {}
 ) {
-  const { complaint } = notification;
+  const reference =
+    notification.complaint?.reference ||
+    notification.feedback?.reference ||
+    notification.id;
   const { to, cc } = normalizeRecipientSnapshot(notification.toEmail, notification.ccEmails);
 
   if (!to) {
@@ -55,13 +58,34 @@ export async function deliverNotification(
     });
     logger.error("notification_failed", {
       notificationId: notification.id,
-      reference: complaint.reference,
+      reference,
       errorCode: "INVALID_RECIPIENT_SNAPSHOT",
     });
     return updated;
   }
 
-  const { subject, html, text } = buildNotificationEmail(notification);
+  let builtEmail;
+  try {
+    builtEmail = buildNotificationEmail(notification);
+  } catch (err) {
+    const updated = await prisma.notification.update({
+      where: { id: notification.id },
+      data: {
+        status: "FAILED",
+        nextAttemptAt: null,
+        lastErrorCode: "INVALID_NOTIFICATION_CONTEXT",
+        lastErrorMessage: String(err?.message || "Notification context is missing.").slice(0, 240),
+      },
+    });
+    logger.error("notification_failed", {
+      notificationId: notification.id,
+      reference,
+      errorCode: "INVALID_NOTIFICATION_CONTEXT",
+    });
+    return updated;
+  }
+
+  const { subject, html, text } = builtEmail;
   const idempotencyKey = `peniel-notification-${notification.id}`;
 
   const result = await sendEmail({
@@ -87,7 +111,7 @@ export async function deliverNotification(
     });
     logger.info("notification_sent", {
       notificationId: notification.id,
-      reference: complaint.reference,
+      reference,
       providerMessageId: result.providerMessageId,
       attempts: notification.attempts,
     });
@@ -110,7 +134,7 @@ export async function deliverNotification(
     });
     logger.warn("notification_retry_scheduled", {
       notificationId: notification.id,
-      reference: complaint.reference,
+      reference,
       attempts: notification.attempts,
       nextAttemptAt: nextAttemptAt.toISOString(),
       errorCode: result.errorCode,
@@ -129,7 +153,7 @@ export async function deliverNotification(
   });
   logger.error("notification_failed", {
     notificationId: notification.id,
-    reference: complaint.reference,
+    reference,
     attempts: notification.attempts,
     errorCode: result.errorCode,
   });
