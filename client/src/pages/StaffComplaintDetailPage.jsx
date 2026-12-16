@@ -251,7 +251,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
       <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
 
       <ComplaintWorkflowActions
-        key={complaint.id}
+        key={`workflow-${complaint.id}`}
         complaint={complaint}
         userRole={user?.role}
         busyAction={busyAction}
@@ -319,7 +319,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
       />
 
       <ComplaintTimelinePanel
-        key={complaint.id}
+        key={`timeline-${complaint.id}`}
         complaint={complaint}
         userRole={user?.role}
         busyAction={busyAction}

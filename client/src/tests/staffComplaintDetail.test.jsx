@@ -303,6 +303,10 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
 
     expect(await screen.findByText("Complaint assigned to department.")).toBeInTheDocument();
     expect(String(fetchSpy.mock.calls[1][0])).toContain("/api/v1/staff/complaints/cmp-1/assign");
+    expect(JSON.parse(fetchSpy.mock.calls[1][1].body)).toEqual({
+      departmentKey: "FACILITY",
+      note: "Please inspect today.",
+    });
 
     // Reassign
     await user.selectOptions(screen.getByLabelText(/New Department/i), "OPERATIONS");
@@ -311,6 +315,10 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
 
     expect(await screen.findByText("Complaint reassigned to new department.")).toBeInTheDocument();
     expect(String(fetchSpy.mock.calls[2][0])).toContain("/api/v1/staff/complaints/cmp-1/reassign");
+    expect(JSON.parse(fetchSpy.mock.calls[2][1].body)).toEqual({
+      departmentKey: "OPERATIONS",
+      reason: "Escalated to Operations.",
+    });
 
     unmount();
 
@@ -342,6 +350,9 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
 
     expect(await screen.findByText("Complaint has been rejected.")).toBeInTheDocument();
     expect(String(rejectSpy.mock.calls[1][0])).toContain("/api/v1/staff/complaints/cmp-1/reject");
+    expect(JSON.parse(rejectSpy.mock.calls[1][1].body)).toEqual({
+      reason: "Duplicate report.",
+    });
   });
 
   it("supports Department start-work & submit-resolution, and Management return & approve-resolution + legacy RESOLVED close", async () => {
@@ -393,6 +404,9 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       await screen.findByText("Resolution submitted for Management review.")
     ).toBeInTheDocument();
     expect(String(deptSpy.mock.calls[2][0])).toContain("/resolutions");
+    expect(JSON.parse(deptSpy.mock.calls[2][1].body)).toEqual({
+      summary: "Replaced faulty thermostat and verified hot water flow.",
+    });
 
     unmount();
 
@@ -420,6 +434,9 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       await screen.findByText("Resolution returned to the assigned department for revision.")
     ).toBeInTheDocument();
     expect(String(mgmtReturnSpy.mock.calls[1][0])).toContain("/resolutions/return");
+    expect(JSON.parse(mgmtReturnSpy.mock.calls[1][1].body)).toEqual({
+      reviewNote: "Confirm water temperature.",
+    });
 
     unmount2();
 
@@ -444,11 +461,16 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       />
     );
 
-    await user.click(await screen.findByRole("button", { name: /Approve & Close Complaint/i }));
+    await screen.findByText("Review Proposed Resolution");
+    await user.type(screen.getByLabelText(/Management Review Note/i), "Verified and approved.");
+    await user.click(screen.getByRole("button", { name: /Approve & Close Complaint/i }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Approve & Close" }));
     expect(await screen.findByText("Resolution approved and complaint closed.")).toBeInTheDocument();
     expect(String(approveSpy.mock.calls[1][0])).toContain("/resolutions/approve");
+    expect(JSON.parse(approveSpy.mock.calls[1][1].body)).toEqual({
+      reviewNote: "Verified and approved.",
+    });
 
     unmount3();
 
@@ -474,14 +496,20 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       />
     );
 
-    await user.click(await screen.findByRole("button", { name: "Close Legacy Complaint" }));
+    await screen.findByRole("button", { name: "Close Legacy Complaint" });
+    await user.type(screen.getByLabelText(/Closure Note/i), "Verified historical closure.");
+    await user.click(screen.getByRole("button", { name: "Close Legacy Complaint" }));
     await user.click(await screen.findByRole("button", { name: "Confirm Closure" }));
     expect(await screen.findByText("Historical legacy complaint closed.")).toBeInTheDocument();
     expect(String(legacySpy.mock.calls[1][0])).toContain("/api/v1/staff/complaints/cmp-1/status");
     expect(legacySpy.mock.calls[1][1].method).toBe("PATCH");
+    expect(JSON.parse(legacySpy.mock.calls[1][1].body)).toEqual({
+      status: "CLOSED",
+      note: "Verified historical closure.",
+    });
   });
 
-  it("handles 400 validation errors preserving input, duplicate-submit guard, 403 without logout, 409 conflict + refresh, 404, and 401 logout", async () => {
+  it("handles 400 validation errors preserving input, duplicate-submit guard, 403 without logout, 409 conflict + refresh, and 401 logout", async () => {
     const user = userEvent.setup();
     const submitted = buildComplaint({ status: "SUBMITTED" });
     const assigned = buildComplaint({ status: "ASSIGNED", departmentKey: "FACILITY" });
@@ -574,5 +602,300 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     await waitFor(() => {
       expect(onLogout).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("displays safe 404 not-found state with back navigation when detail request returns 404", async () => {
+    const user = userEvent.setup();
+    const onBack = vi.fn();
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ message: "Complaint not found." }, 404)
+    );
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="missing-id"
+        onBack={onBack}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("Complaint Not Found")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Complaint not found.");
+    await user.click(screen.getByRole("button", { name: /Back to Complaints/i }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows MANAGEMENT and FRONT_DESK to add INTERNAL notes on CLOSED and REJECTED complaints", async () => {
+    const user = userEvent.setup();
+    const closedComplaint = buildComplaint({ status: "CLOSED" });
+    const rejectedComplaint = buildComplaint({ status: "REJECTED", rejectionReason: "Duplicate" });
+
+    // MANAGEMENT on CLOSED
+    const mgmtSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse({ data: closedComplaint }))
+      .mockResolvedValueOnce(mockJsonResponse({ data: { id: "u-m1" } }, 201))
+      .mockResolvedValueOnce(mockJsonResponse({ data: closedComplaint }));
+
+    const { unmount } = render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    await screen.findByRole("button", { name: "Add Internal Note" });
+    await user.type(screen.getByLabelText(/Update Message/i), "Post-closure audit follow-up note.");
+    await user.click(screen.getByRole("button", { name: "Add Internal Note" }));
+    expect(await screen.findByText("Internal note added.")).toBeInTheDocument();
+    expect(JSON.parse(mgmtSpy.mock.calls[1][1].body)).toEqual({
+      message: "Post-closure audit follow-up note.",
+      kind: "NOTE",
+      visibility: "INTERNAL",
+    });
+
+    unmount();
+
+    // FRONT_DESK on REJECTED
+    vi.restoreAllMocks();
+    const fdSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse({ data: rejectedComplaint }))
+      .mockResolvedValueOnce(mockJsonResponse({ data: { id: "u-fd1" } }, 201))
+      .mockResolvedValueOnce(mockJsonResponse({ data: rejectedComplaint }));
+
+    render(
+      <StaffComplaintDetailPage
+        token="fd-jwt"
+        user={FRONT_DESK_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    await screen.findByRole("button", { name: "Add Internal Note" });
+    await user.type(screen.getByLabelText(/Update Message/i), "Guest notified of duplicate filing.");
+    await user.click(screen.getByRole("button", { name: "Add Internal Note" }));
+    expect(await screen.findByText("Internal note added.")).toBeInTheDocument();
+    expect(JSON.parse(fdSpy.mock.calls[1][1].body)).toEqual({
+      message: "Guest notified of duplicate filing.",
+      kind: "NOTE",
+      visibility: "INTERNAL",
+    });
+  });
+
+  it("hides legacy RESOLVED closure when assignments or resolutions exist, and hides Reassign when existing resolutions are present", async () => {
+    const ineligibleLegacy = buildComplaint({
+      status: "RESOLVED",
+      assignments: [{ id: "a-1", toDepartmentKey: "FACILITY", assignedAt: "2026-12-16T08:00:00.000Z" }],
+      resolutions: [],
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: ineligibleLegacy }));
+
+    const { unmount } = render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("Legacy Resolved Record")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close Legacy Complaint" })).not.toBeInTheDocument();
+
+    unmount();
+
+    // Reassignment guard when resolution record exists on IN_PROGRESS
+    vi.restoreAllMocks();
+    const withResolution = buildComplaint({
+      status: "IN_PROGRESS",
+      departmentKey: "FACILITY",
+      resolutions: [
+        {
+          id: "res-old",
+          summary: "Prior returned resolution",
+          submittedByLabel: "Facility Department",
+          submittedAt: "2026-12-16T09:00:00.000Z",
+          status: "RETURNED",
+        },
+      ],
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: withResolution }));
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("Reassignment unavailable")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reassign Complaint" })).not.toBeInTheDocument();
+  });
+
+  it("MED-1: prevents a stale in-flight mutation on complaint A from overwriting complaint B after switching complaints", async () => {
+    const user = userEvent.setup();
+    const complaintA = buildComplaint({
+      id: "cmp-A",
+      reference: "PNL-20261216-AAA001",
+      subject: "Complaint A Subject",
+      status: "SUBMITTED",
+    });
+    const complaintAAssigned = {
+      ...complaintA,
+      status: "ASSIGNED",
+      departmentKey: "FACILITY",
+    };
+    const complaintB = buildComplaint({
+      id: "cmp-B",
+      reference: "PNL-20261216-BBB002",
+      subject: "Complaint B Subject",
+      status: "SUBMITTED",
+    });
+
+    let resolveMutationA;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/staff/complaints/cmp-A")) {
+        return Promise.resolve(mockJsonResponse({ data: complaintA }));
+      }
+      if (url.endsWith("/api/v1/staff/complaints/cmp-A/assign")) {
+        return new Promise((resolve) => {
+          resolveMutationA = resolve;
+        });
+      }
+      if (url.endsWith("/api/v1/staff/complaints/cmp-B")) {
+        return Promise.resolve(mockJsonResponse({ data: complaintB }));
+      }
+      return Promise.resolve(mockJsonResponse({ data: {} }));
+    });
+
+    const { rerender } = render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-A"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    await screen.findByText("Complaint A Subject");
+    await user.selectOptions(screen.getByLabelText(/Target Department/i), "FACILITY");
+    await user.click(screen.getByRole("button", { name: "Assign Complaint" }));
+
+    await waitFor(() => {
+      expect(typeof resolveMutationA).toBe("function");
+    });
+
+    // Switch to complaint B while A's mutation is still pending
+    rerender(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-B"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("Complaint B Subject")).toBeInTheDocument();
+
+    // Now resolve A's stale mutation
+    resolveMutationA(mockJsonResponse({ data: complaintAAssigned }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Complaint B must remain displayed with no stale data or success banner from A
+    expect(screen.getByText("Complaint B Subject")).toBeInTheDocument();
+    expect(screen.queryByText("Complaint A Subject")).not.toBeInTheDocument();
+    expect(screen.queryByText("Complaint assigned to department.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Assign Complaint" })).not.toBeDisabled();
+  });
+
+  it("LOW-1: clears draft, shows non-destructive refresh warning, and retries only GET when POST /updates succeeds but detail refetch fails", async () => {
+    const user = userEvent.setup();
+    const initial = buildComplaint({ status: "IN_PROGRESS", departmentKey: "FACILITY" });
+    const refreshed = buildComplaint({
+      status: "IN_PROGRESS",
+      departmentKey: "FACILITY",
+      updates: [
+        {
+          id: "u-saved",
+          authorRole: "MANAGEMENT",
+          authorLabel: "Management Desk",
+          visibility: "INTERNAL",
+          kind: "NOTE",
+          message: "Saved note before transient refetch failure.",
+          createdAt: "2026-12-16T12:00:00.000Z",
+        },
+      ],
+    });
+
+    let getCount = 0;
+    let postCount = 0;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const method = init?.method || "GET";
+      if (url.endsWith("/api/v1/staff/complaints/cmp-1/updates") && method === "POST") {
+        postCount += 1;
+        return Promise.resolve(mockJsonResponse({ data: refreshed.updates[0] }, 201));
+      }
+      if (url.endsWith("/api/v1/staff/complaints/cmp-1") && method === "GET") {
+        getCount += 1;
+        if (getCount === 1) return Promise.resolve(mockJsonResponse({ data: initial }));
+        if (getCount === 2) {
+          return Promise.resolve(mockJsonResponse({ message: "Temporary timeout." }, 503));
+        }
+        return Promise.resolve(mockJsonResponse({ data: refreshed }));
+      }
+      return Promise.resolve(mockJsonResponse({ data: {} }));
+    });
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const textarea = await screen.findByLabelText(/Update Message/i);
+    await user.type(textarea, "Saved note before transient refetch failure.");
+    await user.click(screen.getByRole("button", { name: "Add Internal Note" }));
+
+    expect(
+      await screen.findByText("Saved, but could not refresh timeline.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Action Could Not Be Completed")).not.toBeInTheDocument();
+    expect(textarea).toHaveValue("");
+    expect(postCount).toBe(1);
+    expect(getCount).toBe(2);
+
+    // Clicking Refresh Complaint retries ONLY GET, never re-POSTing the update
+    await user.click(screen.getByRole("button", { name: "Refresh Complaint" }));
+    expect(
+      await screen.findByText("Saved note before transient refetch failure.")
+    ).toBeInTheDocument();
+    expect(postCount).toBe(1);
+    expect(getCount).toBe(3);
   });
 });
