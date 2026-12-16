@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchComplaintCategories, fetchStaffMe } from "./api/complaints.js";
+import { fetchComplaintCategories, fetchStaffMe, staffLogin } from "./api/complaints.js";
 import { ComplaintForm } from "./components/ComplaintForm.jsx";
 import { ConfirmationCard } from "./components/ConfirmationCard.jsx";
 import { GuestPortalHeader } from "./components/GuestPortalHeader.jsx";
+import { StaffPortalHeader } from "./components/StaffPortalHeader.jsx";
 import { GuestFeedbackPage } from "./pages/GuestFeedbackPage.jsx";
 import { GuestTrackingPage } from "./pages/GuestTrackingPage.jsx";
 import { StaffLoginPage } from "./pages/StaffLoginPage.jsx";
+import { StaffChangePasswordPage } from "./pages/StaffChangePasswordPage.jsx";
 import { StaffDashboardPage } from "./pages/StaffDashboardPage.jsx";
 import { StaffComplaintDetailPage } from "./pages/StaffComplaintDetailPage.jsx";
 import { StaffFeedbackListPage } from "./pages/StaffFeedbackListPage.jsx";
 import { StaffFeedbackDetailPage } from "./pages/StaffFeedbackDetailPage.jsx";
+import { Card, CardContent, Skeleton } from "./components/ui/index.js";
 
 const STAFF_TOKEN_KEY = "peniel_staff_token";
 
@@ -39,6 +42,15 @@ function getRouteFromLocation() {
   return { path, tokenParam: params.get("token") || "" };
 }
 
+function isSafeStaffDestination(path) {
+  return (
+    typeof path === "string" &&
+    path.startsWith("/staff") &&
+    path !== "/staff/login" &&
+    path !== "/staff/change-password"
+  );
+}
+
 export default function App() {
   const [route, setRoute] = useState(getRouteFromLocation);
   const [categories, setCategories] = useState([]);
@@ -51,8 +63,12 @@ export default function App() {
   const [staffToken, setStaffToken] = useState(getStoredToken);
   const [staffUser, setStaffUser] = useState(null);
   const [staffAuthLoading, setStaffAuthLoading] = useState(() => Boolean(getStoredToken()));
+  const [staffLoginNotice, setStaffLoginNotice] = useState("");
   const [selectedComplaintId, setSelectedComplaintId] = useState("");
+
   const verifiedTokenRef = useRef("");
+  const logoutInFlightRef = useRef(false);
+  const previousStaffPathRef = useRef("/staff");
 
   const navigate = useCallback((path, search = "") => {
     const nextUrl = `${path}${search}`;
@@ -109,6 +125,7 @@ export default function App() {
       .then((user) => {
         if (cancelled) return;
         verifiedTokenRef.current = staffToken;
+        logoutInFlightRef.current = false;
         setStaffUser(user);
       })
       .catch(() => {
@@ -128,30 +145,95 @@ export default function App() {
   }, [staffToken]);
 
   function handleStaffLogin({ token, user }) {
+    logoutInFlightRef.current = false;
     verifiedTokenRef.current = token;
+    setStaffLoginNotice("");
     setStoredToken(token);
     setStaffToken(token);
     setStaffUser(user);
     setStaffAuthLoading(false);
     setSelectedComplaintId("");
-    const preservePath =
-      route.path.startsWith("/staff/feedback") ? route.path : "/staff";
+
+    if (user?.mustChangePassword) {
+      navigate("/staff/change-password");
+      return;
+    }
+
+    const preservePath = route.path.startsWith("/staff/feedback") ? route.path : "/staff";
     navigate(preservePath);
   }
 
-  const handleStaffLogout = useCallback(() => {
-    verifiedTokenRef.current = "";
-    setStoredToken("");
-    setStaffToken("");
-    setStaffUser(null);
+  const handleStaffLogout = useCallback(
+    (notice = "") => {
+      if (logoutInFlightRef.current) return;
+      logoutInFlightRef.current = true;
+      verifiedTokenRef.current = "";
+      previousStaffPathRef.current = "/staff";
+      setStoredToken("");
+      setStaffToken("");
+      setStaffUser(null);
+      setStaffAuthLoading(false);
+      setSelectedComplaintId("");
+      setStaffLoginNotice(typeof notice === "string" ? notice : "");
+      navigate("/staff/login");
+    },
+    [navigate]
+  );
+
+  async function handlePasswordChanged({ newPassword }) {
+    const wasMandatory = Boolean(staffUser?.mustChangePassword);
+    let activeToken = staffToken;
+    let refreshedUser = null;
+
+    try {
+      refreshedUser = await fetchStaffMe(activeToken);
+    } catch (err) {
+      // Backend increments tokenVersion on password change, revoking the old JWT (401).
+      // Re-authenticate transparently using the new password, then verify /me.
+      if (err?.status === 401 && staffUser?.email && newPassword) {
+        try {
+          const reauth = await staffLogin(staffUser.email, newPassword);
+          activeToken = reauth.token;
+          refreshedUser = await fetchStaffMe(activeToken);
+        } catch {
+          handleStaffLogout("Password updated successfully. Please sign in with your new password.");
+          return;
+        }
+      } else {
+        handleStaffLogout("Password updated successfully. Please sign in with your new password.");
+        return;
+      }
+    }
+
+    if (!refreshedUser || refreshedUser.mustChangePassword) {
+      handleStaffLogout("Password updated. Please sign in again to continue.");
+      return;
+    }
+
+    logoutInFlightRef.current = false;
+    verifiedTokenRef.current = activeToken;
+    setStoredToken(activeToken);
+    setStaffToken(activeToken);
+    setStaffUser(refreshedUser);
     setStaffAuthLoading(false);
     setSelectedComplaintId("");
-    navigate("/staff/login");
-  }, [navigate]);
+
+    if (wasMandatory) {
+      navigate("/staff");
+      return;
+    }
+
+    const safeReturn = isSafeStaffDestination(previousStaffPathRef.current)
+      ? previousStaffPathRef.current
+      : "/staff";
+    navigate(safeReturn);
+  }
 
   const isTrackingRoute = route.path.startsWith("/track");
   const isGuestFeedbackRoute = route.path === "/feedback" || route.path === "/feedback/";
   const isStaffRoute = route.path.startsWith("/staff");
+  const isStaffChangePasswordRoute =
+    route.path === "/staff/change-password" || route.path === "/staff/change-password/";
   const feedbackDetailMatch = route.path.match(/^\/staff\/feedback\/([^/]+)\/?$/);
   const selectedFeedbackId = feedbackDetailMatch
     ? decodeURIComponent(feedbackDetailMatch[1])
@@ -160,11 +242,22 @@ export default function App() {
     route.path === "/staff/feedback" || route.path === "/staff/feedback/";
   const isStaffFeedbackRoute = isStaffFeedbackListRoute || Boolean(selectedFeedbackId);
 
+  const isMandatoryPasswordGate = Boolean(
+    isStaffRoute && staffUser && staffUser.mustChangePassword
+  );
+  const showStaffShell = Boolean(isStaffRoute && staffUser && !isMandatoryPasswordGate);
+
   const activeGuestRoute = isTrackingRoute
     ? "track"
     : isGuestFeedbackRoute
       ? "feedback"
       : "submit";
+
+  const activeStaffSection = isStaffFeedbackRoute
+    ? "feedback"
+    : isStaffChangePasswordRoute
+      ? "account"
+      : "complaints";
 
   function handleNavigateHome() {
     setSubmissionResult(null);
@@ -188,6 +281,25 @@ export default function App() {
     navigate(staffUser ? "/staff" : "/staff/login");
   }
 
+  function handleNavigateStaffComplaints() {
+    setSelectedComplaintId("");
+    navigate("/staff");
+  }
+
+  function handleNavigateStaffFeedback() {
+    setSelectedComplaintId("");
+    navigate("/staff/feedback");
+  }
+
+  function handleNavigateStaffChangePassword() {
+    if (isSafeStaffDestination(route.path)) {
+      previousStaffPathRef.current = route.path;
+    }
+    navigate("/staff/change-password");
+  }
+
+  const containerWidthClass = showStaffShell ? "max-w-6xl" : "max-w-3xl";
+
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {!isStaffRoute && (
@@ -201,58 +313,57 @@ export default function App() {
         />
       )}
 
-      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
-        {isStaffRoute && (
-          <nav className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 text-sm">
+      {showStaffShell && (
+        <StaffPortalHeader
+          user={staffUser}
+          activeSection={activeStaffSection}
+          onNavigateComplaints={handleNavigateStaffComplaints}
+          onNavigateFeedback={handleNavigateStaffFeedback}
+          onNavigateChangePassword={handleNavigateStaffChangePassword}
+          onNavigateGuestPortal={handleNavigateHome}
+          onLogout={() => handleStaffLogout()}
+        />
+      )}
+
+      <div className={`mx-auto w-full ${containerWidthClass} px-4 py-8 sm:px-6 sm:py-10`}>
+        {isStaffRoute && !showStaffShell && (
+          <nav
+            aria-label="Staff entry navigation"
+            className="mb-8 flex items-center justify-between border-b border-[var(--border-hairline)] pb-4 text-sm"
+          >
             <button
               type="button"
               onClick={handleNavigateHome}
-              className="font-semibold text-slate-900"
+              className="font-semibold text-[var(--text-primary)] cursor-pointer"
             >
               Peniel Serviced Apartments
             </button>
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={handleNavigateHome}
-                className="font-medium text-slate-600 hover:text-slate-900"
-              >
-                Submit Complaint
-              </button>
-              <button
-                type="button"
-                onClick={handleNavigateTrack}
-                className="font-medium text-slate-600 hover:text-slate-900"
-              >
-                Track Complaint
-              </button>
-              <button
-                type="button"
-                onClick={handleNavigateStaff}
-                className="font-medium text-slate-900 underline"
-              >
-                Staff Portal
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleNavigateHome}
+              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              Return to Guest Portal
+            </button>
           </nav>
         )}
 
-        <header className="mb-8 text-center">
-          <p className="text-[11px] font-semibold tracking-[0.16em] text-[var(--accent-amber-ink)] uppercase">
-            Peniel Serviced Apartments
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[30px]">
-            {isTrackingRoute
-              ? "Complaint Status & Tracking"
-              : isGuestFeedbackRoute
-                ? "Guest Feedback"
-                : isStaffFeedbackRoute
-                  ? "Staff Feedback Management"
-                  : isStaffRoute
-                    ? "Staff Complaint Management"
-                    : "Guest Complaint Submission"}
-          </h1>
-        </header>
+        {!showStaffShell && (
+          <header className="mb-8 text-center">
+            <p className="text-[11px] font-semibold tracking-[0.16em] text-[var(--accent-amber-ink)] uppercase">
+              Peniel Serviced Apartments
+            </p>
+            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[30px]">
+              {isTrackingRoute
+                ? "Complaint Status & Tracking"
+                : isGuestFeedbackRoute
+                  ? "Guest Feedback"
+                  : isMandatoryPasswordGate
+                    ? "Account Security"
+                    : "Staff Portal"}
+            </h1>
+          </header>
+        )}
 
         <main>
           {isTrackingRoute ? (
@@ -261,83 +372,76 @@ export default function App() {
             <GuestFeedbackPage />
           ) : isStaffRoute ? (
             staffAuthLoading ? (
-              <section
+              <Card
                 aria-live="polite"
-                className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600 shadow-sm"
+                aria-busy="true"
+                className="mx-auto max-w-md"
               >
-                Verifying session...
-              </section>
+                <CardContent className="pt-6 space-y-3 text-center">
+                  <Skeleton className="mx-auto h-5 w-40" />
+                  <p className="text-sm text-[var(--text-secondary)]">Verifying session...</p>
+                </CardContent>
+              </Card>
             ) : staffUser ? (
-              <div className="space-y-4">
-                <nav
-                  aria-label="Staff portal sections"
-                  className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm"
-                >
-                  <button
-                    type="button"
-                    aria-current={!isStaffFeedbackRoute ? "page" : undefined}
-                    onClick={() => {
-                      setSelectedComplaintId("");
-                      navigate("/staff");
-                    }}
-                    className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
-                      !isStaffFeedbackRoute
-                        ? "bg-slate-900 text-white"
-                        : "text-slate-700 hover:bg-stone-100"
-                    }`}
-                  >
-                    Complaints
-                  </button>
-                  <button
-                    type="button"
-                    aria-current={isStaffFeedbackRoute ? "page" : undefined}
-                    onClick={() => {
-                      setSelectedComplaintId("");
-                      navigate("/staff/feedback");
-                    }}
-                    className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
-                      isStaffFeedbackRoute
-                        ? "bg-slate-900 text-white"
-                        : "text-slate-700 hover:bg-stone-100"
-                    }`}
-                  >
-                    Feedback
-                  </button>
-                </nav>
-
-                {selectedFeedbackId ? (
-                  <StaffFeedbackDetailPage
-                    token={staffToken}
-                    user={staffUser}
-                    feedbackId={selectedFeedbackId}
-                    onBack={() => navigate("/staff/feedback")}
-                    onLogout={handleStaffLogout}
-                  />
-                ) : isStaffFeedbackListRoute ? (
-                  <StaffFeedbackListPage
-                    token={staffToken}
-                    user={staffUser}
-                    onSelectFeedback={(id) => navigate(`/staff/feedback/${encodeURIComponent(id)}`)}
-                    onLogout={handleStaffLogout}
-                  />
-                ) : selectedComplaintId ? (
-                  <StaffComplaintDetailPage
-                    token={staffToken}
-                    user={staffUser}
-                    complaintId={selectedComplaintId}
-                    onBack={() => setSelectedComplaintId("")}
-                  />
-                ) : (
-                  <StaffDashboardPage
-                    token={staffToken}
-                    user={staffUser}
-                    onSelectComplaint={(id) => setSelectedComplaintId(id)}
-                    onLogout={handleStaffLogout}
-                  />
-                )}
-              </div>
+              isMandatoryPasswordGate ? (
+                <StaffChangePasswordPage
+                  token={staffToken}
+                  user={staffUser}
+                  mandatory
+                  onPasswordChanged={handlePasswordChanged}
+                  onLogout={handleStaffLogout}
+                />
+              ) : isStaffChangePasswordRoute ? (
+                <StaffChangePasswordPage
+                  token={staffToken}
+                  user={staffUser}
+                  mandatory={false}
+                  onPasswordChanged={handlePasswordChanged}
+                  onCancel={() => {
+                    const safeReturn = isSafeStaffDestination(previousStaffPathRef.current)
+                      ? previousStaffPathRef.current
+                      : "/staff";
+                    navigate(safeReturn);
+                  }}
+                  onLogout={handleStaffLogout}
+                />
+              ) : selectedFeedbackId ? (
+                <StaffFeedbackDetailPage
+                  token={staffToken}
+                  user={staffUser}
+                  feedbackId={selectedFeedbackId}
+                  onBack={() => navigate("/staff/feedback")}
+                  onLogout={handleStaffLogout}
+                />
+              ) : isStaffFeedbackListRoute ? (
+                <StaffFeedbackListPage
+                  token={staffToken}
+                  user={staffUser}
+                  onSelectFeedback={(id) =>
+                    navigate(`/staff/feedback/${encodeURIComponent(id)}`)
+                  }
+                  onLogout={handleStaffLogout}
+                />
+              ) : selectedComplaintId ? (
+                <StaffComplaintDetailPage
+                  token={staffToken}
+                  user={staffUser}
+                  complaintId={selectedComplaintId}
+                  onBack={() => setSelectedComplaintId("")}
+                />
+              ) : (
+                <StaffDashboardPage
+                  token={staffToken}
+                  user={staffUser}
+                  onSelectComplaint={(id) => setSelectedComplaintId(id)}
+                  onLogout={handleStaffLogout}
+                />
+              )
             ) : (
-              <StaffLoginPage onLoginSuccess={handleStaffLogin} />
+              <StaffLoginPage
+                onLoginSuccess={handleStaffLogin}
+                notice={staffLoginNotice}
+              />
             )
           ) : submissionResult ? (
             <ConfirmationCard
