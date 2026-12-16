@@ -197,21 +197,26 @@ describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () =>
     );
     expect(tokenTrack.body.data.departmentKey).toBeUndefined();
 
-    // Expired tracking token is rejected with 404
-    await prisma.complaint.update({
-      where: { id: complaintId },
-      data: { trackingTokenExpiresAt: new Date(Date.now() - 1000) },
-    });
-    const expiredTrack = await request(app).get(`/api/v1/tracking/token/${trackingToken}`);
-    expect(expiredTrack.status).toBe(404);
-
-    // Guest Tracking Method 2: Manual reference + email
+    // Guest Tracking Method 2: Manual reference + email (valid while non-expired)
     const manualTrack = await request(app).post("/api/v1/tracking/lookup").send({
       reference,
       email: "adaeze@example.com",
     });
     expect(manualTrack.status).toBe(200);
     expect(manualTrack.body.data.reference).toBe(reference);
+
+    // Expired terminal tracking access is rejected with 404 on BOTH token and manual lookup
+    await prisma.complaint.update({
+      where: { id: complaintId },
+      data: { trackingTokenExpiresAt: new Date(Date.now() - 1000) },
+    });
+    const expiredTrack = await request(app).get(`/api/v1/tracking/token/${trackingToken}`);
+    expect(expiredTrack.status).toBe(404);
+    const expiredManualTrack = await request(app).post("/api/v1/tracking/lookup").send({
+      reference,
+      email: "adaeze@example.com",
+    });
+    expect(expiredManualTrack.status).toBe(404);
 
     // Non-leaking identical 404 for wrong email vs wrong reference
     const wrongEmail = await request(app).post("/api/v1/tracking/lookup").send({

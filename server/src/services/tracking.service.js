@@ -4,10 +4,12 @@ import { getCategoryLabel } from "../config/complaint-routing.js";
 import { hashTrackingToken, isTerminalComplaintStatus } from "../utils/tracking-token.js";
 import { AppError } from "../utils/app-error.js";
 
-const manualLookupSchema = z.object({
-  reference: z.string().trim().min(4, "Complaint reference is required.").max(40),
-  email: z.string().trim().toLowerCase().email("Valid email address is required."),
-});
+const manualLookupSchema = z
+  .object({
+    reference: z.string().trim().min(4, "Complaint reference is required.").max(40),
+    email: z.string().trim().toLowerCase().email("Valid email address is required."),
+  })
+  .strict();
 
 const GUEST_TRACKING_SELECT = Object.freeze({
   reference: true,
@@ -52,6 +54,25 @@ function toGuestTrackingView(complaint) {
   };
 }
 
+/**
+ * Shared guest tracking access-lifecycle guard used by both token and manual reference/email lookups.
+ * Blocks missing, revoked, and expired terminal (CLOSED/REJECTED) complaints while preserving
+ * active complaints (including legacy active complaints with past 90-day expiry timestamps).
+ */
+export function isGuestTrackingAccessBlocked(complaint, now = new Date()) {
+  if (!complaint || complaint.trackingTokenRevokedAt) {
+    return true;
+  }
+
+  const isTerminal = isTerminalComplaintStatus(complaint.status);
+  const isExpired =
+    isTerminal &&
+    complaint.trackingTokenExpiresAt !== null &&
+    complaint.trackingTokenExpiresAt <= now;
+
+  return isExpired;
+}
+
 export async function trackByToken(rawToken) {
   const token = String(rawToken || "").trim();
   if (!token || token.length < 16) {
@@ -64,14 +85,7 @@ export async function trackByToken(rawToken) {
     select: GUEST_TRACKING_SELECT,
   });
 
-  const now = new Date();
-  const isTerminal = complaint ? isTerminalComplaintStatus(complaint.status) : false;
-  const isExpired =
-    isTerminal &&
-    complaint.trackingTokenExpiresAt !== null &&
-    complaint.trackingTokenExpiresAt <= now;
-
-  if (!complaint || complaint.trackingTokenRevokedAt || isExpired) {
+  if (isGuestTrackingAccessBlocked(complaint)) {
     throw new AppError("Tracking link is invalid or has expired.", 404);
   }
 
@@ -96,8 +110,13 @@ export async function trackByReferenceAndEmail(rawInput) {
     },
   });
 
-  // Return identical generic error whether reference or email is wrong (or anonymised)
-  if (!complaint || !complaint.email || complaint.email.toLowerCase() !== email) {
+  // Return identical generic 404 whether reference/email is wrong, anonymised, revoked, or expired
+  if (
+    !complaint ||
+    !complaint.email ||
+    complaint.email.toLowerCase() !== email ||
+    isGuestTrackingAccessBlocked(complaint)
+  ) {
     throw new AppError("No complaint matched the provided reference and email.", 404);
   }
 
