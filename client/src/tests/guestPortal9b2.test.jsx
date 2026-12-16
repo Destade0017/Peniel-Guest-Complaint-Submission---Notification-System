@@ -246,28 +246,31 @@ describe("Phase 9B-2 — Guest Shell, StatusBadge v2.2 & Complaint Submission Re
     const emailedToken = "emailed-link-token-abcdef0123456789";
     window.history.replaceState({}, "", `/track?token=${emailedToken}`);
 
-    vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce({
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      if (String(url).includes("/api/v1/tracking/token/")) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: {
+              reference: "PEN-20261216-EML001",
+              subject: "Emailed link complaint",
+              category: "MAINTENANCE_FACILITIES",
+              categoryLabel: "Maintenance / Facilities",
+              status: "ASSIGNED",
+              createdAt: "2026-12-16T11:00:00.000Z",
+              resolutionSummary: null,
+              resolvedAt: null,
+              closedAt: null,
+              updates: [],
+            },
+          }),
+        };
+      }
+      return {
         ok: true,
         json: async () => ({ data: MOCK_CATEGORIES }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          data: {
-            reference: "PEN-20261216-EML001",
-            subject: "Emailed link complaint",
-            category: "MAINTENANCE_FACILITIES",
-            categoryLabel: "Maintenance / Facilities",
-            status: "ASSIGNED",
-            createdAt: "2026-12-16T11:00:00.000Z",
-            resolutionSummary: null,
-            resolvedAt: null,
-            closedAt: null,
-            updates: [],
-          },
-        }),
-      });
+      };
+    });
 
     render(<App />);
     expect(await screen.findByText("Emailed link complaint")).toBeInTheDocument();

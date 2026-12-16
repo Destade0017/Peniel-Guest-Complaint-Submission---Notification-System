@@ -1,157 +1,567 @@
-import { useEffect, useState } from "react";
-import { lookupComplaintManual, trackComplaintByToken } from "../api/complaints.js";
-import { StatusBadge } from "../components/StatusBadge.jsx";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, lookupComplaintManual, trackComplaintByToken } from "../api/complaints.js";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Skeleton,
+} from "../components/ui/index.js";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const LIFECYCLE_STEPS = [
+  { key: "SUBMITTED", label: "Submitted" },
+  { key: "ASSIGNED", label: "Assigned" },
+  { key: "IN_PROGRESS", label: "In Progress" },
+  { key: "RESOLUTION_SUBMITTED", label: "Awaiting Review" },
+  { key: "CLOSED", label: "Closed" },
+];
+
+const GUEST_STATUS_DISPLAY = Object.freeze({
+  SUBMITTED: { label: "Submitted", tone: "pending", stepIndex: 0 },
+  ASSIGNED: { label: "Assigned", tone: "info", stepIndex: 1 },
+  IN_PROGRESS: { label: "In Progress", tone: "info", stepIndex: 2 },
+  RESOLUTION_SUBMITTED: { label: "Awaiting Review", tone: "warning", stepIndex: 3 },
+  RESOLVED: { label: "Resolved", tone: "success", stepIndex: 3 },
+  CLOSED: { label: "Closed", tone: "success", stepIndex: 4 },
+  REJECTED: { label: "Not Progressed", tone: "neutral", stepIndex: -1 },
+});
+
+function formatTimestamp(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function classifyTrackingError(err, mode) {
+  if (err instanceof ApiError) {
+    if (err.status === 429) {
+      return {
+        tone: "warning",
+        retryable: true,
+        message: "Too many tracking requests. Please wait a moment and try again.",
+      };
+    }
+    if (err.status === 404) {
+      return {
+        tone: "error",
+        retryable: false,
+        message:
+          mode === "token"
+            ? "This tracking link is invalid or has expired. You can also look up your complaint using your reference number and email below."
+            : "No complaint matched the provided reference and email.",
+      };
+    }
+    if (err.status === 400) {
+      return {
+        tone: "error",
+        retryable: false,
+        message: "Please enter a valid complaint reference number and email address.",
+      };
+    }
+    return {
+      tone: "error",
+      retryable: true,
+      message: "Unable to check your complaint status right now. Please try again.",
+    };
+  }
+
+  return {
+    tone: "error",
+    retryable: true,
+    message:
+      "We could not reach the server to check your complaint status. Please check your connection and try again.",
+  };
+}
+
+function StatusProgression({ status }) {
+  const display = GUEST_STATUS_DISPLAY[status] || {
+    label: status || "Submitted",
+    tone: "neutral",
+    stepIndex: 0,
+  };
+
+  if (status === "REJECTED") {
+    return (
+      <div
+        aria-label="Complaint status summary"
+        className="rounded-xl border border-[var(--semantic-neutral-border)] bg-[var(--bg-subtle)]/80 p-4"
+      >
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-secondary)]"
+          >
+            <svg viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5">
+              <path
+                fillRule="evenodd"
+                d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </span>
+          <div>
+            <p className="text-[13px] font-semibold text-[var(--text-primary)]">
+              Not Progressed
+            </p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+              This request has been reviewed and closed without further progression. If you have
+              questions or need assistance, please contact our Front Desk.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isLegacyResolved = status === "RESOLVED";
+  const currentIndex = display.stepIndex;
+
+  return (
+    <div aria-label="Complaint progress" className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+          Status Progression
+        </p>
+        {status === "RESOLUTION_SUBMITTED" && (
+          <span className="text-xs font-medium text-[var(--semantic-warning-text)]">
+            Management review in progress
+          </span>
+        )}
+        {status === "CLOSED" && (
+          <span className="text-xs font-medium text-[var(--semantic-success-text)]">
+            Completed
+          </span>
+        )}
+        {isLegacyResolved && (
+          <span className="text-xs font-medium text-[var(--semantic-success-text)]">
+            Resolved
+          </span>
+        )}
+      </div>
+
+      <ol className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+        {LIFECYCLE_STEPS.map((step, index) => {
+          const isCompleted =
+            status === "CLOSED"
+              ? true
+              : isLegacyResolved
+                ? index <= 3
+                : index < currentIndex;
+          const isCurrent =
+            status !== "CLOSED" && !isLegacyResolved && index === currentIndex;
+          const label =
+            isLegacyResolved && step.key === "RESOLUTION_SUBMITTED"
+              ? "Resolved"
+              : step.label;
+
+          return (
+            <li
+              key={step.key}
+              aria-current={isCurrent ? "step" : undefined}
+              className={[
+                "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 transition-[background-color,border-color] duration-200 ease-[var(--ease-out)] sm:flex-col sm:items-start sm:gap-1.5",
+                isCurrent
+                  ? "border-[var(--accent-amber)] bg-[var(--accent-amber-tint)]"
+                  : isCompleted
+                    ? "border-[var(--semantic-success-border)] bg-[var(--semantic-success-bg)]/70"
+                    : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55",
+              ].join(" ")}
+            >
+              <span
+                aria-hidden="true"
+                className={[
+                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
+                  isCompleted
+                    ? "bg-[var(--semantic-success-solid)] text-white"
+                    : isCurrent
+                      ? "bg-[var(--accent-amber-ink)] text-white"
+                      : "bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-muted)]",
+                ].join(" ")}
+              >
+                {isCompleted ? (
+                  <svg viewBox="0 0 16 16" fill="currentColor" className="h-3 w-3">
+                    <path
+                      fillRule="evenodd"
+                      d="M12.416 3.376a.75.75 0 0 1 .208 1.04l-5 7.5a.75.75 0 0 1-1.154.114l-3-3a.75.75 0 0 1 1.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 0 1 1.04-.207Z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                ) : (
+                  index + 1
+                )}
+              </span>
+              <span
+                className={[
+                  "text-xs font-medium leading-tight",
+                  isCurrent
+                    ? "text-[var(--text-primary)] font-semibold"
+                    : isCompleted
+                      ? "text-[var(--semantic-success-text)]"
+                      : "text-[var(--text-muted)]",
+                ].join(" ")}
+              >
+                {label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function TrackingLoadingSkeleton() {
+  return (
+    <Card aria-busy="true" aria-label="Loading complaint status">
+      <CardContent className="pt-6 space-y-5">
+        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
+          <div className="space-y-2 flex-1">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-6 w-2/3" />
+            <Skeleton className="h-3.5 w-48" />
+          </div>
+          <Skeleton className="h-6 w-24 rounded-full" />
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-14 w-full rounded-xl" />
+          ))}
+        </div>
+        <div className="space-y-2.5 pt-2">
+          <Skeleton className="h-4 w-36" />
+          <Skeleton className="h-16 w-full rounded-xl" />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 export function GuestTrackingPage({ initialToken = "" }) {
   const [reference, setReference] = useState("");
   const [email, setEmail] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [complaint, setComplaint] = useState(null);
   const [loading, setLoading] = useState(Boolean(initialToken));
-  const [error, setError] = useState("");
+  const [errorState, setErrorState] = useState(null);
+  const [lastAttempt, setLastAttempt] = useState(null);
+  const refInputRef = useRef(null);
+
+  const runTokenLookup = useCallback(async (token) => {
+    if (!token) return;
+    setLoading(true);
+    setErrorState(null);
+    setLastAttempt({ mode: "token", token });
+    try {
+      const data = await trackComplaintByToken(token);
+      setComplaint(data);
+    } catch (err) {
+      setComplaint(null);
+      setErrorState(classifyTrackingError(err, "token"));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (!initialToken) return;
-    // Strip token from URL bar to prevent leakage via browser history or Referer headers
+    if (!initialToken) return undefined;
+    // Strip token from URL bar immediately to prevent leakage via browser history or Referer headers
     if (typeof window !== "undefined" && window.location.search.includes("token=")) {
       window.history.replaceState({}, "", "/track");
     }
+
     let cancelled = false;
     setLoading(true);
-    setError("");
+    setErrorState(null);
+    setLastAttempt({ mode: "token", token: initialToken });
+
     trackComplaintByToken(initialToken)
       .then((data) => {
         if (!cancelled) setComplaint(data);
       })
       .catch((err) => {
-        if (!cancelled) setError(err.message || "Tracking link is invalid or has expired.");
+        if (!cancelled) {
+          setComplaint(null);
+          setErrorState(classifyTrackingError(err, "token"));
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+
     return () => {
       cancelled = true;
     };
   }, [initialToken]);
 
-  async function handleLookup(event) {
-    event.preventDefault();
+  async function executeManualLookup(refValue, emailValue) {
     setLoading(true);
-    setError("");
+    setErrorState(null);
+    setLastAttempt({ mode: "manual", reference: refValue, email: emailValue });
     try {
-      const data = await lookupComplaintManual(reference, email);
+      const data = await lookupComplaintManual(refValue, emailValue);
       setComplaint(data);
     } catch (err) {
       setComplaint(null);
-      setError(err.message || "No complaint matched the provided reference and email.");
+      setErrorState(classifyTrackingError(err, "manual"));
     } finally {
       setLoading(false);
     }
   }
 
+  async function handleLookup(event) {
+    event.preventDefault();
+    if (loading) return;
+
+    const trimmedRef = reference.trim().toUpperCase();
+    const trimmedEmail = email.trim().toLowerCase();
+    const errors = {};
+
+    if (trimmedRef.length < 4 || trimmedRef.length > 40) {
+      errors.reference = "Enter a valid complaint reference number.";
+    }
+    if (!trimmedEmail || !EMAIL_REGEX.test(trimmedEmail)) {
+      errors.email = "Enter the email address used when submitting your complaint.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+
+    setFieldErrors({});
+    await executeManualLookup(trimmedRef, trimmedEmail);
+  }
+
+  async function handleRetry() {
+    if (loading || !lastAttempt) return;
+    if (lastAttempt.mode === "token") {
+      await runTokenLookup(lastAttempt.token);
+    } else if (lastAttempt.mode === "manual") {
+      await executeManualLookup(lastAttempt.reference, lastAttempt.email);
+    }
+  }
+
+  function handleNewLookup() {
+    setComplaint(null);
+    setErrorState(null);
+    setReference("");
+    setEmail("");
+    setFieldErrors({});
+    refInputRef.current?.focus();
+  }
+
+  const statusMeta = complaint
+    ? GUEST_STATUS_DISPLAY[complaint.status] || {
+        label: complaint.status || "Unknown",
+        tone: "neutral",
+      }
+    : null;
+
+  const updates = Array.isArray(complaint?.updates) ? complaint.updates : [];
+
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <h2 className="text-lg font-semibold text-slate-900">Track Your Complaint</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Enter your complaint reference number and the email address used when submitting.
-        </p>
+      <Card>
+        <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
+          <CardTitle>Track Your Complaint</CardTitle>
+          <CardDescription>
+            Enter your complaint reference number and the email address used when submitting to
+            view the latest guest-visible status.
+          </CardDescription>
+        </CardHeader>
 
-        <form onSubmit={handleLookup} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
-            <label htmlFor="track-ref" className="block text-xs font-medium text-slate-700">
-              Reference Number
-            </label>
-            <input
-              id="track-ref"
-              type="text"
-              required
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-              placeholder="PEN-20261214-XXXXXX"
-              className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
+        <CardContent className="pt-6">
+          <form onSubmit={handleLookup} noValidate className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                ref={refInputRef}
+                id="track-ref"
+                name="reference"
+                type="text"
+                label="Reference Number"
+                required
+                value={reference}
+                disabled={loading}
+                error={fieldErrors.reference}
+                onChange={(e) => {
+                  setReference(e.target.value);
+                  if (fieldErrors.reference) {
+                    setFieldErrors((prev) => ({ ...prev, reference: undefined }));
+                  }
+                }}
+                placeholder="PEN-20261216-XXXXXX"
+                className="tabular-nums-mono"
+              />
 
-          <div>
-            <label htmlFor="track-email" className="block text-xs font-medium text-slate-700">
-              Email Address
-            </label>
-            <input
-              id="track-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
-
-          <div className="flex items-end">
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-            >
-              {loading ? "Checking..." : "Check Status"}
-            </button>
-          </div>
-        </form>
-
-        {error && (
-          <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            {error}
-          </div>
-        )}
-      </section>
-
-      {complaint && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-            <div>
-              <p className="font-mono text-sm font-bold text-slate-900">{complaint.reference}</p>
-              <h3 className="mt-1 text-lg font-semibold text-slate-900">{complaint.subject}</h3>
-              <p className="text-xs text-slate-500">
-                {complaint.categoryLabel} &bull; Submitted{" "}
-                {new Date(complaint.createdAt).toLocaleString()}
-              </p>
+              <Input
+                id="track-email"
+                name="email"
+                type="email"
+                label="Email Address"
+                autoComplete="email"
+                required
+                value={email}
+                disabled={loading}
+                error={fieldErrors.email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (fieldErrors.email) {
+                    setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                  }
+                }}
+                placeholder="you@example.com"
+              />
             </div>
-            <StatusBadge status={complaint.status} />
-          </div>
 
-          {complaint.resolutionSummary && (
-            <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-900">
-                Resolution Summary
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-1">
+              <p className="text-xs text-[var(--text-muted)]">
+                For your privacy, only guest-visible status and updates are displayed here.
               </p>
-              <p className="mt-1 text-sm text-emerald-950">{complaint.resolutionSummary}</p>
+              <Button
+                type="submit"
+                variant="amber"
+                size="md"
+                loading={loading}
+                className="w-full sm:w-auto sm:min-w-[148px]"
+              >
+                {loading ? "Checking..." : "Check Status"}
+              </Button>
+            </div>
+          </form>
+
+          {errorState && (
+            <div className="mt-5">
+              <Alert
+                tone={errorState.tone}
+                action={
+                  errorState.retryable ? (
+                    <Button variant="secondary" size="sm" onClick={handleRetry} disabled={loading}>
+                      Retry
+                    </Button>
+                  ) : null
+                }
+              >
+                {errorState.message}
+              </Alert>
             </div>
           )}
+        </CardContent>
+      </Card>
 
-          <div className="mt-6">
-            <h4 className="text-sm font-semibold text-slate-900">Progress Updates</h4>
-            {complaint.updates && complaint.updates.length > 0 ? (
-              <ul className="mt-3 space-y-3">
-                {complaint.updates.map((upd) => (
-                  <li
-                    key={upd.id}
-                    className="rounded-xl border border-slate-200 bg-stone-50 p-3.5 text-sm"
-                  >
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span className="font-medium text-slate-700">{upd.authorLabel}</span>
-                      <span>{new Date(upd.createdAt).toLocaleString()}</span>
-                    </div>
-                    <p className="mt-1 text-slate-800">{upd.message}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm text-slate-500">
-                No progress updates have been posted yet. Our team has received your complaint.
-              </p>
+      {loading && <TrackingLoadingSkeleton />}
+
+      {!loading && complaint && (
+        <Card className="animate-peniel-fade">
+          <CardContent className="pt-6 space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
+              <div className="min-w-0 flex-1">
+                <p
+                  data-testid="tracked-reference"
+                  className="tabular-nums-mono text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase"
+                >
+                  {complaint.reference}
+                </p>
+                <h2 className="mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] leading-snug">
+                  {complaint.subject}
+                </h2>
+                <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                  <span>{complaint.categoryLabel || complaint.category}</span>
+                  {complaint.createdAt && (
+                    <>
+                      <span aria-hidden="true"> &bull; </span>
+                      <span>Submitted {formatTimestamp(complaint.createdAt)}</span>
+                    </>
+                  )}
+                </p>
+                {(complaint.closedAt || complaint.resolvedAt) && (
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                    {complaint.closedAt
+                      ? `Closed ${formatTimestamp(complaint.closedAt)}`
+                      : `Resolved ${formatTimestamp(complaint.resolvedAt)}`}
+                  </p>
+                )}
+              </div>
+
+              <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+            </div>
+
+            <StatusProgression status={complaint.status} />
+
+            {complaint.resolutionSummary && (
+              <div className="rounded-xl border border-[var(--semantic-success-border)] bg-[var(--semantic-success-bg)]/80 p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--semantic-success-text)]">
+                  Resolution Summary
+                </p>
+                <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--text-primary)]">
+                  {complaint.resolutionSummary}
+                </p>
+              </div>
             )}
-          </div>
-        </section>
+
+            <div className="space-y-3">
+              <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                Guest-Visible Updates
+              </h3>
+
+              {updates.length > 0 ? (
+                <ol className="relative space-y-3 border-l border-[var(--border-hairline)] pl-5">
+                  {updates.map((upd) => (
+                    <li
+                      key={upd.id}
+                      className="relative rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 p-4"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute -left-[25px] top-5 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-elevated)] bg-[var(--accent-amber)]"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          {upd.authorLabel}
+                        </span>
+                        <span className="tabular-nums-mono text-[var(--text-muted)]">
+                          {formatTimestamp(upd.createdAt)}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--text-secondary)]">
+                        {upd.message}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <EmptyState
+                  title="No updates posted yet"
+                  description={
+                    complaint.status === "CLOSED"
+                      ? "This complaint has been closed. Thank you for bringing it to our attention."
+                      : "Our team has received your complaint and will post guest-visible updates here as needed."
+                  }
+                />
+              )}
+            </div>
+
+            <div className="flex justify-end border-t border-[var(--border-hairline)] pt-4">
+              <Button variant="secondary" size="sm" onClick={handleNewLookup}>
+                Check another complaint
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       )}
     </div>
   );
