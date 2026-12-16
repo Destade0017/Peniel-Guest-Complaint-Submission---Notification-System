@@ -330,10 +330,10 @@ describe("Task 5E-2 — Staff Portal Navigation, Deep-Link & Session Verificatio
     expect(window.location.pathname).toBe("/staff/feedback");
     expect(await screen.findByText("PFB-20261216-AAA111")).toBeInTheDocument();
 
-    // Switch to Complaints tab preserves auth and loads Management Dashboard
+    // Switch to Complaints tab preserves auth and loads Complaints Dashboard
     await user.click(screen.getByRole("button", { name: "Complaints" }));
     expect(window.location.pathname).toBe("/staff");
-    expect(await screen.findByText("Management Dashboard")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Guest Complaints" })).toBeInTheDocument();
 
     // Switch back to Feedback tab
     await user.click(screen.getByRole("button", { name: "Feedback" }));

@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import {
+  ApiError,
   addStaffProgressUpdate,
   fetchStaffComplaintDetail,
   updateStaffComplaintStatus,
 } from "../api/complaints.js";
 import { StatusBadge } from "../components/StatusBadge.jsx";
 
-export function StaffComplaintDetailPage({ token, user, complaintId, onBack }) {
+export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onLogout }) {
   const [complaint, setComplaint] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -23,7 +24,13 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack }) {
         if (!cancelled) setComplaint(data);
       })
       .catch((err) => {
-        if (!cancelled) setError(err.message || "Failed to load complaint.");
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) {
+          onLogout?.("Your session has expired. Please sign in again.");
+          return;
+        }
+        setComplaint(null);
+        setError(err.message || "Failed to load complaint.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -31,7 +38,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack }) {
     return () => {
       cancelled = true;
     };
-  }, [token, complaintId]);
+  }, [token, complaintId, onLogout]);
 
   async function handleStatusTransition(nextStatus) {
     setSubmitting(true);
@@ -44,6 +51,10 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack }) {
       setComplaint(updated);
       if (nextStatus === "RESOLVED") setResolutionSummary("");
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onLogout?.("Your session has expired. Please sign in again.");
+        return;
+      }
       setError(err.message || "Could not update status.");
     } finally {
       setSubmitting(false);
@@ -60,6 +71,10 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack }) {
       setComplaint(refreshed);
       setUpdateMsg("");
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onLogout?.("Your session has expired. Please sign in again.");
+        return;
+      }
       setError(err.message || "Could not add progress update.");
     } finally {
       setSubmitting(false);
@@ -72,8 +87,17 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack }) {
 
   if (!complaint) {
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
-        {error || "Complaint not found."}
+      <div className="space-y-4">
+        <button
+          type="button"
+          onClick={onBack}
+          className="text-sm font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
+        >
+          &larr; Back to dashboard
+        </button>
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
+          {error || "Complaint not found."}
+        </div>
       </div>
     );
   }

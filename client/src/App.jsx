@@ -42,6 +42,14 @@ function getRouteFromLocation() {
   return { path, tokenParam: params.get("token") || "" };
 }
 
+function safeDecodePathSegment(segment) {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 function isSafeStaffDestination(path) {
   return (
     typeof path === "string" &&
@@ -64,7 +72,6 @@ export default function App() {
   const [staffUser, setStaffUser] = useState(null);
   const [staffAuthLoading, setStaffAuthLoading] = useState(() => Boolean(getStoredToken()));
   const [staffLoginNotice, setStaffLoginNotice] = useState("");
-  const [selectedComplaintId, setSelectedComplaintId] = useState("");
 
   const verifiedTokenRef = useRef("");
   const logoutInFlightRef = useRef(false);
@@ -158,14 +165,16 @@ export default function App() {
     setStaffToken(token);
     setStaffUser(user);
     setStaffAuthLoading(false);
-    setSelectedComplaintId("");
 
     if (user?.mustChangePassword) {
       navigate("/staff/change-password");
       return;
     }
 
-    const preservePath = route.path.startsWith("/staff/feedback") ? route.path : "/staff";
+    const preservePath =
+      route.path.startsWith("/staff/feedback") || route.path.startsWith("/staff/complaints/")
+        ? route.path
+        : "/staff";
     navigate(preservePath);
   }
 
@@ -180,7 +189,6 @@ export default function App() {
       setStaffToken("");
       setStaffUser(null);
       setStaffAuthLoading(false);
-      setSelectedComplaintId("");
       setStaffLoginNotice(typeof notice === "string" ? notice : "");
       navigate("/staff/login");
     },
@@ -244,7 +252,6 @@ export default function App() {
     setStaffToken(replacementToken);
     setStaffUser(refreshedUser);
     setStaffAuthLoading(false);
-    setSelectedComplaintId("");
 
     if (wasMandatory) {
       if (window.location.pathname.startsWith("/staff")) {
@@ -270,11 +277,16 @@ export default function App() {
     route.path === "/staff/change-password" || route.path === "/staff/change-password/";
   const feedbackDetailMatch = route.path.match(/^\/staff\/feedback\/([^/]+)\/?$/);
   const selectedFeedbackId = feedbackDetailMatch
-    ? decodeURIComponent(feedbackDetailMatch[1])
+    ? safeDecodePathSegment(feedbackDetailMatch[1])
     : "";
   const isStaffFeedbackListRoute =
     route.path === "/staff/feedback" || route.path === "/staff/feedback/";
   const isStaffFeedbackRoute = isStaffFeedbackListRoute || Boolean(selectedFeedbackId);
+
+  const complaintDetailMatch = route.path.match(/^\/staff\/complaints\/([^/]+)\/?$/);
+  const selectedComplaintId = complaintDetailMatch
+    ? safeDecodePathSegment(complaintDetailMatch[1])
+    : "";
 
   const isMandatoryPasswordGate = Boolean(
     isStaffRoute && staffUser && staffUser.mustChangePassword
@@ -316,12 +328,10 @@ export default function App() {
   }
 
   function handleNavigateStaffComplaints() {
-    setSelectedComplaintId("");
     navigate("/staff");
   }
 
   function handleNavigateStaffFeedback() {
-    setSelectedComplaintId("");
     navigate("/staff/feedback");
   }
 
@@ -463,13 +473,16 @@ export default function App() {
                   token={staffToken}
                   user={staffUser}
                   complaintId={selectedComplaintId}
-                  onBack={() => setSelectedComplaintId("")}
+                  onBack={() => navigate("/staff")}
+                  onLogout={handleStaffLogout}
                 />
               ) : (
                 <StaffDashboardPage
                   token={staffToken}
                   user={staffUser}
-                  onSelectComplaint={(id) => setSelectedComplaintId(id)}
+                  onSelectComplaint={(id) =>
+                    navigate(`/staff/complaints/${encodeURIComponent(id)}`)
+                  }
                   onLogout={handleStaffLogout}
                 />
               )
