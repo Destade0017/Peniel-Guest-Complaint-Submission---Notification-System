@@ -189,6 +189,7 @@ const SAFE_ERROR_CODE_SUMMARIES = Object.freeze({
   RESEND_403: "Email provider rejected the request due to authorization or domain verification.",
   RESEND_422: "Email provider rejected the message payload as unprocessable.",
   RESEND_429: "Email provider rate limit exceeded; delivery can be retried.",
+  RESEND_TIMEOUT: "Email provider request timed out; delivery can be retried.",
   PROVIDER_ERROR: "Temporary email provider delivery failure.",
   WORKER_LEASE_EXPIRED:
     "Notification processing timed out or was interrupted; eligible for manual retry.",

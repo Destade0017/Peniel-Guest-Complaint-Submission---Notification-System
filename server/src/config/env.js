@@ -59,6 +59,7 @@ const envSchema = z
     WORKER_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).max(300000).default(10000),
     NOTIFICATION_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
     NOTIFICATION_LEASE_MS: z.coerce.number().int().min(10000).max(600000).default(60000),
+    RESEND_TIMEOUT_MS: z.coerce.number().int().min(1000).max(599999).default(15000),
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
     RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).default(10),
     JWT_SECRET: z
@@ -117,6 +118,13 @@ const envSchema = z
         code: "custom",
         path: ["JWT_SECRET"],
         message: "JWT_SECRET must be set to a strong secret in production",
+      });
+    }
+    if (data.RESEND_TIMEOUT_MS >= data.NOTIFICATION_LEASE_MS) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["RESEND_TIMEOUT_MS"],
+        message: "RESEND_TIMEOUT_MS must be strictly less than NOTIFICATION_LEASE_MS",
       });
     }
   });

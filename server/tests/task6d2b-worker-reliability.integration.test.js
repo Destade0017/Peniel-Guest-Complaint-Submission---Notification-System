@@ -9,6 +9,8 @@ import {
   processNextNotification,
 } from "../src/workers/notification.worker.js";
 import { deliverNotification } from "../src/services/notification.service.js";
+import { sendResendEmail } from "../src/email/resend.client.js";
+import { parseEnv } from "../src/config/env.js";
 import {
   getStaffNotificationById,
   retryStaffNotification,
@@ -266,6 +268,160 @@ describe("Task 6D-2B — Notification Worker Reliability Hardening", () => {
       expect(afterStaleGen0.status).toBe("PENDING");
       expect(afterStaleGen0.manualRetryCount).toBe(1);
       expect(afterStaleGen0.providerMessageId).toBeNull();
+    });
+
+    it("fences stale workers on INVALID_RECIPIENT_SNAPSHOT and INVALID_NOTIFICATION_CONTEXT paths without overwriting newer state", async () => {
+      const { notification } = await createComplaintAndNotification();
+
+      // Worker 1 claims (attempts = 1), lease expires, Worker 2 reclaims (attempts = 2) and delivers SENT
+      const staleClaim = await claimNextNotification({ leaseMs: 60_000, maxAttempts: 5 });
+      await ageNotificationUpdatedAt(notification.id, 120);
+      const activeClaim = await claimNextNotification({ leaseMs: 60_000, maxAttempts: 5 });
+
+      const activeResult = await deliverNotification(activeClaim, {
+        sendEmail: vi.fn().mockResolvedValue({ ok: true, providerMessageId: "re_newer_sent_ok" }),
+        maxAttempts: 5,
+      });
+      expect(activeResult.status).toBe("SENT");
+
+      // Stale worker hitting INVALID_RECIPIENT_SNAPSHOT path -> fenced, 0 rows mutated
+      const staleInvalidRecipient = await deliverNotification(
+        { ...staleClaim, toEmail: "" },
+        { maxAttempts: 5 }
+      );
+      expect(staleInvalidRecipient.fenced).toBe(true);
+      expect(JSON.stringify(staleInvalidRecipient)).not.toContain("emeka.guest@example.com");
+
+      // Stale worker hitting INVALID_NOTIFICATION_CONTEXT path -> fenced, 0 rows mutated
+      const staleInvalidContext = await deliverNotification(
+        { ...staleClaim, type: "INTERNAL_COMPLAINT_ESCALATED", payload: null },
+        { maxAttempts: 5 }
+      );
+      expect(staleInvalidContext.fenced).toBe(true);
+
+      const persisted = await prisma.notification.findUnique({ where: { id: notification.id } });
+      expect(persisted.status).toBe("SENT");
+      expect(persisted.providerMessageId).toBe("re_newer_sent_ok");
+      expect(persisted.lastErrorCode).toBeNull();
+    });
+  });
+
+  describe("3. Non-Starvation & Resend Timeout Alignment", () => {
+    it("cleans up an exhausted stale PROCESSING lease without starving a healthy PENDING notification behind it", async () => {
+      const { complaint, notification: exhaustedNotif } = await createComplaintAndNotification({
+        status: "PROCESSING",
+        attempts: 2,
+      });
+      await ageNotificationUpdatedAt(exhaustedNotif.id, 120);
+
+      // Healthy PENDING notification created after the exhausted one
+      const healthyNotif = await prisma.notification.create({
+        data: {
+          complaintId: complaint.id,
+          type: "INTERNAL_COMPLAINT_SUBMITTED_MGMT",
+          toEmail: "gm@peniel.example",
+          ccEmails: [],
+          status: "PENDING",
+          attempts: 0,
+        },
+      });
+
+      const sendEmail = vi.fn().mockResolvedValue({ ok: true, providerMessageId: "re_healthy_ok" });
+      const delivered = await processNextNotification({
+        sendEmail,
+        leaseMs: 60_000,
+        maxAttempts: 2,
+      });
+
+      // Exhausted lease transitioned to FAILED (WORKER_LEASE_EXPIRED)
+      const exhaustedAfter = await prisma.notification.findUnique({
+        where: { id: exhaustedNotif.id },
+      });
+      expect(exhaustedAfter.status).toBe("FAILED");
+      expect(exhaustedAfter.lastErrorCode).toBe("WORKER_LEASE_EXPIRED");
+      expect(exhaustedAfter.nextAttemptAt).toBeNull();
+
+      // Healthy PENDING notification was NOT starved and was delivered in the same cycle
+      expect(delivered).not.toBeNull();
+      expect(delivered.id).toBe(healthyNotif.id);
+      expect(delivered.status).toBe("SENT");
+      expect(delivered.providerMessageId).toBe("re_healthy_ok");
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it("validates RESEND_TIMEOUT_MS < NOTIFICATION_LEASE_MS and classifies aborted Resend timeout as a retryable transient failure", async () => {
+      const baseEnv = {
+        NODE_ENV: "test",
+        CLIENT_ORIGIN: "http://localhost:5173",
+        DATABASE_URL: "postgresql://postgres:postgres@localhost:5435/peniel_complaints_test",
+        EMAIL_FROM: "Peniel <no-reply@peniel.example>",
+        MANAGEMENT_CC_EMAILS: "gm@peniel.example",
+      };
+
+      const defaults = parseEnv(baseEnv);
+      expect(defaults.RESEND_TIMEOUT_MS).toBe(15000);
+      expect(defaults.RESEND_TIMEOUT_MS).toBeLessThan(defaults.NOTIFICATION_LEASE_MS);
+
+      // Equal to or exceeding lease -> fails closed
+      expect(() =>
+        parseEnv({ ...baseEnv, NOTIFICATION_LEASE_MS: "60000", RESEND_TIMEOUT_MS: "60000" })
+      ).toThrow(/RESEND_TIMEOUT_MS must be strictly less than NOTIFICATION_LEASE_MS/);
+      expect(() =>
+        parseEnv({ ...baseEnv, NOTIFICATION_LEASE_MS: "60000", RESEND_TIMEOUT_MS: "70000" })
+      ).toThrow(/RESEND_TIMEOUT_MS must be strictly less than NOTIFICATION_LEASE_MS/);
+      expect(() => parseEnv({ ...baseEnv, RESEND_TIMEOUT_MS: "0" })).toThrow();
+
+      // Mock Resend client that hangs until AbortSignal.timeout fires
+      const { notification } = await createComplaintAndNotification();
+      const observedOptions = [];
+      const hangingClient = {
+        emails: {
+          send: vi.fn((_payload, options) => {
+            observedOptions.push(options);
+            return new Promise((_resolve, reject) => {
+              options.signal.addEventListener("abort", () => {
+                reject(options.signal.reason);
+              });
+            });
+          }),
+        },
+      };
+
+      const sendViaTimeoutClient = (args) =>
+        sendResendEmail({ ...args, timeoutMs: 25, clientOverride: hangingClient });
+
+      const firstAttempt = await processNextNotification({
+        sendEmail: sendViaTimeoutClient,
+        maxAttempts: 3,
+      });
+
+      expect(observedOptions).toHaveLength(1);
+      expect(observedOptions[0].signal).toBeInstanceOf(AbortSignal);
+      expect(observedOptions[0].idempotencyKey).toBe(`peniel-notification-${notification.id}`);
+
+      // Rescheduled as PENDING (transient retryable failure), NOT SENT and NOT permanent FAILED
+      expect(firstAttempt.status).toBe("PENDING");
+      expect(firstAttempt.attempts).toBe(1);
+      expect(firstAttempt.nextAttemptAt).toBeInstanceOf(Date);
+      expect(firstAttempt.lastErrorCode).toBe("RESEND_TIMEOUT");
+
+      // Safe Management detail summary for RESEND_TIMEOUT
+      const detail = await getStaffNotificationById(mgmt, notification.id);
+      expect(detail.errorCode).toBe("RESEND_TIMEOUT");
+      expect(detail.errorSummary).toBe("Email provider request timed out; delivery can be retried.");
+
+      // Subsequent automatic retry retains the exact same automatic idempotency key
+      await prisma.notification.update({
+        where: { id: notification.id },
+        data: { nextAttemptAt: new Date(Date.now() - 1000) },
+      });
+      const retrySend = vi.fn().mockResolvedValue({ ok: true, providerMessageId: "re_after_timeout" });
+      const secondAttempt = await processNextNotification({ sendEmail: retrySend, maxAttempts: 3 });
+      expect(secondAttempt.status).toBe("SENT");
+      expect(secondAttempt.attempts).toBe(2);
+      expect(retrySend.mock.calls[0][0].idempotencyKey).toBe(
+        `peniel-notification-${notification.id}`
+      );
     });
   });
 });

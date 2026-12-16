@@ -17,6 +17,14 @@ function classifyResendError(error) {
   const statusCode = Number(error?.statusCode || error?.status || 0);
   const name = String(error?.name || "RESEND_ERROR");
 
+  if (name === "TimeoutError" || name === "AbortError") {
+    return {
+      retryable: true,
+      code: "RESEND_TIMEOUT",
+      message: "Email provider request timed out.",
+    };
+  }
+
   // Rate limits, server errors, and network/timeout errors are retryable
   const retryable =
     statusCode === 429 ||
@@ -35,9 +43,19 @@ function classifyResendError(error) {
 /**
  * Send an internal notification email through Resend.
  * Intentionally omits Reply-To per MVP policy.
+ * Enforces an explicit AbortSignal timeout strictly below NOTIFICATION_LEASE_MS.
  */
-export async function sendResendEmail({ to, cc, subject, html, text, idempotencyKey }) {
-  const client = getResendClient();
+export async function sendResendEmail({
+  to,
+  cc,
+  subject,
+  html,
+  text,
+  idempotencyKey,
+  timeoutMs = env.RESEND_TIMEOUT_MS,
+  clientOverride,
+}) {
+  const client = clientOverride || getResendClient();
   if (!client) {
     return {
       ok: false,
@@ -57,7 +75,10 @@ export async function sendResendEmail({ to, cc, subject, html, text, idempotency
       text,
     };
 
-    const options = idempotencyKey ? { idempotencyKey } : undefined;
+    const options = {
+      ...(idempotencyKey ? { idempotencyKey } : {}),
+      signal: AbortSignal.timeout(timeoutMs),
+    };
     const { data, error } = await client.emails.send(payload, options);
 
     if (error) {
