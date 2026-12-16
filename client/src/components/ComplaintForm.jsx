@@ -283,7 +283,7 @@ export function ComplaintForm({
 
           <Button
             type="submit"
-            variant="amber"
+            variant="primary"
             size="lg"
             loading={isSubmitting}
             disabled={categoriesLoading || categories.length === 0}

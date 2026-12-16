@@ -12,15 +12,38 @@ export class ApiError extends Error {
   }
 }
 
+function hasAuthorizationHeader(headers) {
+  if (!headers) return false;
+  if (typeof Headers !== "undefined" && headers instanceof Headers) {
+    return headers.has("authorization");
+  }
+  if (Array.isArray(headers)) {
+    return headers.some(
+      ([key, value]) =>
+        typeof key === "string" &&
+        key.toLowerCase() === "authorization" &&
+        Boolean(value)
+    );
+  }
+  return Object.entries(headers).some(
+    ([key, value]) =>
+      key.toLowerCase() === "authorization" && Boolean(value)
+  );
+}
+
 export async function requestJson(path, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const isAuthenticated = hasAuthorizationHeader(options.headers);
+  const fetchOptions = {
     ...options,
     headers: {
       Accept: "application/json",
       ...(options.body ? { "Content-Type": "application/json" } : {}),
       ...(options.headers || {}),
     },
-  });
+    ...(isAuthenticated ? { cache: "no-store" } : {}),
+  };
+
+  const response = await fetch(`${API_BASE_URL}${path}`, fetchOptions);
 
   let body = null;
   try {
