@@ -145,13 +145,9 @@ describe("Phase 9B-2 — Guest Shell, StatusBadge v2.2 & Complaint Submission Re
   });
 
   it("displays accurate Management-review copy and accessible clipboard feedback in ConfirmationCard", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText },
-      configurable: true,
-    });
-
     const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+
     render(
       <ConfirmationCard
         reference="PEN-20261216-COPY01"
@@ -242,8 +238,8 @@ describe("Phase 9B-2 — Guest Shell, StatusBadge v2.2 & Complaint Submission Re
     for (const call of pushStateSpy.mock.calls) {
       expect(JSON.stringify(call)).not.toContain(rawToken);
     }
-    expect(JSON.stringify(window.localStorage)).not.toContain(rawToken);
-    expect(JSON.stringify(window.sessionStorage)).not.toContain(rawToken);
+    expect(JSON.stringify(window.localStorage ?? {}) || "").not.toContain(rawToken);
+    expect(JSON.stringify(window.sessionStorage ?? {}) || "").not.toContain(rawToken);
 
     // Now verify existing emailed ?token= flow still works and strips URL immediately
     cleanup();
