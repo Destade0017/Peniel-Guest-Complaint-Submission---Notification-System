@@ -40,6 +40,7 @@ import {
   getNotificationDetail,
   getNotificationStats,
   listNotifications,
+  retryNotification,
 } from "../controllers/staff-notification.controller.js";
 import { requireAuth, requirePasswordChanged, requireRole } from "../middlewares/auth.js";
 
@@ -144,5 +145,6 @@ router.post("/accounts/:id/reset-password", requireRole("MANAGEMENT"), resetAcco
 router.get("/notifications/stats", requireRole("MANAGEMENT"), getNotificationStats);
 router.get("/notifications", requireRole("MANAGEMENT"), listNotifications);
 router.get("/notifications/:id", requireRole("MANAGEMENT"), getNotificationDetail);
+router.post("/notifications/:id/retry", requireRole("MANAGEMENT"), retryNotification);
 
 export default router;

@@ -1,6 +1,14 @@
 import { z } from "zod";
 import prisma from "../db/prisma.js";
 import { AppError } from "../utils/app-error.js";
+import { logger } from "../utils/logger.js";
+import { triggerWorkerCycle } from "../workers/notification.worker.js";
+import {
+  AUDIT_ACTIONS,
+  AUDIT_ENTITY_TYPES,
+  buildStaffActor,
+  recordAuditEvent,
+} from "./audit.service.js";
 
 export const ALLOWED_NOTIFICATION_STATUSES = Object.freeze([
   "PENDING",
@@ -43,6 +51,7 @@ const NOTIFICATION_SUMMARY_SELECT = Object.freeze({
   toEmail: true,
   ccEmails: true,
   attempts: true,
+  manualRetryCount: true,
   nextAttemptAt: true,
   lastErrorCode: true,
   sentAt: true,
@@ -243,6 +252,7 @@ function formatNotificationSummary(row) {
     recipient: row.toEmail,
     ccCount: Array.isArray(row.ccEmails) ? row.ccEmails.length : 0,
     attempts: row.attempts,
+    manualRetryCount: row.manualRetryCount ?? 0,
     createdAt: row.createdAt,
     // Notification schema does not store a dedicated lastAttemptAt column; updatedAt can
     // change on non-delivery updates (e.g. lease claims or administrative state changes),
@@ -404,4 +414,138 @@ export async function getStaffNotificationById(user, notificationId) {
   }
 
   return formatNotificationDetail(row);
+}
+
+/**
+ * Schedule an eligible FAILED notification for an immediate manual retry.
+ * Preserves cumulative attempts, original payload/dedupeKey, and previous error details
+ * until the next delivery attempt completes; increments persistent manualRetryCount so
+ * Resend receives a distinct idempotency key for this retry generation.
+ */
+export async function retryStaffNotification(
+  user,
+  notificationId,
+  {
+    requestId,
+    auditRecorder = recordAuditEvent,
+    triggerWorker = triggerWorkerCycle,
+  } = {}
+) {
+  assertManagementRole(user);
+
+  const parsedId = notificationIdSchema.safeParse(notificationId);
+  if (!parsedId.success) {
+    throw new AppError("Invalid notification ID.", 400, {
+      id: parsedId.error.issues[0]?.message || "Notification ID must be a valid UUID.",
+    });
+  }
+
+  const targetId = parsedId.data;
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const lockedRows = await tx.$queryRaw`
+      SELECT "id"
+      FROM "Notification"
+      WHERE "id" = ${targetId}
+      FOR UPDATE
+    `;
+
+    if (!Array.isArray(lockedRows) || lockedRows.length === 0) {
+      throw new AppError("Notification not found.", 404);
+    }
+
+    const existing = await tx.notification.findUnique({
+      where: { id: targetId },
+      select: {
+        id: true,
+        type: true,
+        status: true,
+        attempts: true,
+        manualRetryCount: true,
+        lastErrorCode: true,
+        complaintId: true,
+        feedbackId: true,
+      },
+    });
+
+    if (!existing) {
+      throw new AppError("Notification not found.", 404);
+    }
+
+    if (existing.status === "SENT") {
+      throw new AppError("Delivered notifications cannot be retried.", 409);
+    }
+    if (existing.status === "PROCESSING") {
+      throw new AppError("Notification is currently being processed.", 409);
+    }
+    if (existing.status === "PENDING") {
+      throw new AppError("Notification is already queued for delivery.", 409);
+    }
+    if (existing.status !== "FAILED") {
+      throw new AppError("Only eligible failed notifications can be manually retried.", 409);
+    }
+
+    if (INVALID_CONTEXT_ERROR_SET.has(existing.lastErrorCode)) {
+      throw new AppError(
+        "This notification cannot be manually retried until its invalid context or recipient issue is corrected.",
+        409
+      );
+    }
+
+    const nextManualRetryCount = existing.manualRetryCount + 1;
+    const updateResult = await tx.notification.updateMany({
+      where: {
+        id: existing.id,
+        status: "FAILED",
+        manualRetryCount: existing.manualRetryCount,
+      },
+      data: {
+        status: "PENDING",
+        nextAttemptAt: null,
+        manualRetryCount: { increment: 1 },
+      },
+    });
+
+    if (updateResult.count !== 1) {
+      throw new AppError("Notification was modified concurrently. Please retry.", 409);
+    }
+
+    await auditRecorder(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.NOTIFICATION_MANUAL_RETRY,
+      entityType: AUDIT_ENTITY_TYPES.NOTIFICATION,
+      entityId: existing.id,
+      metadata: {
+        notificationType: existing.type,
+        previousStatus: existing.status,
+        previousErrorCode: existing.lastErrorCode,
+        attemptsBeforeRetry: existing.attempts,
+        manualRetryGeneration: nextManualRetryCount,
+        complaintId: existing.complaintId,
+        feedbackId: existing.feedbackId,
+      },
+      requestId,
+    });
+
+    return tx.notification.findUnique({
+      where: { id: existing.id },
+      select: NOTIFICATION_DETAIL_SELECT,
+    });
+  });
+
+  logger.info("notification_manual_retry_scheduled", {
+    requestId,
+    notificationId: updated.id,
+    notificationType: updated.type,
+    manualRetryCount: updated.manualRetryCount,
+    actorRole: user.role,
+  });
+
+  try {
+    triggerWorker();
+  } catch {
+    // Notification remains safely persisted in outbox for worker polling
+  }
+
+  return formatNotificationDetail(updated);
 }

@@ -30,6 +30,19 @@ export function normalizeRecipientSnapshot(toEmail, ccEmails = []) {
 }
 
 /**
+ * Build the Resend idempotency key for a notification delivery attempt.
+ * Automatic retries (manualRetryCount === 0) preserve the original key;
+ * each manual retry generation receives a distinct persistent key.
+ */
+export function buildNotificationIdempotencyKey(notification) {
+  const manualRetryCount = Number(notification?.manualRetryCount || 0);
+  if (manualRetryCount > 0) {
+    return `peniel-notification-${notification.id}-manual-${manualRetryCount}`;
+  }
+  return `peniel-notification-${notification.id}`;
+}
+
+/**
  * Deliver a claimed notification using its stored recipient snapshots.
  */
 export async function deliverNotification(
@@ -86,7 +99,7 @@ export async function deliverNotification(
   }
 
   const { subject, html, text } = builtEmail;
-  const idempotencyKey = `peniel-notification-${notification.id}`;
+  const idempotencyKey = buildNotificationIdempotencyKey(notification);
 
   const result = await sendEmail({
     to,
