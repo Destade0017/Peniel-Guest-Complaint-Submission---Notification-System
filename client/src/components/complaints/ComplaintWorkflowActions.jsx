@@ -229,6 +229,17 @@ export function ComplaintWorkflowActions({
     }
 
     if (status === "ASSIGNED" || status === "IN_PROGRESS") {
+      const hasExistingResolutions =
+        Array.isArray(complaint.resolutions) && complaint.resolutions.length > 0;
+
+      if (hasExistingResolutions) {
+        return (
+          <Alert tone="info" title="Reassignment unavailable">
+            This complaint already has resolution records and cannot be reassigned.
+          </Alert>
+        );
+      }
+
       const targetOptions = CANONICAL_DEPARTMENT_OPTIONS.filter(
         (d) => d.value !== complaint.departmentKey
       );

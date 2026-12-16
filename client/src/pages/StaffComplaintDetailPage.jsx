@@ -28,9 +28,13 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   const [actionError, setActionError] = useState("");
   const [isConflictError, setIsConflictError] = useState(false);
   const [actionSuccess, setActionSuccess] = useState("");
+  const [refreshWarning, setRefreshWarning] = useState("");
   const [actionFieldErrors, setActionFieldErrors] = useState({});
   const [noteFieldErrors, setNoteFieldErrors] = useState({});
 
+  const currentComplaintIdRef = useRef(complaintId);
+  currentComplaintIdRef.current = complaintId;
+  const mutationGenRef = useRef(0);
   const busyActionRef = useRef("");
   const activeFetchIdRef = useRef(0);
 
@@ -41,6 +45,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     setLoadError("");
     setLoadStatus(null);
     setIsConflictError(false);
+    setRefreshWarning("");
 
     try {
       const data = await fetchStaffComplaintDetail(token, complaintId);
@@ -63,8 +68,13 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   }, [token, complaintId, onLogout]);
 
   useEffect(() => {
+    // Invalidate any in-flight mutation from a previously viewed complaint
+    mutationGenRef.current += 1;
+    busyActionRef.current = "";
+    setBusyAction("");
     setActionError("");
     setActionSuccess("");
+    setRefreshWarning("");
     setActionFieldErrors({});
     setNoteFieldErrors({});
     setIsConflictError(false);
@@ -74,28 +84,53 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   async function runMutation(actionKey, fn, { successMessage, target = "workflow", refetchAfter = false } = {}) {
     if (busyActionRef.current) return { ok: false };
 
+    const targetComplaintId = complaintId;
+    const myGen = mutationGenRef.current + 1;
+    mutationGenRef.current = myGen;
+    const isCurrent = () =>
+      currentComplaintIdRef.current === targetComplaintId && mutationGenRef.current === myGen;
+
     busyActionRef.current = actionKey;
     setBusyAction(actionKey);
     setActionError("");
     setActionSuccess("");
+    setRefreshWarning("");
     setIsConflictError(false);
     setActionFieldErrors({});
     setNoteFieldErrors({});
 
     try {
       const result = await fn();
+      if (!isCurrent()) return { ok: false };
+
       if (refetchAfter) {
-        const refreshed = await fetchStaffComplaintDetail(token, complaintId);
-        setComplaint(refreshed);
-      } else if (result && typeof result === "object" && result.id) {
+        try {
+          const refreshed = await fetchStaffComplaintDetail(token, targetComplaintId);
+          if (!isCurrent()) return { ok: false };
+          setComplaint(refreshed);
+          if (successMessage) setActionSuccess(successMessage);
+        } catch (refetchErr) {
+          if (!isCurrent()) return { ok: false };
+          if (refetchErr instanceof ApiError && refetchErr.status === 401) {
+            onLogout?.("Your session has expired. Please sign in again.");
+            return { ok: false };
+          }
+          setRefreshWarning("Saved, but could not refresh timeline.");
+        }
+        return { ok: true };
+      }
+
+      if (result && typeof result === "object" && result.id) {
         setComplaint(result);
       } else {
-        const refreshed = await fetchStaffComplaintDetail(token, complaintId);
+        const refreshed = await fetchStaffComplaintDetail(token, targetComplaintId);
+        if (!isCurrent()) return { ok: false };
         setComplaint(refreshed);
       }
       if (successMessage) setActionSuccess(successMessage);
       return { ok: true };
     } catch (err) {
+      if (!isCurrent()) return { ok: false };
       if (err instanceof ApiError) {
         if (err.status === 401) {
           onLogout?.("Your session has expired. Please sign in again.");
@@ -117,8 +152,10 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
       }
       return { ok: false };
     } finally {
-      busyActionRef.current = "";
-      setBusyAction("");
+      if (isCurrent()) {
+        busyActionRef.current = "";
+        setBusyAction("");
+      }
     }
   }
 
@@ -182,6 +219,19 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
         </Alert>
       )}
 
+      {refreshWarning && (
+        <Alert
+          tone="warning"
+          action={
+            <Button variant="secondary" size="sm" onClick={loadComplaint}>
+              Refresh Complaint
+            </Button>
+          }
+        >
+          {refreshWarning}
+        </Alert>
+      )}
+
       {actionError && (
         <Alert
           tone="error"
@@ -201,6 +251,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
       <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
 
       <ComplaintWorkflowActions
+        key={complaint.id}
         complaint={complaint}
         userRole={user?.role}
         busyAction={busyAction}
@@ -268,6 +319,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
       />
 
       <ComplaintTimelinePanel
+        key={complaint.id}
         complaint={complaint}
         userRole={user?.role}
         busyAction={busyAction}
