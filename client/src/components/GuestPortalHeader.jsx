@@ -2,6 +2,7 @@ export function GuestPortalHeader({
   activeRoute = "submit",
   hasStaffSession = false,
   onNavigateHome,
+  onNavigateFeedback,
   onNavigateTrack,
   onNavigateStaff,
 }) {
@@ -49,15 +50,16 @@ export function GuestPortalHeader({
 
           <button
             type="button"
-            disabled
-            aria-disabled="true"
-            title="Guest feedback submission is coming soon"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[13px] font-medium text-[var(--text-muted)] cursor-not-allowed opacity-75"
+            aria-current={activeRoute === "feedback" ? "page" : undefined}
+            onClick={onNavigateFeedback}
+            className={[
+              "min-h-9 rounded-[10px] px-3 py-1.5 text-[13px] font-medium cursor-pointer transition-[background-color,color] duration-150 ease-[var(--ease-out)]",
+              activeRoute === "feedback"
+                ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)] ring-1 ring-[var(--border-hairline)]"
+                : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
+            ].join(" ")}
           >
-            <span>Share Feedback</span>
-            <span className="rounded-full bg-[var(--bg-subtle)] border border-[var(--border-hairline)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] leading-none">
-              Soon
-            </span>
+            Share Feedback
           </button>
 
           <button

@@ -58,8 +58,12 @@ describe("Phase 9B-2 — Guest Shell, StatusBadge v2.2 & Complaint Submission Re
 
     expect(submitNavBtn).toHaveAttribute("aria-current", "page");
     expect(trackNavBtn).not.toHaveAttribute("aria-current");
-    expect(feedbackNavBtn).toBeDisabled();
-    expect(feedbackNavBtn).toHaveAttribute("aria-disabled", "true");
+    expect(feedbackNavBtn).not.toBeDisabled();
+    expect(feedbackNavBtn).not.toHaveAttribute("aria-current");
+
+    await user.click(feedbackNavBtn);
+    expect(window.location.pathname).toBe("/feedback");
+    expect(feedbackNavBtn).toHaveAttribute("aria-current", "page");
 
     await user.click(trackNavBtn);
     expect(window.location.pathname).toBe("/track");

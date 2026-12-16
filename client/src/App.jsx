@@ -3,6 +3,7 @@ import { fetchComplaintCategories, fetchStaffMe } from "./api/complaints.js";
 import { ComplaintForm } from "./components/ComplaintForm.jsx";
 import { ConfirmationCard } from "./components/ConfirmationCard.jsx";
 import { GuestPortalHeader } from "./components/GuestPortalHeader.jsx";
+import { GuestFeedbackPage } from "./pages/GuestFeedbackPage.jsx";
 import { GuestTrackingPage } from "./pages/GuestTrackingPage.jsx";
 import { StaffLoginPage } from "./pages/StaffLoginPage.jsx";
 import { StaffDashboardPage } from "./pages/StaffDashboardPage.jsx";
@@ -149,6 +150,7 @@ export default function App() {
   }, [navigate]);
 
   const isTrackingRoute = route.path.startsWith("/track");
+  const isGuestFeedbackRoute = route.path === "/feedback" || route.path === "/feedback/";
   const isStaffRoute = route.path.startsWith("/staff");
   const feedbackDetailMatch = route.path.match(/^\/staff\/feedback\/([^/]+)\/?$/);
   const selectedFeedbackId = feedbackDetailMatch
@@ -158,12 +160,22 @@ export default function App() {
     route.path === "/staff/feedback" || route.path === "/staff/feedback/";
   const isStaffFeedbackRoute = isStaffFeedbackListRoute || Boolean(selectedFeedbackId);
 
-  const activeGuestRoute = isTrackingRoute ? "track" : "submit";
+  const activeGuestRoute = isTrackingRoute
+    ? "track"
+    : isGuestFeedbackRoute
+      ? "feedback"
+      : "submit";
 
   function handleNavigateHome() {
     setSubmissionResult(null);
     setInMemoryTrackingToken("");
     navigate("/");
+  }
+
+  function handleNavigateFeedback() {
+    setSubmissionResult(null);
+    setInMemoryTrackingToken("");
+    navigate("/feedback");
   }
 
   function handleNavigateTrack() {
@@ -183,6 +195,7 @@ export default function App() {
           activeRoute={activeGuestRoute}
           hasStaffSession={Boolean(staffUser)}
           onNavigateHome={handleNavigateHome}
+          onNavigateFeedback={handleNavigateFeedback}
           onNavigateTrack={handleNavigateTrack}
           onNavigateStaff={handleNavigateStaff}
         />
@@ -231,17 +244,21 @@ export default function App() {
           <h1 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[30px]">
             {isTrackingRoute
               ? "Complaint Status & Tracking"
-              : isStaffFeedbackRoute
-                ? "Staff Feedback Management"
-                : isStaffRoute
-                  ? "Staff Complaint Management"
-                  : "Guest Complaint Submission"}
+              : isGuestFeedbackRoute
+                ? "Guest Feedback"
+                : isStaffFeedbackRoute
+                  ? "Staff Feedback Management"
+                  : isStaffRoute
+                    ? "Staff Complaint Management"
+                    : "Guest Complaint Submission"}
           </h1>
         </header>
 
         <main>
           {isTrackingRoute ? (
             <GuestTrackingPage initialToken={inMemoryTrackingToken || route.tokenParam} />
+          ) : isGuestFeedbackRoute ? (
+            <GuestFeedbackPage />
           ) : isStaffRoute ? (
             staffAuthLoading ? (
               <section
