@@ -83,6 +83,14 @@ export async function fetchStaffMe(token) {
   return body.data;
 }
 
+export async function changeStaffPassword(token, { currentPassword, newPassword }) {
+  return requestJson("/api/v1/auth/change-password", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+}
+
 export async function fetchStaffComplaints(token, filters = {}) {
   const params = new URLSearchParams();
   if (filters.departmentKey) params.set("departmentKey", filters.departmentKey);

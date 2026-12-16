@@ -1,77 +1,128 @@
 import { useState } from "react";
-import { staffLogin } from "../api/complaints.js";
+import { ApiError, staffLogin } from "../api/complaints.js";
+import {
+  Alert,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+} from "../components/ui/index.js";
 
-export function StaffLoginPage({ onLoginSuccess }) {
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (loading) return;
+
+    const trimmedEmail = email.trim().toLowerCase();
+    const nextErrors = {};
+    if (!trimmedEmail || !EMAIL_REGEX.test(trimmedEmail)) {
+      nextErrors.email = "Enter a valid staff email address.";
+    }
+    if (!password) {
+      nextErrors.password = "Password is required.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+
     setLoading(true);
     setError("");
+    setFieldErrors({});
+
     try {
-      const data = await staffLogin(email, password);
+      const data = await staffLogin(trimmedEmail, password);
+      setPassword("");
       onLoginSuccess(data);
     } catch (err) {
-      setError(err.message || "Invalid email or password.");
+      if (err instanceof ApiError) {
+        setError(err.message || "Invalid email or password.");
+      } else {
+        setError("We could not reach the server. Please check your connection and try again.");
+      }
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <section className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-      <h2 className="text-lg font-semibold text-slate-900">Staff & Management Portal</h2>
-      <p className="mt-1 text-sm text-slate-600">
-        Sign in with your shared department or management credentials.
-      </p>
+    <div className="mx-auto w-full max-w-md">
+      <Card>
+        <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
+          <CardTitle>Staff &amp; Management Sign In</CardTitle>
+          <CardDescription>
+            Sign in with your shared department, Front Desk, or Management credentials.
+          </CardDescription>
+        </CardHeader>
 
-      {error && (
-        <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
-        </div>
-      )}
+        <CardContent className="pt-6 space-y-5">
+          {notice && <Alert tone="info">{notice}</Alert>}
+          {error && <Alert tone="error">{error}</Alert>}
 
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-        <div>
-          <label htmlFor="staff-email" className="block text-sm font-medium text-slate-800">
-            Email Address
-          </label>
-          <input
-            id="staff-email"
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="department@peniel.example"
-            className="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
-          />
-        </div>
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <Input
+              id="staff-email"
+              name="email"
+              type="email"
+              label="Email Address"
+              autoComplete="username"
+              required
+              value={email}
+              disabled={loading}
+              error={fieldErrors.email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                if (error) setError("");
+              }}
+              placeholder="department@peniel.example"
+            />
 
-        <div>
-          <label htmlFor="staff-password" className="block text-sm font-medium text-slate-800">
-            Password
-          </label>
-          <input
-            id="staff-password"
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
-          />
-        </div>
+            <Input
+              id="staff-password"
+              name="password"
+              type="password"
+              label="Password"
+              autoComplete="current-password"
+              required
+              value={password}
+              disabled={loading}
+              error={fieldErrors.password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (fieldErrors.password) {
+                  setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }
+                if (error) setError("");
+              }}
+            />
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-        >
-          {loading ? "Signing in..." : "Sign In"}
-        </button>
-      </form>
-    </section>
+            <div className="pt-1">
+              <Button
+                type="submit"
+                variant="amber"
+                size="lg"
+                loading={loading}
+                className="w-full"
+              >
+                {loading ? "Signing in..." : "Sign In"}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
