@@ -1,12 +1,16 @@
 import {
   addComplaintProgressUpdate,
+  approveComplaintResolution,
   assignComplaintToDepartment,
   getStaffComplaintById,
   listStaffComplaints,
   reassignComplaintToDepartment,
   regenerateComplaintTrackingToken,
   rejectSubmittedComplaint,
+  returnComplaintResolution,
   revokeComplaintTrackingToken,
+  startComplaintWork,
+  submitComplaintResolution,
   updateComplaintStatus,
 } from "../services/staff-complaint.service.js";
 
@@ -60,6 +64,34 @@ export async function reassignComplaint(req, res) {
 
 export async function rejectComplaint(req, res) {
   const data = await rejectSubmittedComplaint(req.user, req.params.id, req.body, {
+    requestId: req.id,
+  });
+  res.status(200).json({ data });
+}
+
+export async function startWork(req, res) {
+  const data = await startComplaintWork(req.user, req.params.id, {
+    requestId: req.id,
+  });
+  res.status(200).json({ data });
+}
+
+export async function submitResolution(req, res) {
+  const data = await submitComplaintResolution(req.user, req.params.id, req.body, {
+    requestId: req.id,
+  });
+  res.status(201).json({ data });
+}
+
+export async function approveResolution(req, res) {
+  const data = await approveComplaintResolution(req.user, req.params.id, req.body, {
+    requestId: req.id,
+  });
+  res.status(200).json({ data });
+}
+
+export async function returnResolution(req, res) {
+  const data = await returnComplaintResolution(req.user, req.params.id, req.body, {
     requestId: req.id,
   });
   res.status(200).json({ data });

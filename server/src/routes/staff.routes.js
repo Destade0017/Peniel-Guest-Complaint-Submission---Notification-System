@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  approveResolution,
   assignComplaint,
   changeStatus,
   createProgressUpdate,
@@ -8,7 +9,10 @@ import {
   reassignComplaint,
   regenerateTrackingToken,
   rejectComplaint,
+  returnResolution,
   revokeTrackingToken,
+  startWork,
+  submitResolution,
 } from "../controllers/staff-complaint.controller.js";
 import { requireAuth, requireRole } from "../middlewares/auth.js";
 
@@ -32,6 +36,11 @@ router.post("/complaints/:id/updates", requireRole("DEPARTMENT", "MANAGEMENT"), 
 router.post("/complaints/:id/assign", requireRole("MANAGEMENT"), assignComplaint);
 router.post("/complaints/:id/reassign", requireRole("MANAGEMENT"), reassignComplaint);
 router.post("/complaints/:id/reject", requireRole("MANAGEMENT"), rejectComplaint);
+
+router.post("/complaints/:id/start-work", requireRole("DEPARTMENT"), startWork);
+router.post("/complaints/:id/resolutions", requireRole("DEPARTMENT"), submitResolution);
+router.post("/complaints/:id/resolutions/approve", requireRole("MANAGEMENT"), approveResolution);
+router.post("/complaints/:id/resolutions/return", requireRole("MANAGEMENT"), returnResolution);
 
 router.post(
   "/complaints/:id/tracking-token/revoke",

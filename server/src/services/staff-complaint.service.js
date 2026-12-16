@@ -1,6 +1,10 @@
 import { z } from "zod";
 import prisma from "../db/prisma.js";
-import { getCategoryLabel, resolveDepartmentRecipients } from "../config/complaint-routing.js";
+import {
+  getCategoryLabel,
+  resolveDepartmentRecipients,
+  resolveManagementRecipients,
+} from "../config/complaint-routing.js";
 import { AppError } from "../utils/app-error.js";
 import { triggerWorkerCycle } from "../workers/notification.worker.js";
 import { logger } from "../utils/logger.js";
@@ -869,7 +873,13 @@ async function lockAndLoadComplaintForManagementMutation(tx, complaintId) {
       assignments: { orderBy: { assignedAt: "asc" } },
       resolutions: {
         where: { status: "PENDING" },
-        select: { id: true },
+        select: {
+          id: true,
+          summary: true,
+          submittedByAccountId: true,
+          submittedByLabel: true,
+          status: true,
+        },
       },
     },
   });
@@ -1300,6 +1310,602 @@ export async function rejectSubmittedComplaint(
     reference: updated.reference,
     actorRole: user.role,
   });
+
+  return formatFullStaffComplaintDetail(updated);
+}
+
+const submitResolutionSchema = z
+  .object({
+    summary: z
+      .string()
+      .trim()
+      .min(5, "Resolution summary must be at least 5 characters.")
+      .max(2000, "Resolution summary must be 2000 characters or fewer.")
+      .optional(),
+    resolutionSummary: z
+      .string()
+      .trim()
+      .min(5, "Resolution summary must be at least 5 characters.")
+      .max(2000, "Resolution summary must be 2000 characters or fewer.")
+      .optional(),
+  })
+  .refine((data) => Boolean(data.summary || data.resolutionSummary), {
+    path: ["summary"],
+    message: "Resolution summary is required.",
+  });
+
+const approveResolutionSchema = z.object({
+  reviewNote: z.string().trim().max(1000).optional(),
+  note: z.string().trim().max(1000).optional(),
+});
+
+const returnResolutionSchema = z
+  .object({
+    reviewNote: z
+      .string()
+      .trim()
+      .min(1, "Review note is required when returning a resolution.")
+      .max(1000, "Review note must be 1000 characters or fewer.")
+      .optional(),
+    reason: z
+      .string()
+      .trim()
+      .min(1, "Review note is required when returning a resolution.")
+      .max(1000, "Review note must be 1000 characters or fewer.")
+      .optional(),
+  })
+  .refine((data) => Boolean(data.reviewNote || data.reason), {
+    path: ["reviewNote"],
+    message: "Review note is required when returning a resolution.",
+  });
+
+function assertActiveDepartmentRole(user) {
+  if (
+    user?.role === "DEPARTMENT" &&
+    Boolean(user.departmentKey) &&
+    user.department?.isActive !== false
+  ) {
+    return;
+  }
+  throw new AppError("Only the assigned department can perform this action.", 403);
+}
+
+async function lockAndLoadComplaintForDepartmentMutation(tx, user, complaintId) {
+  const locked = await tx.$queryRaw`
+    SELECT "id"
+    FROM "Complaint"
+    WHERE "id" = ${complaintId}
+    FOR UPDATE
+  `;
+
+  if (!locked || locked.length === 0) {
+    throw new AppError("Complaint not found.", 404);
+  }
+
+  const complaint = await tx.complaint.findUnique({
+    where: { id: complaintId },
+    include: {
+      assignments: { orderBy: { assignedAt: "asc" } },
+      resolutions: {
+        where: { status: "PENDING" },
+        select: { id: true },
+      },
+    },
+  });
+
+  // Check current department ownership BEFORE invariant/status checks to prevent existence/state leaks
+  if (!complaint || complaint.departmentKey !== user.departmentKey) {
+    throw new AppError("Complaint not found.", 404);
+  }
+
+  const assignmentState = assertValidAssignmentState(complaint);
+  return { complaint, assignmentState };
+}
+
+export async function startComplaintWork(
+  user,
+  complaintId,
+  { requestId, auditRecorder = recordAuditEvent } = {}
+) {
+  assertActiveDepartmentRole(user);
+
+  const { updated, assignmentState } = await prisma.$transaction(async (tx) => {
+    const { complaint: existing, assignmentState: state } =
+      await lockAndLoadComplaintForDepartmentMutation(tx, user, complaintId);
+
+    if (existing.status !== "ASSIGNED" || state.mode !== "V2_ACTIVE") {
+      throw new AppError("Only ASSIGNED complaints can be started.", 409);
+    }
+
+    const nextVersion = existing.version + 1;
+    const updateResult = await tx.complaint.updateMany({
+      where: {
+        id: existing.id,
+        version: existing.version,
+        status: "ASSIGNED",
+        departmentKey: user.departmentKey,
+      },
+      data: {
+        status: "IN_PROGRESS",
+        version: { increment: 1 },
+      },
+    });
+
+    if (updateResult.count !== 1) {
+      throw new AppError("Complaint was modified concurrently. Please retry.", 409);
+    }
+
+    await tx.complaintStatusHistory.create({
+      data: {
+        complaintId: existing.id,
+        actorAccountId: user.id,
+        fromStatus: "ASSIGNED",
+        toStatus: "IN_PROGRESS",
+        changedByRole: user.role,
+        changedByLabel: user.displayName,
+        note: `Work started by ${user.displayName}.`,
+      },
+    });
+
+    await auditRecorder(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.COMPLAINT_STATUS_CHANGED,
+      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+      entityId: existing.id,
+      metadata: {
+        reference: existing.reference,
+        fromStatus: "ASSIGNED",
+        toStatus: "IN_PROGRESS",
+        departmentKey: user.departmentKey,
+        version: nextVersion,
+      },
+      requestId,
+    });
+
+    const refreshed = await tx.complaint.findUnique({
+      where: { id: existing.id },
+      select: buildDepartmentDetailSelect(user.departmentKey),
+    });
+
+    return { updated: refreshed, assignmentState: state };
+  });
+
+  logger.info("complaint_work_started", {
+    requestId,
+    reference: updated.reference,
+    departmentKey: user.departmentKey,
+    actorRole: user.role,
+  });
+
+  return formatDepartmentComplaintDetail(updated, assignmentState);
+}
+
+export async function submitComplaintResolution(
+  user,
+  complaintId,
+  rawBody,
+  {
+    requestId,
+    auditRecorder = recordAuditEvent,
+    notificationCreator = (tx, data) => tx.notification.create({ data }),
+  } = {}
+) {
+  assertActiveDepartmentRole(user);
+  const input = parseBodyOrThrow(submitResolutionSchema, rawBody, "summary");
+  const summary = input.summary || input.resolutionSummary;
+
+  const mgmtRecipients = resolveManagementRecipients();
+  const now = new Date();
+
+  const { updated, assignmentState } = await prisma.$transaction(async (tx) => {
+    const { complaint: existing, assignmentState: state } =
+      await lockAndLoadComplaintForDepartmentMutation(tx, user, complaintId);
+
+    if (existing.status !== "IN_PROGRESS") {
+      throw new AppError("Only IN_PROGRESS complaints can submit a proposed resolution.", 409);
+    }
+
+    if (existing.resolutions.length > 0) {
+      throw new AppError("A proposed resolution is already pending Management review.", 409);
+    }
+
+    let resolution;
+    try {
+      resolution = await tx.complaintResolution.create({
+        data: {
+          complaintId: existing.id,
+          summary,
+          submittedByAccountId: user.id,
+          submittedByLabel: user.displayName,
+          submittedAt: now,
+          status: "PENDING",
+        },
+      });
+    } catch (error) {
+      if (error?.code === "P2002") {
+        throw new AppError("A proposed resolution is already pending Management review.", 409);
+      }
+      throw error;
+    }
+
+    const nextVersion = existing.version + 1;
+    const updateResult = await tx.complaint.updateMany({
+      where: {
+        id: existing.id,
+        version: existing.version,
+        status: "IN_PROGRESS",
+        departmentKey: user.departmentKey,
+      },
+      data: {
+        status: "RESOLUTION_SUBMITTED",
+        version: { increment: 1 },
+      },
+    });
+
+    if (updateResult.count !== 1) {
+      throw new AppError("Complaint was modified concurrently. Please retry.", 409);
+    }
+
+    await tx.complaintStatusHistory.create({
+      data: {
+        complaintId: existing.id,
+        actorAccountId: user.id,
+        fromStatus: "IN_PROGRESS",
+        toStatus: "RESOLUTION_SUBMITTED",
+        changedByRole: user.role,
+        changedByLabel: user.displayName,
+        note: "Proposed resolution submitted for Management review.",
+      },
+    });
+
+    await auditRecorder(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.COMPLAINT_RESOLUTION_SUBMITTED,
+      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+      entityId: existing.id,
+      metadata: {
+        reference: existing.reference,
+        resolutionId: resolution.id,
+        fromStatus: "IN_PROGRESS",
+        toStatus: "RESOLUTION_SUBMITTED",
+        departmentKey: user.departmentKey,
+        version: nextVersion,
+      },
+      requestId,
+    });
+
+    await notificationCreator(tx, {
+      complaintId: existing.id,
+      type: "INTERNAL_RESOLUTION_SUBMITTED",
+      toEmail: mgmtRecipients.to,
+      ccEmails: mgmtRecipients.cc,
+      payload: {
+        departmentKey: user.departmentKey,
+        submittedByLabel: user.displayName,
+        submittedAt: now.toISOString(),
+        resolutionSummary: summary,
+        ...(requestId ? { requestId } : {}),
+      },
+      status: "PENDING",
+      attempts: 0,
+    });
+
+    const refreshed = await tx.complaint.findUnique({
+      where: { id: existing.id },
+      select: buildDepartmentDetailSelect(user.departmentKey),
+    });
+
+    return { updated: refreshed, assignmentState: state };
+  });
+
+  logger.info("complaint_resolution_submitted", {
+    requestId,
+    reference: updated.reference,
+    departmentKey: user.departmentKey,
+    actorRole: user.role,
+  });
+
+  try {
+    triggerWorkerCycle();
+  } catch {
+    // Non-blocking after commit
+  }
+
+  return formatDepartmentComplaintDetail(updated, assignmentState);
+}
+
+export async function approveComplaintResolution(
+  user,
+  complaintId,
+  rawBody,
+  {
+    requestId,
+    auditRecorder = recordAuditEvent,
+    assignmentEnder = (tx, { complaintId: cid, endedAt }) =>
+      tx.complaintAssignment.updateMany({
+        where: { complaintId: cid, endedAt: null },
+        data: { endedAt },
+      }),
+  } = {}
+) {
+  assertManagementRole(user);
+  const input = parseBodyOrThrow(approveResolutionSchema, rawBody, "reviewNote");
+  const optionalReviewNote = (input.reviewNote || input.note || "").trim() || null;
+
+  const now = new Date();
+  const terminalExpiresAt = computeTerminalTokenExpiry(now);
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const { complaint: existing, assignmentState } =
+      await lockAndLoadComplaintForManagementMutation(tx, complaintId);
+
+    if (existing.status !== "RESOLUTION_SUBMITTED") {
+      throw new AppError("Only complaints in RESOLUTION_SUBMITTED status can be approved.", 409);
+    }
+
+    if (existing.resolutions.length !== 1) {
+      throw new AppError("No valid pending resolution found for this complaint.", 409);
+    }
+
+    const pendingResolution = existing.resolutions[0];
+    if (pendingResolution.submittedByAccountId === user.id) {
+      throw new AppError("Management cannot approve a resolution submitted by the same account.", 403);
+    }
+
+    if (assignmentState.mode !== "V2_ACTIVE") {
+      throw new AppError(
+        "Complaint assignment state is inconsistent and requires remediation.",
+        409
+      );
+    }
+
+    const resUpdate = await tx.complaintResolution.updateMany({
+      where: {
+        id: pendingResolution.id,
+        status: "PENDING",
+      },
+      data: {
+        status: "APPROVED",
+        reviewedByAccountId: user.id,
+        reviewedByLabel: user.displayName,
+        reviewNote: optionalReviewNote,
+        reviewedAt: now,
+      },
+    });
+
+    if (resUpdate.count !== 1) {
+      throw new AppError("Pending resolution was modified concurrently. Please retry.", 409);
+    }
+
+    const endedResult = await assignmentEnder(tx, {
+      complaintId: existing.id,
+      endedAt: now,
+    });
+
+    if (endedResult.count !== 1) {
+      logger.error("complaint_approval_assignment_end_count_mismatch", {
+        complaintId: existing.id,
+        expectedEndedCount: 1,
+        actualEndedCount: endedResult.count,
+      });
+      throw new AppError(
+        "Complaint assignment state changed concurrently or is inconsistent.",
+        409
+      );
+    }
+
+    const nextVersion = existing.version + 1;
+    const updateResult = await tx.complaint.updateMany({
+      where: {
+        id: existing.id,
+        version: existing.version,
+        status: "RESOLUTION_SUBMITTED",
+      },
+      data: {
+        status: "CLOSED",
+        resolutionSummary: pendingResolution.summary,
+        resolvedAt: now,
+        closedAt: now,
+        trackingTokenExpiresAt: terminalExpiresAt,
+        version: { increment: 1 },
+      },
+    });
+
+    if (updateResult.count !== 1) {
+      throw new AppError("Complaint was modified concurrently. Please retry.", 409);
+    }
+
+    await tx.complaintStatusHistory.create({
+      data: {
+        complaintId: existing.id,
+        actorAccountId: user.id,
+        fromStatus: "RESOLUTION_SUBMITTED",
+        toStatus: "CLOSED",
+        changedByRole: user.role,
+        changedByLabel: user.displayName,
+        note: optionalReviewNote || "Resolution approved and complaint closed by Management.",
+      },
+    });
+
+    await auditRecorder(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.COMPLAINT_RESOLUTION_APPROVED,
+      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+      entityId: existing.id,
+      metadata: {
+        reference: existing.reference,
+        resolutionId: pendingResolution.id,
+        fromStatus: "RESOLUTION_SUBMITTED",
+        toStatus: "CLOSED",
+        departmentKey: existing.departmentKey,
+        version: nextVersion,
+      },
+      requestId,
+    });
+
+    await auditRecorder(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.COMPLAINT_CLOSED,
+      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+      entityId: existing.id,
+      metadata: {
+        reference: existing.reference,
+        resolutionId: pendingResolution.id,
+        fromStatus: "RESOLUTION_SUBMITTED",
+        toStatus: "CLOSED",
+        departmentKey: existing.departmentKey,
+        version: nextVersion,
+      },
+      requestId,
+    });
+
+    return tx.complaint.findUnique({
+      where: { id: existing.id },
+      select: FULL_STAFF_DETAIL_SELECT,
+    });
+  });
+
+  logger.info("complaint_resolution_approved", {
+    requestId,
+    reference: updated.reference,
+    actorRole: user.role,
+  });
+
+  return formatFullStaffComplaintDetail(updated);
+}
+
+export async function returnComplaintResolution(
+  user,
+  complaintId,
+  rawBody,
+  {
+    requestId,
+    auditRecorder = recordAuditEvent,
+    notificationCreator = (tx, data) => tx.notification.create({ data }),
+  } = {}
+) {
+  assertManagementRole(user);
+  const input = parseBodyOrThrow(returnResolutionSchema, rawBody, "reviewNote");
+  const reviewNote = input.reviewNote || input.reason;
+
+  const now = new Date();
+  const updated = await prisma.$transaction(async (tx) => {
+    const { complaint: existing } = await lockAndLoadComplaintForManagementMutation(tx, complaintId);
+
+    if (existing.status !== "RESOLUTION_SUBMITTED") {
+      throw new AppError("Only complaints in RESOLUTION_SUBMITTED status can be returned.", 409);
+    }
+
+    if (existing.resolutions.length !== 1) {
+      throw new AppError("No valid pending resolution found for this complaint.", 409);
+    }
+
+    const pendingResolution = existing.resolutions[0];
+
+    let deptRecipients;
+    try {
+      deptRecipients = resolveDepartmentRecipients(existing.departmentKey);
+    } catch {
+      throw new AppError("Assigned department notification routing is not configured.", 400);
+    }
+
+    const resUpdate = await tx.complaintResolution.updateMany({
+      where: {
+        id: pendingResolution.id,
+        status: "PENDING",
+      },
+      data: {
+        status: "RETURNED",
+        reviewedByAccountId: user.id,
+        reviewedByLabel: user.displayName,
+        reviewNote,
+        reviewedAt: now,
+      },
+    });
+
+    if (resUpdate.count !== 1) {
+      throw new AppError("Pending resolution was modified concurrently. Please retry.", 409);
+    }
+
+    const nextVersion = existing.version + 1;
+    const updateResult = await tx.complaint.updateMany({
+      where: {
+        id: existing.id,
+        version: existing.version,
+        status: "RESOLUTION_SUBMITTED",
+      },
+      data: {
+        status: "IN_PROGRESS",
+        version: { increment: 1 },
+      },
+    });
+
+    if (updateResult.count !== 1) {
+      throw new AppError("Complaint was modified concurrently. Please retry.", 409);
+    }
+
+    await tx.complaintStatusHistory.create({
+      data: {
+        complaintId: existing.id,
+        actorAccountId: user.id,
+        fromStatus: "RESOLUTION_SUBMITTED",
+        toStatus: "IN_PROGRESS",
+        changedByRole: user.role,
+        changedByLabel: user.displayName,
+        note: reviewNote,
+      },
+    });
+
+    await auditRecorder(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.COMPLAINT_RESOLUTION_RETURNED,
+      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+      entityId: existing.id,
+      metadata: {
+        reference: existing.reference,
+        resolutionId: pendingResolution.id,
+        fromStatus: "RESOLUTION_SUBMITTED",
+        toStatus: "IN_PROGRESS",
+        departmentKey: existing.departmentKey,
+        version: nextVersion,
+      },
+      requestId,
+    });
+
+    await notificationCreator(tx, {
+      complaintId: existing.id,
+      type: "INTERNAL_RESOLUTION_RETURNED",
+      toEmail: deptRecipients.to,
+      ccEmails: deptRecipients.cc,
+      payload: {
+        departmentKey: existing.departmentKey,
+        reviewedByLabel: user.displayName,
+        reviewedAt: now.toISOString(),
+        reviewNote,
+        ...(requestId ? { requestId } : {}),
+      },
+      status: "PENDING",
+      attempts: 0,
+    });
+
+    return tx.complaint.findUnique({
+      where: { id: existing.id },
+      select: FULL_STAFF_DETAIL_SELECT,
+    });
+  });
+
+  logger.info("complaint_resolution_returned", {
+    requestId,
+    reference: updated.reference,
+    departmentKey: updated.departmentKey,
+    actorRole: user.role,
+  });
+
+  try {
+    triggerWorkerCycle();
+  } catch {
+    // Non-blocking after commit
+  }
 
   return formatFullStaffComplaintDetail(updated);
 }
