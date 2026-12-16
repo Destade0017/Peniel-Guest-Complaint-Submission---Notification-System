@@ -558,43 +558,59 @@ export function buildNotificationEmail(notification, { timeZone = env.EMAIL_TIME
         throw new Error("INTERNAL_COMPLAINT_ESCALATED requires payload.escalationReason.");
       }
 
+      const isAttentionRequest = payload?.eventKind === "MANAGEMENT_ATTENTION_REQUEST";
       const audience = payload?.audience === "DEPARTMENT" ? "DEPARTMENT" : "MANAGEMENT";
-      const escalatedByLabel = String(payload?.escalatedByLabel || "Management").trim();
+      const escalatedByLabel = String(
+        payload?.escalatedByLabel || (isAttentionRequest ? "Front Desk" : "Management")
+      ).trim();
       const departmentName = String(
         payload?.departmentName || complaint.departmentKey || "Unassigned"
       ).trim();
       const categoryLabel = getCategoryLabel(complaint.category);
-      const subject = `[Escalation] [${complaint.reference}] ${complaint.subject}`;
+      const subject = isAttentionRequest
+        ? `[Management Attention Requested] [${complaint.reference}] ${complaint.subject}`
+        : `[Escalation] [${complaint.reference}] ${complaint.subject}`;
+
+      const bannerTitle = isAttentionRequest
+        ? `Front Desk Attention Request — ${complaint.reference}`
+        : `Complaint Escalation — ${complaint.reference}`;
+      const actorFieldLabel = isAttentionRequest ? "Requested By" : "Escalated By";
+      const reasonHeading = isAttentionRequest ? "Attention Request Reason" : "Escalation Reason";
 
       const textLines = [
-        `Complaint Escalation Notice (${audience === "DEPARTMENT" ? "Department Action Required" : "Management Copy"})`,
+        isAttentionRequest
+          ? "Front Desk Management-Attention Request (Not a Formal Escalation)"
+          : `Complaint Escalation Notice (${audience === "DEPARTMENT" ? "Department Action Required" : "Management Copy"})`,
         `Reference: ${complaint.reference}`,
         `Status: ${complaint.status}`,
         `Department: ${departmentName}`,
         `Category: ${categoryLabel}`,
         `Guest: ${complaint.guestName || "Guest"}`,
         `Room / Block: ${complaint.roomNumber || "N/A"}${complaint.block ? ` (${complaint.block})` : ""}`,
-        `Escalated By: ${escalatedByLabel}`,
+        `${actorFieldLabel}: ${escalatedByLabel}`,
         "",
-        "Escalation Reason:",
+        `${reasonHeading}:`,
         escalationReason,
       ];
 
       const htmlReason = escapeHtml(escalationReason).replace(/\n/g, "<br />");
+      const headerBg = isAttentionRequest ? "#b45309" : "#991b1b";
+      const boxBg = isAttentionRequest ? "#fffbeb" : "#fef2f2";
+      const boxBorder = isAttentionRequest ? "#fde68a" : "#fecaca";
       const html = `<!doctype html>
 <html>
   <body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
-    <div style="max-width: 640px; margin: 0 auto; border: 1px solid #fecaca; border-radius: 8px; overflow: hidden;">
-      <div style="background: #991b1b; color: #ffffff; padding: 18px 24px;">
-        <h2 style="margin: 0; font-size: 18px;">Complaint Escalation — ${escapeHtml(complaint.reference)}</h2>
-        <p style="margin: 4px 0 0; font-size: 13px; color: #fee2e2;">Department: ${escapeHtml(departmentName)} &bull; Status: ${escapeHtml(complaint.status)}</p>
+    <div style="max-width: 640px; margin: 0 auto; border: 1px solid ${boxBorder}; border-radius: 8px; overflow: hidden;">
+      <div style="background: ${headerBg}; color: #ffffff; padding: 18px 24px;">
+        <h2 style="margin: 0; font-size: 18px;">${escapeHtml(bannerTitle)}</h2>
+        <p style="margin: 4px 0 0; font-size: 13px; color: #fef3c7;">Department: ${escapeHtml(departmentName)} &bull; Status: ${escapeHtml(complaint.status)}</p>
       </div>
       <div style="padding: 20px 24px;">
         <p style="margin: 0 0 8px;"><strong>Category:</strong> ${escapeHtml(categoryLabel)}</p>
         <p style="margin: 0 0 8px;"><strong>Guest:</strong> ${escapeHtml(complaint.guestName || "Guest")} &bull; <strong>Room:</strong> ${escapeHtml(complaint.roomNumber || "N/A")}${complaint.block ? ` (${escapeHtml(complaint.block)})` : ""}</p>
-        <p style="margin: 0 0 12px;"><strong>Escalated By:</strong> ${escapeHtml(escalatedByLabel)}</p>
-        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 12px;">
-          <p style="margin: 0 0 6px; font-weight: 600;">Escalation Reason</p>
+        <p style="margin: 0 0 12px;"><strong>${escapeHtml(actorFieldLabel)}:</strong> ${escapeHtml(escalatedByLabel)}</p>
+        <div style="background: ${boxBg}; border: 1px solid ${boxBorder}; border-radius: 6px; padding: 12px;">
+          <p style="margin: 0 0 6px; font-weight: 600;">${escapeHtml(reasonHeading)}</p>
           <p style="margin: 0;">${htmlReason}</p>
         </div>
       </div>

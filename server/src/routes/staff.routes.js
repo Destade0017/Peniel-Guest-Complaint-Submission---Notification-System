@@ -1,16 +1,19 @@
 import { Router } from "express";
 import {
+  acknowledgeEscalation,
   approveResolution,
   assignComplaint,
   changeStatus,
   createGuestCommunication,
   createProgressUpdate,
   dismissAwaitingCommunication,
+  escalate,
   getComplaintDetail,
   listComplaints,
   reassignComplaint,
   regenerateTrackingToken,
   rejectComplaint,
+  requestAttention,
   returnResolution,
   revokeTrackingToken,
   startWork,
@@ -85,6 +88,17 @@ router.post(
   "/complaints/:id/dismiss-awaiting-communication",
   requireRole("MANAGEMENT", "FRONT_DESK"),
   dismissAwaitingCommunication
+);
+router.post("/complaints/:id/escalate", requireRole("MANAGEMENT"), escalate);
+router.post(
+  "/complaints/:id/escalation/acknowledge",
+  requireRole("MANAGEMENT"),
+  acknowledgeEscalation
+);
+router.post(
+  "/complaints/:id/request-management-attention",
+  requireRole("FRONT_DESK"),
+  requestAttention
 );
 
 router.get(

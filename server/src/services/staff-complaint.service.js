@@ -2207,3 +2207,448 @@ export async function dismissAwaitingGuestCommunication(
 
   return formatFullStaffComplaintDetail(result);
 }
+
+const escalateComplaintSchema = z
+  .object({
+    reason: z
+      .string({ error: "Escalation reason is required." })
+      .trim()
+      .min(3, "Escalation reason must be at least 3 characters.")
+      .max(1500, "Escalation reason must be 1500 characters or fewer."),
+  })
+  .strict();
+
+const requestManagementAttentionSchema = z
+  .object({
+    reason: z
+      .string({ error: "Attention request reason is required." })
+      .trim()
+      .min(3, "Attention request reason must be at least 3 characters.")
+      .max(1500, "Attention request reason must be 1500 characters or fewer."),
+    clientRequestId: z
+      .string({ error: "clientRequestId is required." })
+      .trim()
+      .min(4, "clientRequestId must be at least 4 characters.")
+      .max(120, "clientRequestId must be 120 characters or fewer."),
+  })
+  .strict();
+
+function assertManagementOnlyForEscalation(user) {
+  if (!user || user.isActive === false || user.role !== "MANAGEMENT") {
+    throw new AppError("Only Management can perform formal complaint escalation actions.", 403);
+  }
+}
+
+function assertFrontDeskOnlyForAttention(user) {
+  if (!user || user.isActive === false || user.role !== "FRONT_DESK") {
+    throw new AppError("Only Front Desk can request Management attention.", 403);
+  }
+}
+
+function isDuplicateDedupeKeyError(error) {
+  if (error?.code !== "P2002") return false;
+  const driverFields = error?.meta?.driverAdapterError?.cause?.constraint?.fields;
+  if (Array.isArray(driverFields) && driverFields.includes("dedupeKey")) return true;
+  if (Array.isArray(error?.meta?.target) && error.meta.target.includes("dedupeKey")) return true;
+  return String(error?.message || "").includes("dedupeKey");
+}
+
+export async function escalateComplaint(
+  user,
+  complaintId,
+  rawBody,
+  {
+    requestId,
+    auditRecorder = recordAuditEvent,
+    notificationCreator,
+    triggerWorker = triggerWorkerCycle,
+  } = {}
+) {
+  assertManagementOnlyForEscalation(user);
+
+  const parsed = escalateComplaintSchema.safeParse(rawBody ?? {});
+  if (!parsed.success) {
+    const errors = {};
+    for (const issue of parsed.error.issues) {
+      const field = issue.path[0] ? String(issue.path[0]) : "reason";
+      if (!errors[field]) errors[field] = issue.message;
+    }
+    throw new AppError("Please correct the highlighted fields.", 400, errors);
+  }
+
+  const { reason } = parsed.data;
+  const mgmtRecipients = resolveManagementRecipients();
+  const createNotif =
+    typeof notificationCreator === "function"
+      ? notificationCreator
+      : (client, data) => client.notification.create({ data });
+
+  const result = await prisma.$transaction(async (tx) => {
+    const lockedRows = await tx.$queryRaw`
+      SELECT "id" FROM "Complaint" WHERE "id" = ${complaintId} FOR UPDATE
+    `;
+    if (!Array.isArray(lockedRows) || lockedRows.length === 0) {
+      throw new AppError("Complaint not found.", 404);
+    }
+
+    const existing = await tx.complaint.findUnique({
+      where: { id: complaintId },
+      select: {
+        id: true,
+        reference: true,
+        status: true,
+        departmentKey: true,
+        department: {
+          select: {
+            key: true,
+            name: true,
+            isActive: true,
+            isAssignable: true,
+          },
+        },
+        version: true,
+        escalationRequestedAt: true,
+        escalationAcknowledgedAt: true,
+      },
+    });
+    if (!existing) {
+      throw new AppError("Complaint not found.", 404);
+    }
+
+    if (existing.escalationRequestedAt !== null && existing.escalationAcknowledgedAt === null) {
+      throw new AppError(
+        "An active unacknowledged formal escalation already exists for this complaint.",
+        409
+      );
+    }
+
+    const now = new Date();
+    const isReEscalation = existing.escalationRequestedAt !== null;
+    const nextVersion = existing.version + 1;
+
+    const updated = await tx.complaint.updateMany({
+      where: {
+        id: existing.id,
+        version: existing.version,
+      },
+      data: {
+        escalationRequestedAt: now,
+        escalationReason: reason,
+        escalationRequestedByAccountId: user.id,
+        escalationAcknowledgedAt: null,
+        escalationAcknowledgedByAccountId: null,
+        version: { increment: 1 },
+      },
+    });
+    if (updated.count !== 1) {
+      throw new AppError("Complaint was modified concurrently. Please retry.", 409);
+    }
+
+    const departmentName = existing.department?.name || existing.departmentKey || "Unassigned";
+    const tsKey = now.toISOString();
+
+    const mgmtNotification = await createNotif(tx, {
+      complaintId: existing.id,
+      type: "INTERNAL_COMPLAINT_ESCALATED",
+      dedupeKey: `escalation:${existing.id}:${tsKey}:MGMT`,
+      toEmail: mgmtRecipients.to,
+      ccEmails: mgmtRecipients.cc,
+      payload: {
+        eventKind: "FORMAL_ESCALATION",
+        audience: "MANAGEMENT",
+        escalationReason: reason,
+        escalatedByLabel: user.displayName,
+        departmentName,
+      },
+      status: "PENDING",
+    });
+
+    let deptNotification = null;
+    if (existing.departmentKey && existing.department?.isActive !== false) {
+      let deptRecipients = null;
+      try {
+        deptRecipients = resolveDepartmentRecipients(existing.departmentKey);
+      } catch {
+        deptRecipients = null;
+      }
+
+      if (deptRecipients?.to) {
+        deptNotification = await createNotif(tx, {
+          complaintId: existing.id,
+          type: "INTERNAL_COMPLAINT_ESCALATED",
+          dedupeKey: `escalation:${existing.id}:${tsKey}:DEPT`,
+          toEmail: deptRecipients.to,
+          ccEmails: deptRecipients.cc || [],
+          payload: {
+            eventKind: "FORMAL_ESCALATION",
+            audience: "DEPARTMENT",
+            escalationReason: reason,
+            escalatedByLabel: user.displayName,
+            departmentName,
+          },
+          status: "PENDING",
+        });
+      }
+    }
+
+    await auditRecorder(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.COMPLAINT_ESCALATED,
+      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+      entityId: existing.id,
+      metadata: {
+        reference: existing.reference,
+        version: nextVersion,
+        isReEscalation,
+        notifiedDepartment: Boolean(deptNotification),
+        managementNotificationId: mgmtNotification.id,
+        departmentNotificationId: deptNotification?.id || null,
+      },
+      requestId,
+    });
+
+    return tx.complaint.findUnique({
+      where: { id: existing.id },
+      select: FULL_STAFF_DETAIL_SELECT,
+    });
+  });
+
+  try {
+    triggerWorker();
+  } catch {
+    // Non-blocking after commit
+  }
+
+  return formatFullStaffComplaintDetail(result);
+}
+
+export async function acknowledgeComplaintEscalation(
+  user,
+  complaintId,
+  { requestId, auditRecorder = recordAuditEvent } = {}
+) {
+  assertManagementOnlyForEscalation(user);
+
+  const result = await prisma.$transaction(async (tx) => {
+    const lockedRows = await tx.$queryRaw`
+      SELECT "id" FROM "Complaint" WHERE "id" = ${complaintId} FOR UPDATE
+    `;
+    if (!Array.isArray(lockedRows) || lockedRows.length === 0) {
+      throw new AppError("Complaint not found.", 404);
+    }
+
+    const existing = await tx.complaint.findUnique({
+      where: { id: complaintId },
+      select: {
+        id: true,
+        reference: true,
+        version: true,
+        escalationRequestedAt: true,
+        escalationAcknowledgedAt: true,
+      },
+    });
+    if (!existing) {
+      throw new AppError("Complaint not found.", 404);
+    }
+
+    if (existing.escalationRequestedAt === null) {
+      throw new AppError("No formal escalation exists for this complaint.", 409);
+    }
+    if (existing.escalationAcknowledgedAt !== null) {
+      throw new AppError("The current formal escalation has already been acknowledged.", 409);
+    }
+
+    const now = new Date();
+    const nextVersion = existing.version + 1;
+    const updated = await tx.complaint.updateMany({
+      where: {
+        id: existing.id,
+        version: existing.version,
+        escalationAcknowledgedAt: null,
+      },
+      data: {
+        escalationAcknowledgedAt: now,
+        escalationAcknowledgedByAccountId: user.id,
+        version: { increment: 1 },
+      },
+    });
+    if (updated.count !== 1) {
+      throw new AppError("Complaint was modified concurrently. Please retry.", 409);
+    }
+
+    await auditRecorder(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.COMPLAINT_ESCALATION_ACKNOWLEDGED,
+      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+      entityId: existing.id,
+      metadata: {
+        reference: existing.reference,
+        version: nextVersion,
+      },
+      requestId,
+    });
+
+    return tx.complaint.findUnique({
+      where: { id: existing.id },
+      select: FULL_STAFF_DETAIL_SELECT,
+    });
+  });
+
+  return formatFullStaffComplaintDetail(result);
+}
+
+export async function requestManagementAttention(
+  user,
+  complaintId,
+  rawBody,
+  {
+    requestId,
+    auditRecorder = recordAuditEvent,
+    notificationCreator,
+    triggerWorker = triggerWorkerCycle,
+  } = {}
+) {
+  assertFrontDeskOnlyForAttention(user);
+
+  const parsed = requestManagementAttentionSchema.safeParse(rawBody ?? {});
+  if (!parsed.success) {
+    const errors = {};
+    for (const issue of parsed.error.issues) {
+      const field = issue.path[0] ? String(issue.path[0]) : "body";
+      if (!errors[field]) errors[field] = issue.message;
+    }
+    throw new AppError("Please correct the highlighted fields.", 400, errors);
+  }
+
+  const { reason, clientRequestId } = parsed.data;
+  const dedupeKey = `attention:${complaintId}:${user.id}:${clientRequestId}`;
+  const mgmtRecipients = resolveManagementRecipients();
+  const createNotif =
+    typeof notificationCreator === "function"
+      ? notificationCreator
+      : (client, data) => client.notification.create({ data });
+
+  let txResult;
+  try {
+    txResult = await prisma.$transaction(async (tx) => {
+      const lockedRows = await tx.$queryRaw`
+        SELECT "id" FROM "Complaint" WHERE "id" = ${complaintId} FOR UPDATE
+      `;
+      if (!Array.isArray(lockedRows) || lockedRows.length === 0) {
+        throw new AppError("Complaint not found.", 404);
+      }
+
+      const existingNotif = await tx.notification.findUnique({
+        where: { dedupeKey },
+        select: { id: true, complaintId: true, createdAt: true },
+      });
+      if (existingNotif) {
+        const refreshed = await tx.complaint.findUnique({
+          where: { id: complaintId },
+          select: FULL_STAFF_DETAIL_SELECT,
+        });
+        return {
+          complaint: formatFullStaffComplaintDetail(refreshed),
+          notificationId: existingNotif.id,
+          duplicate: true,
+        };
+      }
+
+      const complaint = await tx.complaint.findUnique({
+        where: { id: complaintId },
+        select: {
+          id: true,
+          reference: true,
+          departmentKey: true,
+          department: { select: { name: true } },
+        },
+      });
+      if (!complaint) {
+        throw new AppError("Complaint not found.", 404);
+      }
+
+      const note = await tx.complaintUpdate.create({
+        data: {
+          complaintId: complaint.id,
+          authorAccountId: user.id,
+          authorRole: "FRONT_DESK",
+          authorLabel: user.displayName,
+          visibility: "INTERNAL",
+          kind: "NOTE",
+          message: `[Management Attention Request] ${reason}`,
+        },
+        select: { id: true },
+      });
+
+      const notification = await createNotif(tx, {
+        complaintId: complaint.id,
+        type: "INTERNAL_COMPLAINT_ESCALATED",
+        dedupeKey,
+        toEmail: mgmtRecipients.to,
+        ccEmails: mgmtRecipients.cc,
+        payload: {
+          eventKind: "MANAGEMENT_ATTENTION_REQUEST",
+          audience: "MANAGEMENT",
+          escalationReason: reason,
+          escalatedByLabel: user.displayName,
+          departmentName: complaint.department?.name || complaint.departmentKey || "Unassigned",
+        },
+        status: "PENDING",
+      });
+
+      await auditRecorder(tx, {
+        actor: buildStaffActor(user),
+        action: AUDIT_ACTIONS.COMPLAINT_UPDATE_ADDED,
+        entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+        entityId: complaint.id,
+        metadata: {
+          reference: complaint.reference,
+          updateId: note.id,
+          notificationId: notification.id,
+          kind: "MANAGEMENT_ATTENTION_REQUEST",
+        },
+        requestId,
+      });
+
+      const refreshed = await tx.complaint.findUnique({
+        where: { id: complaint.id },
+        select: FULL_STAFF_DETAIL_SELECT,
+      });
+
+      return {
+        complaint: formatFullStaffComplaintDetail(refreshed),
+        notificationId: notification.id,
+        duplicate: false,
+      };
+    });
+  } catch (error) {
+    if (isDuplicateDedupeKeyError(error)) {
+      const existingNotif = await prisma.notification.findUnique({
+        where: { dedupeKey },
+        select: { id: true },
+      });
+      const refreshed = await prisma.complaint.findUnique({
+        where: { id: complaintId },
+        select: FULL_STAFF_DETAIL_SELECT,
+      });
+      if (existingNotif && refreshed) {
+        return {
+          complaint: formatFullStaffComplaintDetail(refreshed),
+          notificationId: existingNotif.id,
+          duplicate: true,
+        };
+      }
+    }
+    throw error;
+  }
+
+  if (!txResult.duplicate) {
+    try {
+      triggerWorker();
+    } catch {
+      // Non-blocking after commit
+    }
+  }
+
+  return txResult;
+}

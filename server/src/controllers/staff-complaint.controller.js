@@ -1,14 +1,17 @@
 import {
+  acknowledgeComplaintEscalation,
   addComplaintProgressUpdate,
   approveComplaintResolution,
   assignComplaintToDepartment,
   dismissAwaitingGuestCommunication,
+  escalateComplaint,
   getStaffComplaintById,
   listStaffComplaints,
   queueGuestCommunication,
   reassignComplaintToDepartment,
   regenerateComplaintTrackingToken,
   rejectSubmittedComplaint,
+  requestManagementAttention,
   returnComplaintResolution,
   revokeComplaintTrackingToken,
   startComplaintWork,
@@ -118,4 +121,29 @@ export async function dismissAwaitingCommunication(req, res) {
     requestId: req.id,
   });
   res.status(200).json({ data });
+}
+
+export async function escalate(req, res) {
+  const data = await escalateComplaint(req.user, req.params.id, req.body, {
+    requestId: req.id,
+  });
+  res.status(200).json({ data });
+}
+
+export async function acknowledgeEscalation(req, res) {
+  const data = await acknowledgeComplaintEscalation(req.user, req.params.id, {
+    requestId: req.id,
+  });
+  res.status(200).json({ data });
+}
+
+export async function requestAttention(req, res) {
+  const result = await requestManagementAttention(req.user, req.params.id, req.body, {
+    requestId: req.id,
+  });
+  res.status(result.duplicate ? 200 : 201).json({
+    data: result.complaint,
+    notificationId: result.notificationId,
+    duplicate: result.duplicate,
+  });
 }
