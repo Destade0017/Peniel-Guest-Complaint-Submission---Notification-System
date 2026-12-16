@@ -62,9 +62,20 @@ export function scrubTrackingUrlFromPayload(payload) {
  * Fence delivery state updates to the exact claimed PROCESSING snapshot
  * (id, status: PROCESSING, attempts, manualRetryCount) so a stale/slow worker
  * can never overwrite a newer reclaim, completion, or manual retry generation.
+ * Skips Prisma calls if the cycle has been aborted on shutdown timeout.
  */
-async function applyFencedDeliveryUpdate(notification, data, { reference, targetStatus }) {
+async function applyFencedDeliveryUpdate(notification, data, { reference, targetStatus, signal }) {
   const claimedManualRetryCount = Number(notification.manualRetryCount ?? 0);
+  if (signal?.aborted) {
+    return {
+      aborted: true,
+      id: notification.id,
+      status: null,
+      attempts: notification.attempts,
+      manualRetryCount: claimedManualRetryCount,
+    };
+  }
+
   const result = await prisma.notification.updateMany({
     where: {
       id: notification.id,
@@ -92,6 +103,16 @@ async function applyFencedDeliveryUpdate(notification, data, { reference, target
     };
   }
 
+  if (signal?.aborted) {
+    return {
+      aborted: true,
+      id: notification.id,
+      status: null,
+      attempts: notification.attempts,
+      manualRetryCount: claimedManualRetryCount,
+    };
+  }
+
   return prisma.notification.findUnique({ where: { id: notification.id } });
 }
 
@@ -104,12 +125,15 @@ export async function deliverNotification(
     sendEmail = sendResendEmail,
     maxAttempts = env.NOTIFICATION_MAX_ATTEMPTS,
     now = () => new Date(),
+    signal,
+    shouldStop,
   } = {}
 ) {
   const reference =
     notification.complaint?.reference ||
     notification.feedback?.reference ||
     notification.id;
+  const claimedManualRetryCount = Number(notification.manualRetryCount ?? 0);
   const { to, cc } = normalizeRecipientSnapshot(notification.toEmail, notification.ccEmails);
   const terminalPayloadPatch =
     notification.type === "GUEST_CONFIRMATION"
@@ -129,9 +153,9 @@ export async function deliverNotification(
         lastErrorMessage: "Primary recipient email is missing.",
         ...terminalPayloadPatch,
       },
-      { reference, targetStatus: "FAILED" }
+      { reference, targetStatus: "FAILED", signal }
     );
-    if (!updated?.fenced) {
+    if (!updated?.fenced && !updated?.aborted) {
       logger.error("notification_failed", {
         notificationId: notification.id,
         reference,
@@ -154,9 +178,9 @@ export async function deliverNotification(
         lastErrorMessage: String(err?.message || "Notification context is missing.").slice(0, 240),
         ...terminalPayloadPatch,
       },
-      { reference, targetStatus: "FAILED" }
+      { reference, targetStatus: "FAILED", signal }
     );
-    if (!updated?.fenced) {
+    if (!updated?.fenced && !updated?.aborted) {
       logger.error("notification_failed", {
         notificationId: notification.id,
         reference,
@@ -166,17 +190,67 @@ export async function deliverNotification(
     return updated;
   }
 
+  if (signal?.aborted || (typeof shouldStop === "function" && shouldStop())) {
+    logger.warn("notification_delivery_skipped_shutdown", {
+      notificationId: notification.id,
+      reference,
+      attempts: notification.attempts,
+    });
+    return {
+      aborted: true,
+      id: notification.id,
+      status: null,
+      attempts: notification.attempts,
+      manualRetryCount: claimedManualRetryCount,
+    };
+  }
+
   const { subject, html, text } = builtEmail;
   const idempotencyKey = buildNotificationIdempotencyKey(notification);
 
-  const result = await sendEmail({
-    to,
-    cc,
-    subject,
-    html,
-    text,
-    idempotencyKey,
-  });
+  let result;
+  try {
+    result = await sendEmail({
+      to,
+      cc,
+      subject,
+      html,
+      text,
+      idempotencyKey,
+      signal,
+    });
+  } catch (err) {
+    if (signal?.aborted) {
+      logger.warn("notification_delivery_aborted_on_shutdown", {
+        notificationId: notification.id,
+        reference,
+        attempts: notification.attempts,
+      });
+      return {
+        aborted: true,
+        id: notification.id,
+        status: null,
+        attempts: notification.attempts,
+        manualRetryCount: claimedManualRetryCount,
+      };
+    }
+    throw err;
+  }
+
+  if (signal?.aborted || result?.aborted) {
+    logger.warn("notification_delivery_aborted_on_shutdown", {
+      notificationId: notification.id,
+      reference,
+      attempts: notification.attempts,
+    });
+    return {
+      aborted: true,
+      id: notification.id,
+      status: null,
+      attempts: notification.attempts,
+      manualRetryCount: claimedManualRetryCount,
+    };
+  }
 
   if (result.ok) {
     const updated = await applyFencedDeliveryUpdate(
@@ -190,9 +264,9 @@ export async function deliverNotification(
         lastErrorMessage: null,
         ...terminalPayloadPatch,
       },
-      { reference, targetStatus: "SENT" }
+      { reference, targetStatus: "SENT", signal }
     );
-    if (!updated?.fenced) {
+    if (!updated?.fenced && !updated?.aborted) {
       logger.info("notification_sent", {
         notificationId: notification.id,
         reference,
@@ -216,9 +290,9 @@ export async function deliverNotification(
         lastErrorCode: result.errorCode || "PROVIDER_ERROR",
         lastErrorMessage: result.errorMessage || "Temporary email delivery failure.",
       },
-      { reference, targetStatus: "PENDING" }
+      { reference, targetStatus: "PENDING", signal }
     );
-    if (!updated?.fenced) {
+    if (!updated?.fenced && !updated?.aborted) {
       logger.warn("notification_retry_scheduled", {
         notificationId: notification.id,
         reference,
@@ -239,9 +313,9 @@ export async function deliverNotification(
       lastErrorMessage: result.errorMessage || "Email delivery failed permanently.",
       ...terminalPayloadPatch,
     },
-    { reference, targetStatus: "FAILED" }
+    { reference, targetStatus: "FAILED", signal }
   );
-  if (!updated?.fenced) {
+  if (!updated?.fenced && !updated?.aborted) {
     logger.error("notification_failed", {
       notificationId: notification.id,
       reference,

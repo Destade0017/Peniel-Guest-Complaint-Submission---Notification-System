@@ -17,8 +17,14 @@ const MAX_EXHAUSTED_LEASE_CLEANUPS_PER_CLAIM = 20;
 export async function claimNextNotification({
   leaseMs = env.NOTIFICATION_LEASE_MS,
   maxAttempts = env.NOTIFICATION_MAX_ATTEMPTS,
+  signal,
+  shouldStop,
 } = {}) {
   for (let i = 0; i < MAX_EXHAUSTED_LEASE_CLEANUPS_PER_CLAIM; i += 1) {
+    if (signal?.aborted || (typeof shouldStop === "function" && shouldStop())) {
+      return null;
+    }
+
     const outcome = await prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw`
         SELECT "id", "type", "status", "attempts", "manualRetryCount", "payload"
@@ -102,34 +108,62 @@ export async function claimNextNotification({
 }
 
 /**
- * Claim and deliver a single notification. Returns the updated notification or null if queue is empty.
+ * Claim and deliver a single notification. Returns the updated notification or null if queue is empty
+ * or if shutdown/cancellation occurred before delivery could start.
  */
 export async function processNextNotification(options = {}) {
-  const claimed = await claimNextNotification({
+  const { signal, shouldStop } = options;
+  const claim =
+    typeof options.claimNext === "function" ? options.claimNext : claimNextNotification;
+
+  if (signal?.aborted || (typeof shouldStop === "function" && shouldStop())) {
+    return null;
+  }
+
+  const claimed = await claim({
     leaseMs: options.leaseMs,
     maxAttempts: options.maxAttempts,
+    signal,
+    shouldStop,
   });
   if (!claimed) {
     return null;
   }
 
-  return deliverNotification(claimed, options);
+  if (signal?.aborted || (typeof shouldStop === "function" && shouldStop())) {
+    logger.warn("notification_delivery_skipped_shutdown", {
+      notificationId: claimed.id,
+      attempts: claimed.attempts,
+    });
+    return null;
+  }
+
+  const deliver =
+    typeof options.deliver === "function" ? options.deliver : deliverNotification;
+
+  return deliver(claimed, options);
 }
 
 /**
  * Drain up to `maxBatch` due notifications sequentially.
- * Stops claiming new work immediately if graceful shutdown has been initiated.
+ * Stops claiming new work immediately if graceful shutdown or cycle cancellation has been initiated.
  */
 export async function processPendingNotifications({
   maxBatch = 20,
+  signal,
   shouldStop = () => isShuttingDown,
   ...options
 } = {}) {
+  const effectiveShouldStop = () => Boolean(signal?.aborted || shouldStop());
   const processed = [];
   for (let i = 0; i < maxBatch; i += 1) {
-    if (shouldStop()) break;
-    const result = await processNextNotification(options);
-    if (!result) break;
+    if (effectiveShouldStop()) break;
+    const result = await processNextNotification({
+      ...options,
+      signal,
+      shouldStop: effectiveShouldStop,
+    });
+    if (!result || result.aborted) break;
     processed.push(result);
   }
   return processed;
@@ -138,20 +172,42 @@ export async function processPendingNotifications({
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 20_000;
 
 let timer = null;
-let isRunningCycle = false;
-let activeCyclePromise = null;
+let activeCycle = null;
 let isShuttingDown = false;
 let activeShutdownPromise = null;
 
 export function triggerWorkerCycle(options = {}) {
-  if (isShuttingDown || isRunningCycle) {
-    return activeCyclePromise;
+  if (isShuttingDown || activeCycle) {
+    return activeCycle?.promise ?? null;
   }
-  isRunningCycle = true;
+
+  // Immutable per-cycle cancellation context: once stopped or aborted, this cycle can
+  // never resume claiming work even if module-level shutdown state is later reset.
+  const cycleState = {
+    stopRequested: false,
+    abortController: new AbortController(),
+  };
+
+  const callerShouldStop =
+    typeof options.shouldStop === "function" ? options.shouldStop : null;
+  const cycleShouldStop = () =>
+    Boolean(
+      cycleState.stopRequested ||
+        cycleState.abortController.signal.aborted ||
+        isShuttingDown ||
+        (callerShouldStop && callerShouldStop())
+    );
+
+  const cycleOptions = {
+    ...options,
+    signal: cycleState.abortController.signal,
+    shouldStop: cycleShouldStop,
+  };
+
   const run =
     typeof options.runCycle === "function"
-      ? () => options.runCycle(options)
-      : () => processPendingNotifications(options);
+      ? () => options.runCycle(cycleOptions)
+      : () => processPendingNotifications(cycleOptions);
 
   let runPromise;
   try {
@@ -160,6 +216,11 @@ export function triggerWorkerCycle(options = {}) {
     runPromise = Promise.reject(syncError);
   }
 
+  const cycleEntry = {
+    state: cycleState,
+    promise: null,
+  };
+
   const cycle = runPromise
     .catch((error) => {
       logger.error("worker_cycle_failed", {
@@ -167,13 +228,13 @@ export function triggerWorkerCycle(options = {}) {
       });
     })
     .finally(() => {
-      isRunningCycle = false;
-      if (activeCyclePromise === cycle) {
-        activeCyclePromise = null;
+      if (activeCycle === cycleEntry) {
+        activeCycle = null;
       }
     });
 
-  activeCyclePromise = cycle;
+  cycleEntry.promise = cycle;
+  activeCycle = cycleEntry;
   return cycle;
 }
 
@@ -182,6 +243,15 @@ export function startNotificationWorker({
   ...options
 } = {}) {
   if (timer) return;
+
+  // Detach any already-stopped/aborted prior cycle so a clean in-process restart
+  // starts with an independent cycle context and cannot be cleared by the old cycle.
+  if (
+    activeCycle &&
+    (activeCycle.state.stopRequested || activeCycle.state.abortController.signal.aborted)
+  ) {
+    activeCycle = null;
+  }
 
   isShuttingDown = false;
   activeShutdownPromise = null;
@@ -200,10 +270,12 @@ export function startNotificationWorker({
 
 /**
  * Gracefully stop the notification worker:
- * 1. Marks shutdown so no new cycles or claims can begin.
+ * 1. Marks shutdown and stops the active cycle from claiming new work or starting new deliveries.
  * 2. Stops the polling interval timer.
  * 3. Awaits any already-running cycle up to `timeoutMs` (default 20s, exceeding
  *    RESEND_TIMEOUT_MS=15s so in-flight HTTP calls settle without hanging forever).
+ * 4. If `timeoutMs` expires, aborts the active cycle's AbortController so in-flight outbound
+ *    requests cancel cooperatively and no subsequent Prisma writes are initiated.
  * Safe and idempotent on repeated calls.
  */
 export async function stopNotificationWorker({ timeoutMs = DEFAULT_SHUTDOWN_TIMEOUT_MS } = {}) {
@@ -218,9 +290,13 @@ export async function stopNotificationWorker({ timeoutMs = DEFAULT_SHUTDOWN_TIME
     timer = null;
   }
 
-  const inFlight = activeCyclePromise;
+  const inFlightEntry = activeCycle;
+  if (inFlightEntry) {
+    inFlightEntry.state.stopRequested = true;
+  }
+
   const shutdownWork = (async () => {
-    if (!inFlight) {
+    if (!inFlightEntry) {
       logger.info("notification_worker_stopped", { drained: true });
       return { drained: true, timedOut: false };
     }
@@ -228,9 +304,12 @@ export async function stopNotificationWorker({ timeoutMs = DEFAULT_SHUTDOWN_TIME
     let timeoutHandle = null;
     try {
       const outcome = await Promise.race([
-        inFlight.then(() => ({ drained: true, timedOut: false })),
+        inFlightEntry.promise.then(() => ({ drained: true, timedOut: false })),
         new Promise((resolve) => {
           timeoutHandle = setTimeout(() => {
+            inFlightEntry.state.abortController.abort(
+              new Error("Notification worker shutdown timed out.")
+            );
             resolve({ drained: false, timedOut: true });
           }, timeoutMs);
           if (typeof timeoutHandle.unref === "function") {
@@ -257,12 +336,17 @@ export async function stopNotificationWorker({ timeoutMs = DEFAULT_SHUTDOWN_TIME
 }
 
 /**
- * Reset worker shutdown latch for deterministic test isolation when idle.
+ * Reset worker shutdown latch for deterministic test isolation.
+ * Marks and detaches any prior active cycle so it cannot interfere with new cycles.
  */
 export function resetNotificationWorkerState() {
   if (timer) {
     clearInterval(timer);
     timer = null;
+  }
+  if (activeCycle) {
+    activeCycle.state.stopRequested = true;
+    activeCycle = null;
   }
   isShuttingDown = false;
   activeShutdownPromise = null;

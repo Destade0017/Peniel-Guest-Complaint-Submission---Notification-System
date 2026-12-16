@@ -53,8 +53,19 @@ export async function sendResendEmail({
   text,
   idempotencyKey,
   timeoutMs = env.RESEND_TIMEOUT_MS,
+  signal,
   clientOverride,
 }) {
+  if (signal?.aborted) {
+    return {
+      ok: false,
+      retryable: true,
+      aborted: true,
+      errorCode: "WORKER_SHUTDOWN_ABORTED",
+      errorMessage: "Email delivery aborted due to worker shutdown.",
+    };
+  }
+
   const client = clientOverride || getResendClient();
   if (!client) {
     return {
@@ -75,11 +86,26 @@ export async function sendResendEmail({
       text,
     };
 
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const requestSignal = signal
+      ? AbortSignal.any([timeoutSignal, signal])
+      : timeoutSignal;
+
     const options = {
       ...(idempotencyKey ? { idempotencyKey } : {}),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: requestSignal,
     };
     const { data, error } = await client.emails.send(payload, options);
+
+    if (signal?.aborted) {
+      return {
+        ok: false,
+        retryable: true,
+        aborted: true,
+        errorCode: "WORKER_SHUTDOWN_ABORTED",
+        errorMessage: "Email delivery aborted due to worker shutdown.",
+      };
+    }
 
     if (error) {
       const classified = classifyResendError(error);
@@ -96,6 +122,15 @@ export async function sendResendEmail({
       providerMessageId: data?.id || null,
     };
   } catch (err) {
+    if (signal?.aborted) {
+      return {
+        ok: false,
+        retryable: true,
+        aborted: true,
+        errorCode: "WORKER_SHUTDOWN_ABORTED",
+        errorMessage: "Email delivery aborted due to worker shutdown.",
+      };
+    }
     const classified = classifyResendError(err);
     return {
       ok: false,
