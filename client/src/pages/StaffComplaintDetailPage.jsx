@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
+  acknowledgeStaffComplaintEscalation,
   addStaffProgressUpdate,
   approveStaffComplaintResolution,
   assignStaffComplaint,
   dismissStaffAwaitingCommunication,
+  escalateStaffComplaint,
   fetchStaffComplaintDetail,
   reassignStaffComplaint,
+  regenerateStaffComplaintTrackingToken,
   rejectStaffComplaint,
+  requestStaffManagementAttention,
   returnStaffComplaintResolution,
+  revokeStaffComplaintTrackingToken,
   sendStaffGuestCommunication,
   startStaffComplaintWork,
   submitStaffComplaintResolution,
@@ -18,6 +23,8 @@ import { ComplaintDetailHeader } from "../components/complaints/ComplaintDetailH
 import { ComplaintOverviewCard } from "../components/complaints/ComplaintOverviewCard.jsx";
 import { ComplaintWorkflowActions } from "../components/complaints/ComplaintWorkflowActions.jsx";
 import { ComplaintGuestCommunicationPanel } from "../components/complaints/ComplaintGuestCommunicationPanel.jsx";
+import { ComplaintEscalationPanel } from "../components/complaints/ComplaintEscalationPanel.jsx";
+import { ComplaintTrackingControls } from "../components/complaints/ComplaintTrackingControls.jsx";
 import { ComplaintTimelinePanel } from "../components/complaints/ComplaintTimelinePanel.jsx";
 import { Alert, Button, Card, CardContent, Skeleton } from "../components/ui/index.js";
 
@@ -35,6 +42,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   const [actionFieldErrors, setActionFieldErrors] = useState({});
   const [noteFieldErrors, setNoteFieldErrors] = useState({});
   const [commFieldErrors, setCommFieldErrors] = useState({});
+  const [escalationFieldErrors, setEscalationFieldErrors] = useState({});
 
   const currentComplaintIdRef = useRef(complaintId);
   currentComplaintIdRef.current = complaintId;
@@ -82,11 +90,16 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     setActionFieldErrors({});
     setNoteFieldErrors({});
     setCommFieldErrors({});
+    setEscalationFieldErrors({});
     setIsConflictError(false);
     loadComplaint();
   }, [loadComplaint]);
 
-  async function runMutation(actionKey, fn, { successMessage, target = "workflow", refetchAfter = false } = {}) {
+  async function runMutation(
+    actionKey,
+    fn,
+    { successMessage, target = "workflow", refetchAfter = false, extractDetail } = {}
+  ) {
     if (busyActionRef.current) return { ok: false };
 
     const targetComplaintId = complaintId;
@@ -104,6 +117,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     setActionFieldErrors({});
     setNoteFieldErrors({});
     setCommFieldErrors({});
+    setEscalationFieldErrors({});
 
     try {
       const result = await fn();
@@ -126,18 +140,25 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           }
           setRefreshWarning("Saved, but could not refresh timeline.");
         }
-        return { ok: true };
+        return { ok: true, data: result };
       }
 
-      if (result && typeof result === "object" && result.id) {
-        setComplaint(result);
+      const nextDetail =
+        typeof extractDetail === "function"
+          ? extractDetail(result)
+          : result && typeof result === "object" && result.id
+            ? result
+            : null;
+
+      if (nextDetail) {
+        setComplaint(nextDetail);
       } else {
         const refreshed = await fetchStaffComplaintDetail(token, targetComplaintId);
         if (!isCurrent()) return { ok: false };
         setComplaint(refreshed);
       }
       if (resolvedSuccessMessage) setActionSuccess(resolvedSuccessMessage);
-      return { ok: true };
+      return { ok: true, data: result };
     } catch (err) {
       if (!isCurrent()) return { ok: false };
       if (err instanceof ApiError) {
@@ -153,6 +174,8 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             setNoteFieldErrors(err.errors);
           } else if (target === "guest-comm") {
             setCommFieldErrors(err.errors);
+          } else if (target === "escalation") {
+            setEscalationFieldErrors(err.errors);
           } else {
             setActionFieldErrors(err.errors);
           }
@@ -356,6 +379,75 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
               () => dismissStaffAwaitingCommunication(token, complaintId),
               {
                 successMessage: "Awaiting guest communication reminder dismissed.",
+              }
+            )
+          }
+        />
+      )}
+
+      {(user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") && (
+        <ComplaintEscalationPanel
+          key={`escalation-${complaint.id}`}
+          complaint={complaint}
+          userRole={user?.role}
+          busyAction={busyAction}
+          escalationFieldErrors={escalationFieldErrors}
+          onEscalate={(payload) =>
+            runMutation("escalate", () => escalateStaffComplaint(token, complaintId, payload), {
+              successMessage: "Complaint formally escalated.",
+              target: "escalation",
+            })
+          }
+          onAcknowledgeEscalation={() =>
+            runMutation(
+              "acknowledge-escalation",
+              () => acknowledgeStaffComplaintEscalation(token, complaintId),
+              {
+                successMessage: "Formal escalation acknowledged.",
+                target: "escalation",
+              }
+            )
+          }
+          onRequestManagementAttention={(payload) =>
+            runMutation(
+              "request-attention",
+              () => requestStaffManagementAttention(token, complaintId, payload),
+              {
+                successMessage: (result) =>
+                  result?.duplicate
+                    ? "Management attention request was already recorded."
+                    : "Management attention requested.",
+                target: "escalation",
+                extractDetail: (result) => result?.complaint || null,
+              }
+            )
+          }
+        />
+      )}
+
+      {(user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") && (
+        <ComplaintTrackingControls
+          key={`tracking-controls-${complaint.id}`}
+          complaint={complaint}
+          userRole={user?.role}
+          busyAction={busyAction}
+          onRevokeTrackingToken={() =>
+            runMutation(
+              "revoke-token",
+              () => revokeStaffComplaintTrackingToken(token, complaintId),
+              {
+                successMessage: "Guest tracking link revoked.",
+                refetchAfter: true,
+              }
+            )
+          }
+          onRegenerateTrackingToken={() =>
+            runMutation(
+              "regenerate-token",
+              () => regenerateStaffComplaintTrackingToken(token, complaintId),
+              {
+                successMessage: "New guest tracking link generated.",
+                refetchAfter: true,
               }
             )
           }
