@@ -3,6 +3,7 @@ import {
   ApiError,
   acknowledgeStaffComplaintEscalation,
   addStaffProgressUpdate,
+  anonymiseStaffComplaint,
   approveStaffComplaintResolution,
   assignStaffComplaint,
   dismissStaffAwaitingCommunication,
@@ -25,6 +26,7 @@ import { ComplaintWorkflowActions } from "../components/complaints/ComplaintWork
 import { ComplaintGuestCommunicationPanel } from "../components/complaints/ComplaintGuestCommunicationPanel.jsx";
 import { ComplaintEscalationPanel } from "../components/complaints/ComplaintEscalationPanel.jsx";
 import { ComplaintTrackingControls } from "../components/complaints/ComplaintTrackingControls.jsx";
+import { ComplaintAnonymisationPanel } from "../components/complaints/ComplaintAnonymisationPanel.jsx";
 import { ComplaintTimelinePanel } from "../components/complaints/ComplaintTimelinePanel.jsx";
 import { Alert, Button, Card, CardContent, Skeleton } from "../components/ui/index.js";
 
@@ -450,6 +452,20 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
                 refetchAfter: true,
               }
             )
+          }
+        />
+      )}
+
+      {user?.role === "MANAGEMENT" && (
+        <ComplaintAnonymisationPanel
+          key={`anonymisation-${complaint.id}`}
+          complaint={complaint}
+          userRole={user?.role}
+          busyAction={busyAction}
+          onAnonymise={() =>
+            runMutation("anonymise", () => anonymiseStaffComplaint(token, complaintId), {
+              successMessage: "Guest PII has been permanently anonymised.",
+            })
           }
         />
       )}
