@@ -360,7 +360,9 @@ export default function App() {
                   ? "Guest Feedback"
                   : isMandatoryPasswordGate
                     ? "Account Security"
-                    : "Staff Portal"}
+                    : isStaffRoute
+                      ? "Staff Portal"
+                      : "Guest Complaint Submission"}
             </h1>
           </header>
         )}
