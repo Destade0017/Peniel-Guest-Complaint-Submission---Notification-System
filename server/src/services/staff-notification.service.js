@@ -4,6 +4,10 @@ import { AppError } from "../utils/app-error.js";
 import { logger } from "../utils/logger.js";
 import { triggerWorkerCycle } from "../workers/notification.worker.js";
 import {
+  ANONYMISED_EMAIL_PLACEHOLDER,
+  isGuestNotificationType,
+} from "./notification.service.js";
+import {
   AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPES,
   buildStaffActor,
@@ -35,10 +39,12 @@ export const ALLOWED_NOTIFICATION_TYPES = Object.freeze([
   "INTERNAL_COMPLAINT_ESCALATED",
 ]);
 
-// Failures caused by missing/invalid context or recipient snapshots cannot succeed on blind retry
+// Failures caused by missing/invalid context, recipient snapshots, or anonymised complaints
+// cannot succeed on blind retry
 const INVALID_CONTEXT_ERROR_CODES = Object.freeze([
   "INVALID_NOTIFICATION_CONTEXT",
   "INVALID_RECIPIENT_SNAPSHOT",
+  "COMPLAINT_ANONYMISED",
 ]);
 const INVALID_CONTEXT_ERROR_SET = new Set(INVALID_CONTEXT_ERROR_CODES);
 
@@ -64,6 +70,7 @@ const NOTIFICATION_SUMMARY_SELECT = Object.freeze({
       id: true,
       reference: true,
       status: true,
+      anonymisedAt: true,
     },
   },
   feedback: {
@@ -193,6 +200,8 @@ const SAFE_ERROR_CODE_SUMMARIES = Object.freeze({
   PROVIDER_ERROR: "Temporary email provider delivery failure.",
   WORKER_LEASE_EXPIRED:
     "Notification processing timed out or was interrupted; eligible for manual retry.",
+  COMPLAINT_ANONYMISED:
+    "Notification was cancelled because the associated complaint has been anonymised.",
 });
 
 const SENSITIVE_ERROR_PATTERNS = [
@@ -242,17 +251,21 @@ function sanitizeErrorSummary(errorCode, rawMessage) {
  * Informational eligibility projection only; does not replace server-side transactional
  * validation during manual retry (Task 6D-2).
  */
-function isManuallyRetryableProjection(status, errorCode) {
-  if (status !== "FAILED") return false;
-  return !INVALID_CONTEXT_ERROR_SET.has(errorCode);
+function isManuallyRetryableProjection(row) {
+  if (row.status !== "FAILED") return false;
+  if (INVALID_CONTEXT_ERROR_SET.has(row.lastErrorCode)) return false;
+  if (row.complaint?.anonymisedAt && isGuestNotificationType(row.type)) return false;
+  return true;
 }
 
 function formatNotificationSummary(row) {
+  const isAnonymisedGuestNotif =
+    Boolean(row.complaint?.anonymisedAt) && isGuestNotificationType(row.type);
   return {
     id: row.id,
     type: row.type,
     status: row.status,
-    recipient: row.toEmail,
+    recipient: isAnonymisedGuestNotif ? ANONYMISED_EMAIL_PLACEHOLDER : row.toEmail,
     ccCount: Array.isArray(row.ccEmails) ? row.ccEmails.length : 0,
     attempts: row.attempts,
     manualRetryCount: row.manualRetryCount ?? 0,
@@ -265,7 +278,7 @@ function formatNotificationSummary(row) {
     sentAt: row.sentAt,
     errorCode: row.lastErrorCode,
     isScheduledForRetry: row.status === "PENDING" && row.nextAttemptAt !== null,
-    canManualRetry: isManuallyRetryableProjection(row.status, row.lastErrorCode),
+    canManualRetry: isManuallyRetryableProjection(row),
     complaintId: row.complaintId,
     complaintReference: row.complaint?.reference ?? null,
     feedbackId: row.feedbackId,
@@ -468,11 +481,23 @@ export async function retryStaffNotification(
         lastErrorCode: true,
         complaintId: true,
         feedbackId: true,
+        complaint: {
+          select: {
+            anonymisedAt: true,
+          },
+        },
       },
     });
 
     if (!existing) {
       throw new AppError("Notification not found.", 404);
+    }
+
+    if (existing.complaint?.anonymisedAt && isGuestNotificationType(existing.type)) {
+      throw new AppError(
+        "Guest notifications for an anonymised complaint cannot be manually retried.",
+        409
+      );
     }
 
     if (existing.status === "SENT") {

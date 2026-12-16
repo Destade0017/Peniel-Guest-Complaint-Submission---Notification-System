@@ -1,6 +1,7 @@
 import {
   acknowledgeComplaintEscalation,
   addComplaintProgressUpdate,
+  anonymiseComplaintPii,
   approveComplaintResolution,
   assignComplaintToDepartment,
   dismissAwaitingGuestCommunication,
@@ -146,4 +147,11 @@ export async function requestAttention(req, res) {
     notificationId: result.notificationId,
     duplicate: result.duplicate,
   });
+}
+
+export async function anonymiseComplaint(req, res) {
+  const data = await anonymiseComplaintPii(req.user, req.params.id, {
+    requestId: req.id,
+  });
+  res.status(200).json({ data });
 }

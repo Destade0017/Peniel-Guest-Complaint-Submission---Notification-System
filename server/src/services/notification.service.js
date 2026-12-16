@@ -42,6 +42,54 @@ export function buildNotificationIdempotencyKey(notification) {
   return `peniel-notification-${notification.id}`;
 }
 
+export const ANONYMISED_EMAIL_PLACEHOLDER = "[ANONYMISED]";
+
+export const GUEST_NOTIFICATION_TYPES = Object.freeze([
+  "GUEST_CONFIRMATION",
+  "GUEST_STATUS_UPDATE",
+  "GUEST_PROGRESS_UPDATE",
+  "GUEST_RESOLVED",
+  "GUEST_CLOSED",
+  "GUEST_CUSTOM_MESSAGE",
+  "GUEST_TRACKING_RECOVERY",
+]);
+
+const GUEST_NOTIFICATION_TYPE_SET = new Set(GUEST_NOTIFICATION_TYPES);
+
+export function isGuestNotificationType(type) {
+  return GUEST_NOTIFICATION_TYPE_SET.has(type);
+}
+
+const GUEST_PII_PAYLOAD_KEYS = new Set([
+  "trackingUrl",
+  "guestName",
+  "email",
+  "phone",
+  "roomNumber",
+  "block",
+  "toEmail",
+]);
+
+/**
+ * Remove guest-identifying fields and trackingUrl from a Notification.payload JSON object
+ * while preserving unrelated operational fields. Returns `undefined` when no change is needed.
+ */
+export function scrubGuestPiiFromNotificationPayload(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return undefined;
+  }
+  let changed = false;
+  const cleaned = {};
+  for (const [key, value] of Object.entries(payload)) {
+    if (GUEST_PII_PAYLOAD_KEYS.has(key)) {
+      changed = true;
+      continue;
+    }
+    cleaned[key] = value;
+  }
+  return changed ? cleaned : undefined;
+}
+
 /**
  * Remove plaintext `trackingUrl` from a Notification.payload JSON object while
  * preserving all unrelated payload properties. Returns `undefined` when no scrub is needed.
@@ -143,7 +191,31 @@ export async function deliverNotification(
         })()
       : {};
 
-  if (!to) {
+  if (notification.complaint?.anonymisedAt && isGuestNotificationType(notification.type)) {
+    const scrubbedPayload = scrubGuestPiiFromNotificationPayload(notification.payload);
+    const updated = await applyFencedDeliveryUpdate(
+      notification,
+      {
+        status: "FAILED",
+        nextAttemptAt: null,
+        toEmail: ANONYMISED_EMAIL_PLACEHOLDER,
+        lastErrorCode: "COMPLAINT_ANONYMISED",
+        lastErrorMessage: "Notification cancelled because the complaint has been anonymised.",
+        ...(scrubbedPayload !== undefined ? { payload: scrubbedPayload } : {}),
+      },
+      { reference, targetStatus: "FAILED", signal }
+    );
+    if (!updated?.fenced && !updated?.aborted) {
+      logger.warn("notification_cancelled_complaint_anonymised", {
+        notificationId: notification.id,
+        reference,
+        errorCode: "COMPLAINT_ANONYMISED",
+      });
+    }
+    return updated;
+  }
+
+  if (!to || to === ANONYMISED_EMAIL_PLACEHOLDER.toLowerCase()) {
     const updated = await applyFencedDeliveryUpdate(
       notification,
       {

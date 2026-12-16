@@ -7,7 +7,12 @@ import {
 } from "../config/complaint-routing.js";
 import { AppError } from "../utils/app-error.js";
 import { triggerWorkerCycle } from "../workers/notification.worker.js";
-import { scrubTrackingUrlFromPayload } from "./notification.service.js";
+import {
+  ANONYMISED_EMAIL_PLACEHOLDER,
+  GUEST_NOTIFICATION_TYPES,
+  scrubGuestPiiFromNotificationPayload,
+  scrubTrackingUrlFromPayload,
+} from "./notification.service.js";
 import { logger } from "../utils/logger.js";
 import {
   buildTrackingUrl,
@@ -147,6 +152,7 @@ const FULL_STAFF_SUMMARY_SELECT = Object.freeze({
   rejectedAt: true,
   resolvedAt: true,
   closedAt: true,
+  anonymisedAt: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -355,6 +361,7 @@ function formatFullStaffComplaintSummary(complaint) {
     rejectedAt: complaint.rejectedAt,
     resolvedAt: complaint.resolvedAt,
     closedAt: complaint.closedAt,
+    anonymisedAt: complaint.anonymisedAt ?? null,
     createdAt: complaint.createdAt,
     updatedAt: complaint.updatedAt,
   };
@@ -810,10 +817,13 @@ export async function revokeComplaintTrackingToken(
 
     const existing = await tx.complaint.findUnique({
       where: { id: complaintId },
-      select: { id: true, reference: true, status: true },
+      select: { id: true, reference: true, status: true, anonymisedAt: true },
     });
     if (!existing) {
       throw new AppError("Complaint not found.", 404);
+    }
+    if (existing.anonymisedAt) {
+      throw new AppError("Tracking tokens cannot be regenerated for an anonymised complaint.", 409);
     }
 
     const now = new Date();
@@ -879,10 +889,13 @@ export async function regenerateComplaintTrackingToken(
 
     const existing = await tx.complaint.findUnique({
       where: { id: complaintId },
-      select: { id: true, reference: true, status: true },
+      select: { id: true, reference: true, status: true, anonymisedAt: true },
     });
     if (!existing) {
       throw new AppError("Complaint not found.", 404);
+    }
+    if (existing.anonymisedAt) {
+      throw new AppError("Tracking tokens cannot be regenerated for an anonymised complaint.", 409);
     }
 
     const now = new Date();
@@ -2800,4 +2813,203 @@ export async function requestManagementAttention(
   }
 
   return txResult;
+}
+
+/**
+ * Permanently anonymise guest PII on an eligible CLOSED or REJECTED complaint (Q-13).
+ * Eligibility requires Management role, terminal status (CLOSED/REJECTED), and at least
+ * 12 full calendar months elapsed since the authoritative closedAt/rejectedAt timestamp
+ * evaluated against PostgreSQL UTC clock.
+ */
+export async function anonymiseComplaintPii(
+  user,
+  complaintId,
+  { requestId, auditRecorder = recordAuditEvent } = {}
+) {
+  if (!user || user.isActive === false || user.role !== "MANAGEMENT") {
+    throw new AppError("Only management can perform this action.", 403);
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    // Lock Complaint row FIRST (preserving acyclic Complaint -> Notification lock order)
+    // and evaluate 12-month retention eligibility against authoritative PostgreSQL UTC time.
+    const lockedRows = await tx.$queryRaw`
+      SELECT
+        "id",
+        (NOW() AT TIME ZONE 'UTC') AS "dbNow",
+        CASE
+          WHEN "status" = 'CLOSED'::"ComplaintStatus" AND "closedAt" IS NOT NULL
+            THEN ("closedAt" + INTERVAL '12 months') <= (NOW() AT TIME ZONE 'UTC')
+          WHEN "status" = 'REJECTED'::"ComplaintStatus" AND "rejectedAt" IS NOT NULL
+            THEN ("rejectedAt" + INTERVAL '12 months') <= (NOW() AT TIME ZONE 'UTC')
+          ELSE false
+        END AS "isRetentionEligible"
+      FROM "Complaint"
+      WHERE "id" = ${complaintId}
+      FOR UPDATE
+    `;
+
+    if (!Array.isArray(lockedRows) || lockedRows.length === 0) {
+      throw new AppError("Complaint not found.", 404);
+    }
+
+    const lockedRow = lockedRows[0];
+    const existing = await tx.complaint.findUnique({
+      where: { id: complaintId },
+      select: {
+        id: true,
+        reference: true,
+        status: true,
+        closedAt: true,
+        rejectedAt: true,
+        trackingTokenRevokedAt: true,
+        anonymisedAt: true,
+        version: true,
+      },
+    });
+
+    if (!existing) {
+      throw new AppError("Complaint not found.", 404);
+    }
+
+    if (existing.anonymisedAt) {
+      throw new AppError("Complaint has already been anonymised.", 409);
+    }
+
+    if (existing.status !== "CLOSED" && existing.status !== "REJECTED") {
+      throw new AppError("Only CLOSED or REJECTED complaints can be anonymised.", 409);
+    }
+
+    const terminalTimestamp =
+      existing.status === "CLOSED" ? existing.closedAt : existing.rejectedAt;
+    if (!terminalTimestamp) {
+      throw new AppError(
+        "Complaint is missing its terminal closure or rejection timestamp and cannot be anonymised.",
+        409
+      );
+    }
+
+    if (!lockedRow.isRetentionEligible) {
+      throw new AppError(
+        "Complaint is not yet eligible for anonymisation. Complaints must be closed or rejected for at least 12 months.",
+        409
+      );
+    }
+
+    const now = lockedRow.dbNow instanceof Date ? lockedRow.dbNow : new Date();
+
+    const complaintUpdate = await tx.complaint.updateMany({
+      where: {
+        id: existing.id,
+        anonymisedAt: null,
+        version: existing.version,
+      },
+      data: {
+        guestName: null,
+        roomNumber: null,
+        block: null,
+        phone: null,
+        email: null,
+        trackingTokenRevokedAt: existing.trackingTokenRevokedAt ?? now,
+        awaitingGuestCommunication: false,
+        anonymisedAt: now,
+        anonymisedByAccountId: user.id,
+        version: { increment: 1 },
+      },
+    });
+
+    if (complaintUpdate.count !== 1) {
+      throw new AppError("Complaint was modified concurrently. Please retry.", 409);
+    }
+
+    // Redact guest recipient email on historical GuestCommunication records while preserving narratives
+    await tx.guestCommunication.updateMany({
+      where: { complaintId: existing.id },
+      data: { toEmail: ANONYMISED_EMAIL_PLACEHOLDER },
+    });
+
+    // Cancel pending/in-flight guest notifications, redact guest recipient emails, and scrub
+    // trackingUrl + guest-identifying payload fields while preserving unrelated payload data.
+    const guestNotifications = await tx.notification.findMany({
+      where: {
+        complaintId: existing.id,
+        type: { in: GUEST_NOTIFICATION_TYPES },
+      },
+      select: {
+        id: true,
+        status: true,
+        toEmail: true,
+        payload: true,
+      },
+    });
+
+    let cancelledGuestNotificationCount = 0;
+    let scrubbedGuestNotificationCount = 0;
+
+    for (const notif of guestNotifications) {
+      const scrubbedPayload = scrubGuestPiiFromNotificationPayload(notif.payload);
+      const isPendingOrProcessing =
+        notif.status === "PENDING" || notif.status === "PROCESSING";
+      const needsEmailRedaction = notif.toEmail !== ANONYMISED_EMAIL_PLACEHOLDER;
+
+      if (!isPendingOrProcessing && scrubbedPayload === undefined && !needsEmailRedaction) {
+        continue;
+      }
+
+      if (isPendingOrProcessing) {
+        cancelledGuestNotificationCount += 1;
+      }
+      if (scrubbedPayload !== undefined) {
+        scrubbedGuestNotificationCount += 1;
+      }
+
+      await tx.notification.update({
+        where: { id: notif.id },
+        data: {
+          toEmail: ANONYMISED_EMAIL_PLACEHOLDER,
+          ...(scrubbedPayload !== undefined ? { payload: scrubbedPayload } : {}),
+          ...(isPendingOrProcessing
+            ? {
+                status: "FAILED",
+                nextAttemptAt: null,
+                lastErrorCode: "COMPLAINT_ANONYMISED",
+                lastErrorMessage:
+                  "Notification cancelled because the complaint has been anonymised.",
+              }
+            : {}),
+        },
+      });
+    }
+
+    await auditRecorder(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.PII_ANONYMISED,
+      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+      entityId: existing.id,
+      metadata: {
+        complaintId: existing.id,
+        reference: existing.reference,
+        terminalStatus: existing.status,
+        terminalTimestamp: terminalTimestamp.toISOString(),
+        anonymisedAt: now.toISOString(),
+        cancelledGuestNotifications: cancelledGuestNotificationCount,
+        scrubbedGuestNotifications: scrubbedGuestNotificationCount,
+        retentionMonths: 12,
+      },
+      requestId,
+    });
+
+    return tx.complaint.findUnique({
+      where: { id: existing.id },
+      select: FULL_STAFF_DETAIL_SELECT,
+    });
+  });
+
+  logger.info("complaint_pii_anonymised", {
+    requestId,
+    reference: updated.reference,
+    actorRole: user.role,
+  });
+
+  return formatFullStaffComplaintDetail(updated);
 }

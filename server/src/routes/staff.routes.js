@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   acknowledgeEscalation,
+  anonymiseComplaint,
   approveResolution,
   assignComplaint,
   changeStatus,
@@ -106,6 +107,7 @@ router.post(
   requireRole("FRONT_DESK"),
   requestAttention
 );
+router.post("/complaints/:id/anonymise", requireRole("MANAGEMENT"), anonymiseComplaint);
 
 router.get(
   "/feedback",
