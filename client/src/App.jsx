@@ -68,9 +68,12 @@ export default function App() {
 
   const verifiedTokenRef = useRef("");
   const logoutInFlightRef = useRef(false);
+  const authSessionGenRef = useRef(0);
+  const routeChangeGenRef = useRef(0);
   const previousStaffPathRef = useRef("/staff");
 
   const navigate = useCallback((path, search = "") => {
+    routeChangeGenRef.current += 1;
     const nextUrl = `${path}${search}`;
     window.history.pushState({}, "", nextUrl);
     setRoute(getRouteFromLocation());
@@ -78,6 +81,7 @@ export default function App() {
 
   useEffect(() => {
     const onPopState = () => {
+      routeChangeGenRef.current += 1;
       const next = getRouteFromLocation();
       if (!next.path.startsWith("/track")) {
         setInMemoryTrackingToken("");
@@ -130,6 +134,7 @@ export default function App() {
       })
       .catch(() => {
         if (cancelled) return;
+        authSessionGenRef.current += 1;
         verifiedTokenRef.current = "";
         setStoredToken("");
         setStaffToken("");
@@ -145,6 +150,7 @@ export default function App() {
   }, [staffToken]);
 
   function handleStaffLogin({ token, user }) {
+    authSessionGenRef.current += 1;
     logoutInFlightRef.current = false;
     verifiedTokenRef.current = token;
     setStaffLoginNotice("");
@@ -167,6 +173,7 @@ export default function App() {
     (notice = "") => {
       if (logoutInFlightRef.current) return;
       logoutInFlightRef.current = true;
+      authSessionGenRef.current += 1;
       verifiedTokenRef.current = "";
       previousStaffPathRef.current = "/staff";
       setStoredToken("");
@@ -181,45 +188,72 @@ export default function App() {
   );
 
   async function handlePasswordChanged({ newPassword }) {
+    const sessionGen = authSessionGenRef.current;
+    const navGen = routeChangeGenRef.current;
+    const expectedUserId = staffUser?.id;
+    const expectedEmail = staffUser?.email;
     const wasMandatory = Boolean(staffUser?.mustChangePassword);
-    let activeToken = staffToken;
+
+    const isStaleSession = () =>
+      authSessionGenRef.current !== sessionGen || logoutInFlightRef.current;
+
+    if (isStaleSession()) return;
+
+    if (!expectedUserId || !expectedEmail || !newPassword) {
+      handleStaffLogout("Password updated successfully. Please sign in with your new password.");
+      return;
+    }
+
+    let replacementToken = "";
     let refreshedUser = null;
 
     try {
-      refreshedUser = await fetchStaffMe(activeToken);
-    } catch (err) {
-      // Backend increments tokenVersion on password change, revoking the old JWT (401).
-      // Re-authenticate transparently using the new password, then verify /me.
-      if (err?.status === 401 && staffUser?.email && newPassword) {
-        try {
-          const reauth = await staffLogin(staffUser.email, newPassword);
-          activeToken = reauth.token;
-          refreshedUser = await fetchStaffMe(activeToken);
-        } catch {
-          handleStaffLogout("Password updated successfully. Please sign in with your new password.");
-          return;
-        }
-      } else {
+      // Backend always increments tokenVersion on password change, immediately revoking the old JWT.
+      // Authenticate directly with the new password, then verify the replacement token via /auth/me.
+      const reauth = await staffLogin(expectedEmail, newPassword);
+      if (isStaleSession()) return;
+
+      if (!reauth || typeof reauth.token !== "string" || !reauth.token.trim()) {
         handleStaffLogout("Password updated successfully. Please sign in with your new password.");
         return;
       }
+
+      replacementToken = reauth.token.trim();
+      refreshedUser = await fetchStaffMe(replacementToken);
+      if (isStaleSession()) return;
+    } catch {
+      if (isStaleSession()) return;
+      handleStaffLogout("Password updated successfully. Please sign in with your new password.");
+      return;
     }
 
-    if (!refreshedUser || refreshedUser.mustChangePassword) {
+    if (
+      !refreshedUser ||
+      refreshedUser.id !== expectedUserId ||
+      refreshedUser.mustChangePassword
+    ) {
       handleStaffLogout("Password updated. Please sign in again to continue.");
       return;
     }
 
+    if (isStaleSession()) return;
+
     logoutInFlightRef.current = false;
-    verifiedTokenRef.current = activeToken;
-    setStoredToken(activeToken);
-    setStaffToken(activeToken);
+    verifiedTokenRef.current = replacementToken;
+    setStoredToken(replacementToken);
+    setStaffToken(replacementToken);
     setStaffUser(refreshedUser);
     setStaffAuthLoading(false);
     setSelectedComplaintId("");
 
     if (wasMandatory) {
-      navigate("/staff");
+      if (window.location.pathname.startsWith("/staff")) {
+        navigate("/staff");
+      }
+      return;
+    }
+
+    if (routeChangeGenRef.current !== navGen) {
       return;
     }
 

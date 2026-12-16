@@ -99,6 +99,9 @@ export function StaffChangePasswordPage({
           err.status === 401 && /current password is incorrect/i.test(msg);
 
         if (err.status === 401 && !isWrongCurrentPassword) {
+          setCurrentPassword("");
+          setNewPassword("");
+          setConfirmPassword("");
           onLogout?.("Your session has expired. Please sign in again.");
           return;
         }

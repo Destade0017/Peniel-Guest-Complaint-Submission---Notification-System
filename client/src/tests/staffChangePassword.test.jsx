@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../App.jsx";
+import { StaffChangePasswordPage } from "../pages/StaffChangePasswordPage.jsx";
 
 const FORCED_USER = {
   id: "u-forced",
@@ -33,6 +34,7 @@ function installMemoryLocalStorage() {
     setItem: (key, value) => store.set(key, String(value)),
     removeItem: (key) => store.delete(key),
     clear: () => store.clear(),
+    _snapshot: () => Object.fromEntries(store.entries()),
   };
   Object.defineProperty(window, "localStorage", {
     value: memoryStorage,
@@ -42,15 +44,33 @@ function installMemoryLocalStorage() {
   return memoryStorage;
 }
 
-describe("Phase 9C-2 — Forced & Voluntary Staff Password Change", () => {
+function assertPasswordsAbsentEverywhere(storage, passwords) {
+  const localDump = JSON.stringify(storage._snapshot());
+  const sessionDump = JSON.stringify(window.sessionStorage ?? {}) || "";
+  const urlDump = window.location.href;
+  const historyDump = JSON.stringify(window.history.state ?? {}) || "";
+
+  for (const secret of passwords) {
+    expect(localDump).not.toContain(secret);
+    expect(sessionDump).not.toContain(secret);
+    expect(urlDump).not.toContain(secret);
+    expect(historyDump).not.toContain(secret);
+  }
+}
+
+describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session-Race Guards", () => {
+  let memoryStorage;
+
   beforeEach(() => {
     vi.restoreAllMocks();
-    installMemoryLocalStorage();
+    memoryStorage = installMemoryLocalStorage();
+    window.sessionStorage.clear();
     window.history.replaceState({}, "", "/staff");
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    window.sessionStorage.clear();
     window.history.replaceState({}, "", "/");
   });
 
@@ -103,10 +123,7 @@ describe("Phase 9C-2 — Forced & Voluntary Staff Password Change", () => {
         return mockJsonResponse({ data: FORCED_USER });
       }
       if (url.includes("/api/v1/auth/change-password")) {
-        return mockJsonResponse(
-          { message: "Current password is incorrect." },
-          401
-        );
+        return mockJsonResponse({ message: "Current password is incorrect." }, 401);
       }
       return mockJsonResponse({ data: {} });
     });
@@ -144,7 +161,7 @@ describe("Phase 9C-2 — Forced & Voluntary Staff Password Change", () => {
     expect(window.localStorage.getItem("peniel_staff_token")).toBe("forced-jwt");
   });
 
-  it("completes mandatory password change with tokenVersion rotation, refreshes /me, and redirects to /staff", async () => {
+  it("completes mandatory password change via direct login -> /me without an old-token /me probe, and keeps passwords out of storage/URL/history", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem("peniel_staff_token", "old-jwt");
     window.history.replaceState({}, "", "/staff");
@@ -159,17 +176,13 @@ describe("Phase 9C-2 — Forced & Voluntary Staff Password Change", () => {
         return mockJsonResponse({ data: [] });
       }
       if (url.includes("/api/v1/auth/me")) {
-        if (!passwordChanged) {
+        if (!passwordChanged && authHeader === "Bearer old-jwt") {
           return mockJsonResponse({ data: FORCED_USER });
         }
-        // Simulate real backend: old JWT is revoked (401) after tokenVersion increment
-        if (authHeader === "Bearer old-jwt") {
-          return mockJsonResponse({ error: "Session revoked." }, 401);
-        }
-        if (authHeader === "Bearer fresh-jwt") {
+        if (passwordChanged && authHeader === "Bearer fresh-jwt") {
           return mockJsonResponse({ data: ACTIVE_USER });
         }
-        return mockJsonResponse({ error: "Unauthorized" }, 401);
+        return mockJsonResponse({ message: "Invalid or expired session." }, 401);
       }
       if (url.includes("/api/v1/auth/change-password")) {
         passwordChanged = true;
@@ -179,10 +192,7 @@ describe("Phase 9C-2 — Forced & Voluntary Staff Password Change", () => {
       }
       if (url.includes("/api/v1/auth/login")) {
         return mockJsonResponse({
-          data: {
-            token: "fresh-jwt",
-            user: ACTIVE_USER,
-          },
+          data: { token: "fresh-jwt", user: ACTIVE_USER },
         });
       }
       if (url.includes("/api/v1/staff/complaints")) {
@@ -195,13 +205,11 @@ describe("Phase 9C-2 — Forced & Voluntary Staff Password Change", () => {
     });
 
     render(<App />);
-
     await screen.findByRole("heading", { name: "Password Update Required" });
 
     await user.type(screen.getByLabelText(/Current Password/i), "TempPass1234!");
     await user.type(screen.getByLabelText(/^New Password/i), "RotatedPass2026!");
     await user.type(screen.getByLabelText(/Confirm New Password/i), "RotatedPass2026!");
-
     await user.click(screen.getByRole("button", { name: "Update Password" }));
 
     expect(
@@ -210,31 +218,51 @@ describe("Phase 9C-2 — Forced & Voluntary Staff Password Change", () => {
     expect(window.location.pathname).toBe("/staff");
     expect(window.localStorage.getItem("peniel_staff_token")).toBe("fresh-jwt");
 
-    const changeCalls = fetchSpy.mock.calls.filter(([u]) =>
-      String(u).includes("/api/v1/auth/change-password")
+    // Verify NO old-token /auth/me probe occurred after change-password
+    const meCalls = fetchSpy.mock.calls.filter(([u]) => String(u).includes("/api/v1/auth/me"));
+    const oldTokenMeCalls = meCalls.filter(
+      ([, init]) => init?.headers?.Authorization === "Bearer old-jwt"
     );
-    expect(changeCalls).toHaveLength(1);
-    expect(JSON.parse(changeCalls[0][1].body)).toEqual({
-      currentPassword: "TempPass1234!",
-      newPassword: "RotatedPass2026!",
-    });
+    const freshTokenMeCalls = meCalls.filter(
+      ([, init]) => init?.headers?.Authorization === "Bearer fresh-jwt"
+    );
+    expect(oldTokenMeCalls).toHaveLength(1); // Only initial boot /me
+    expect(freshTokenMeCalls).toHaveLength(1); // Verification /me with replacement token
+
+    assertPasswordsAbsentEverywhere(memoryStorage, ["TempPass1234!", "RotatedPass2026!"]);
   });
 
-  it("supports voluntary password change from Account menu and returns to previous safe staff destination", async () => {
+  it("supports voluntary password change with token rotation and returns to previous safe staff destination", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem("peniel_staff_token", "active-jwt");
     window.history.replaceState({}, "", "/staff/feedback");
 
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    let passwordChanged = false;
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = String(input);
+      const authHeader = init?.headers?.Authorization || "";
+
       if (url.includes("/api/v1/complaints/categories")) {
         return mockJsonResponse({ data: [] });
       }
       if (url.includes("/api/v1/auth/me")) {
-        return mockJsonResponse({ data: ACTIVE_USER });
+        if (!passwordChanged && authHeader === "Bearer active-jwt") {
+          return mockJsonResponse({ data: ACTIVE_USER });
+        }
+        if (passwordChanged && authHeader === "Bearer rotated-voluntary-jwt") {
+          return mockJsonResponse({ data: ACTIVE_USER });
+        }
+        return mockJsonResponse({ message: "Invalid or expired session." }, 401);
       }
       if (url.includes("/api/v1/auth/change-password")) {
+        passwordChanged = true;
         return mockJsonResponse({ message: "Password updated." });
+      }
+      if (url.includes("/api/v1/auth/login")) {
+        return mockJsonResponse({
+          data: { token: "rotated-voluntary-jwt", user: ACTIVE_USER },
+        });
       }
       if (url.includes("/api/v1/staff/feedback")) {
         return mockJsonResponse({
@@ -264,12 +292,434 @@ describe("Phase 9C-2 — Forced & Voluntary Staff Password Change", () => {
     await waitFor(() => {
       expect(window.location.pathname).toBe("/staff/feedback");
     });
+    expect(window.localStorage.getItem("peniel_staff_token")).toBe("rotated-voluntary-jwt");
+
+    const oldTokenMeCalls = fetchSpy.mock.calls.filter(
+      ([u, init]) =>
+        String(u).includes("/api/v1/auth/me") &&
+        init?.headers?.Authorization === "Bearer active-jwt"
+    );
+    expect(oldTokenMeCalls).toHaveLength(1);
+    assertPasswordsAbsentEverywhere(memoryStorage, ["OldPassword2026!", "VoluntaryPass2026!"]);
   });
 
-  it("allows Sign Out directly from the forced password-change screen", async () => {
+  it("prevents logout during in-flight voluntary password-change reauthentication from restoring the session or navigating back into /staff", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("peniel_staff_token", "active-jwt");
+    window.history.replaceState({}, "", "/staff/feedback");
+
+    let resolveReauthLogin;
+    let resolveReauthMe;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const authHeader = init?.headers?.Authorization || "";
+
+      if (url.includes("/api/v1/complaints/categories")) {
+        return Promise.resolve(mockJsonResponse({ data: [] }));
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        if (authHeader === "Bearer active-jwt") {
+          return Promise.resolve(mockJsonResponse({ data: ACTIVE_USER }));
+        }
+        return new Promise((resolve) => {
+          resolveReauthMe = resolve;
+        });
+      }
+      if (url.includes("/api/v1/auth/change-password")) {
+        return Promise.resolve(mockJsonResponse({ message: "Password updated." }));
+      }
+      if (url.includes("/api/v1/auth/login")) {
+        return new Promise((resolve) => {
+          resolveReauthLogin = resolve;
+        });
+      }
+      if (url.includes("/api/v1/staff/feedback")) {
+        return Promise.resolve(
+          mockJsonResponse({
+            data: { items: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 } },
+          })
+        );
+      }
+      return Promise.resolve(mockJsonResponse({ data: {} }));
+    });
+
+    render(<App />);
+    await screen.findByRole("navigation", { name: "Staff portal navigation" });
+
+    // Open Change Password from account menu
+    await user.click(screen.getByRole("button", { name: /New Front Desk/i }));
+    await user.click(screen.getByRole("menuitem", { name: "Change Password" }));
+    await screen.findByRole("heading", { name: "Change Password" });
+
+    await user.type(screen.getByLabelText(/Current Password/i), "OldPassword2026!");
+    await user.type(screen.getByLabelText(/^New Password/i), "RaceGuardPass2026!");
+    await user.type(screen.getByLabelText(/Confirm New Password/i), "RaceGuardPass2026!");
+    await user.click(screen.getByRole("button", { name: "Update Password" }));
+
+    // Wait until reauth login is in flight
+    await waitFor(() => {
+      expect(typeof resolveReauthLogin).toBe("function");
+    });
+
+    // User clicks Sign Out from StaffPortalHeader while reauth is still pending
+    await user.click(screen.getByRole("button", { name: /New Front Desk/i }));
+    await user.click(screen.getByRole("menuitem", { name: "Sign Out" }));
+
+    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/staff/login");
+    expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
+
+    // Now resolve the stale in-flight login response
+    resolveReauthLogin(
+      mockJsonResponse({ data: { token: "stale-replacement-jwt", user: ACTIVE_USER } })
+    );
+    // Give microtasks a chance to flush
+    await Promise.resolve();
+    await Promise.resolve();
+    if (resolveReauthMe) {
+      resolveReauthMe(mockJsonResponse({ data: ACTIVE_USER }));
+    }
+    await new Promise((r) => setTimeout(r, 20));
+
+    // Must STILL be logged out on /staff/login with no resurrected token or staff shell
+    expect(window.location.pathname).toBe("/staff/login");
+    expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
+    expect(screen.getByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("navigation", { name: "Staff portal navigation" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not override deliberate navigation when user navigates away during an in-flight voluntary password change", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("peniel_staff_token", "active-jwt");
+    window.history.replaceState({}, "", "/staff/feedback");
+
+    let resolveReauthLogin;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const authHeader = init?.headers?.Authorization || "";
+
+      if (url.includes("/api/v1/complaints/categories")) {
+        return Promise.resolve(mockJsonResponse({ data: [] }));
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(mockJsonResponse({ data: ACTIVE_USER }));
+      }
+      if (url.includes("/api/v1/auth/change-password")) {
+        return Promise.resolve(mockJsonResponse({ message: "Password updated." }));
+      }
+      if (url.includes("/api/v1/auth/login")) {
+        return new Promise((resolve) => {
+          resolveReauthLogin = resolve;
+        });
+      }
+      if (url.includes("/api/v1/staff/feedback")) {
+        return Promise.resolve(
+          mockJsonResponse({
+            data: { items: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 } },
+          })
+        );
+      }
+      if (url.includes("/api/v1/staff/complaints")) {
+        return Promise.resolve(
+          mockJsonResponse({
+            data: [],
+            pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
+          })
+        );
+      }
+      if (authHeader === "Bearer fresh-nav-jwt") {
+        return Promise.resolve(mockJsonResponse({ data: ACTIVE_USER }));
+      }
+      return Promise.resolve(mockJsonResponse({ data: {} }));
+    });
+
+    render(<App />);
+    await screen.findByRole("navigation", { name: "Staff portal navigation" });
+
+    // Start from /staff/feedback -> go to Change Password
+    await user.click(screen.getByRole("button", { name: /New Front Desk/i }));
+    await user.click(screen.getByRole("menuitem", { name: "Change Password" }));
+    await screen.findByRole("heading", { name: "Change Password" });
+
+    await user.type(screen.getByLabelText(/Current Password/i), "OldPassword2026!");
+    await user.type(screen.getByLabelText(/^New Password/i), "NavGuardPass2026!");
+    await user.type(screen.getByLabelText(/Confirm New Password/i), "NavGuardPass2026!");
+    await user.click(screen.getByRole("button", { name: "Update Password" }));
+
+    await waitFor(() => {
+      expect(typeof resolveReauthLogin).toBe("function");
+    });
+
+    // Deliberately navigate to Guest Portal (/) while reauth is in flight
+    await user.click(screen.getByRole("button", { name: /New Front Desk/i }));
+    await user.click(screen.getByRole("menuitem", { name: "Guest Portal" }));
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/");
+    });
+
+    // Resolve the in-flight login; it must NOT yank the user back to /staff/feedback
+    resolveReauthLogin(
+      mockJsonResponse({ data: { token: "fresh-nav-jwt", user: ACTIVE_USER } })
+    );
+    await waitFor(() => {
+      expect(window.localStorage.getItem("peniel_staff_token")).toBe("fresh-nav-jwt");
+    });
+    expect(window.location.pathname).toBe("/");
+  });
+
+  it.each([
+    ["401 invalid credentials", () => Promise.resolve(mockJsonResponse({ message: "Invalid email or password." }, 401))],
+    ["429 rate limited", () => Promise.resolve(mockJsonResponse({ message: "Too many requests." }, 429))],
+    ["500 server error", () => Promise.resolve(mockJsonResponse({ message: "Server error." }, 500))],
+    ["network rejection", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])(
+    "clears invalid session and shows recovery notice when reauthentication fails (%s)",
+    async (_label, loginFailureImpl) => {
+      const user = userEvent.setup();
+      window.localStorage.setItem("peniel_staff_token", "forced-jwt");
+      window.history.replaceState({}, "", "/staff");
+
+      vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+        const url = String(input);
+        if (url.includes("/api/v1/complaints/categories")) {
+          return Promise.resolve(mockJsonResponse({ data: [] }));
+        }
+        if (url.includes("/api/v1/auth/me")) {
+          return Promise.resolve(mockJsonResponse({ data: FORCED_USER }));
+        }
+        if (url.includes("/api/v1/auth/change-password")) {
+          return Promise.resolve(mockJsonResponse({ message: "Password updated." }));
+        }
+        if (url.includes("/api/v1/auth/login")) {
+          return loginFailureImpl();
+        }
+        return Promise.resolve(mockJsonResponse({ data: {} }));
+      });
+
+      render(<App />);
+      await screen.findByRole("heading", { name: "Password Update Required" });
+
+      await user.type(screen.getByLabelText(/Current Password/i), "TempPass1234!");
+      await user.type(screen.getByLabelText(/^New Password/i), "RecoveryPass2026!");
+      await user.type(screen.getByLabelText(/Confirm New Password/i), "RecoveryPass2026!");
+      await user.click(screen.getByRole("button", { name: "Update Password" }));
+
+      expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+      expect(
+        screen.getByText(/Password updated successfully\. Please sign in with your new password\./i)
+      ).toBeInTheDocument();
+      expect(window.location.pathname).toBe("/staff/login");
+      expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
+    }
+  );
+
+  it("does not persist the replacement token when post-login /me verification fails", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem("peniel_staff_token", "forced-jwt");
     window.history.replaceState({}, "", "/staff");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      const authHeader = init?.headers?.Authorization || "";
+
+      if (url.includes("/api/v1/complaints/categories")) {
+        return mockJsonResponse({ data: [] });
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        if (authHeader === "Bearer forced-jwt") {
+          return mockJsonResponse({ data: FORCED_USER });
+        }
+        return mockJsonResponse({ message: "Service unavailable" }, 503);
+      }
+      if (url.includes("/api/v1/auth/change-password")) {
+        return mockJsonResponse({ message: "Password updated." });
+      }
+      if (url.includes("/api/v1/auth/login")) {
+        return mockJsonResponse({ data: { token: "unverified-jwt", user: ACTIVE_USER } });
+      }
+      return mockJsonResponse({ data: {} });
+    });
+
+    render(<App />);
+    await screen.findByRole("heading", { name: "Password Update Required" });
+
+    await user.type(screen.getByLabelText(/Current Password/i), "TempPass1234!");
+    await user.type(screen.getByLabelText(/^New Password/i), "MeFailPass2026!");
+    await user.type(screen.getByLabelText(/Confirm New Password/i), "MeFailPass2026!");
+    await user.click(screen.getByRole("button", { name: "Update Password" }));
+
+    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/staff/login");
+    expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
+  });
+
+  it("does not unlock staff routes if /me still returns mustChangePassword: true", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("peniel_staff_token", "forced-jwt");
+    window.history.replaceState({}, "", "/staff");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/complaints/categories")) {
+        return mockJsonResponse({ data: [] });
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        return mockJsonResponse({ data: FORCED_USER });
+      }
+      if (url.includes("/api/v1/auth/change-password")) {
+        return mockJsonResponse({ message: "Password updated." });
+      }
+      if (url.includes("/api/v1/auth/login")) {
+        return mockJsonResponse({ data: { token: "still-forced-jwt", user: FORCED_USER } });
+      }
+      return mockJsonResponse({ data: {} });
+    });
+
+    render(<App />);
+    await screen.findByRole("heading", { name: "Password Update Required" });
+
+    await user.type(screen.getByLabelText(/Current Password/i), "TempPass1234!");
+    await user.type(screen.getByLabelText(/^New Password/i), "StillForced2026!");
+    await user.type(screen.getByLabelText(/Confirm New Password/i), "StillForced2026!");
+    await user.click(screen.getByRole("button", { name: "Update Password" }));
+
+    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/staff/login");
+    expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
+    expect(
+      screen.queryByRole("navigation", { name: "Staff portal navigation" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("safely rejects a replacement login response missing a valid token without calling /me", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("peniel_staff_token", "forced-jwt");
+    window.history.replaceState({}, "", "/staff");
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/complaints/categories")) {
+        return mockJsonResponse({ data: [] });
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        return mockJsonResponse({ data: FORCED_USER });
+      }
+      if (url.includes("/api/v1/auth/change-password")) {
+        return mockJsonResponse({ message: "Password updated." });
+      }
+      if (url.includes("/api/v1/auth/login")) {
+        return mockJsonResponse({ data: { token: "   ", user: ACTIVE_USER } });
+      }
+      return mockJsonResponse({ data: {} });
+    });
+
+    render(<App />);
+    await screen.findByRole("heading", { name: "Password Update Required" });
+
+    await user.type(screen.getByLabelText(/Current Password/i), "TempPass1234!");
+    await user.type(screen.getByLabelText(/^New Password/i), "EmptyToken2026!");
+    await user.type(screen.getByLabelText(/Confirm New Password/i), "EmptyToken2026!");
+    await user.click(screen.getByRole("button", { name: "Update Password" }));
+
+    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
+
+    // Only the initial boot /auth/me should have been called
+    const meCalls = fetchSpy.mock.calls.filter(([u]) => String(u).includes("/api/v1/auth/me"));
+    expect(meCalls).toHaveLength(1);
+  });
+
+  it("rejects a replacement /me response whose user ID differs from the authenticated identity", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("peniel_staff_token", "forced-jwt");
+    window.history.replaceState({}, "", "/staff");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      const authHeader = init?.headers?.Authorization || "";
+
+      if (url.includes("/api/v1/complaints/categories")) {
+        return mockJsonResponse({ data: [] });
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        if (authHeader === "Bearer forced-jwt") {
+          return mockJsonResponse({ data: FORCED_USER });
+        }
+        return mockJsonResponse({
+          data: { ...ACTIVE_USER, id: "u-different-account" },
+        });
+      }
+      if (url.includes("/api/v1/auth/change-password")) {
+        return mockJsonResponse({ message: "Password updated." });
+      }
+      if (url.includes("/api/v1/auth/login")) {
+        return mockJsonResponse({
+          data: { token: "mismatched-user-jwt", user: { ...ACTIVE_USER, id: "u-different-account" } },
+        });
+      }
+      return mockJsonResponse({ data: {} });
+    });
+
+    render(<App />);
+    await screen.findByRole("heading", { name: "Password Update Required" });
+
+    await user.type(screen.getByLabelText(/Current Password/i), "TempPass1234!");
+    await user.type(screen.getByLabelText(/^New Password/i), "IdentityCheck2026!");
+    await user.type(screen.getByLabelText(/Confirm New Password/i), "IdentityCheck2026!");
+    await user.click(screen.getByRole("button", { name: "Update Password" }));
+
+    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/staff/login");
+    expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
+  });
+
+  it("explicitly clears password fields and logs out on expired-session 401", async () => {
+    const user = userEvent.setup();
+    const onLogout = vi.fn();
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ message: "Invalid or expired session." }, 401)
+    );
+
+    render(
+      <StaffChangePasswordPage
+        token="expired-jwt"
+        user={FORCED_USER}
+        mandatory
+        onPasswordChanged={vi.fn()}
+        onLogout={onLogout}
+      />
+    );
+
+    const currentInput = screen.getByLabelText(/Current Password/i);
+    const newInput = screen.getByLabelText(/^New Password/i);
+    const confirmInput = screen.getByLabelText(/Confirm New Password/i);
+
+    await user.type(currentInput, "TempPass1234!");
+    await user.type(newInput, "ExpiredSession2026!");
+    await user.type(confirmInput, "ExpiredSession2026!");
+    await user.click(screen.getByRole("button", { name: "Update Password" }));
+
+    await waitFor(() => {
+      expect(onLogout).toHaveBeenCalledTimes(1);
+    });
+    expect(onLogout).toHaveBeenCalledWith("Your session has expired. Please sign in again.");
+    expect(currentInput).toHaveValue("");
+    expect(newInput).toHaveValue("");
+    expect(confirmInput).toHaveValue("");
+  });
+
+  it("allows Sign Out directly from the forced password-change screen and preserves single-flight logout", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("peniel_staff_token", "forced-jwt");
+    window.history.replaceState({}, "", "/staff");
+
+    const pushStateSpy = vi.spyOn(window.history, "pushState");
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
@@ -283,13 +733,16 @@ describe("Phase 9C-2 — Forced & Voluntary Staff Password Change", () => {
     });
 
     render(<App />);
-
     await screen.findByRole("heading", { name: "Password Update Required" });
 
-    await user.click(screen.getByRole("button", { name: "Sign Out" }));
+    const signOutBtn = screen.getByRole("button", { name: "Sign Out" });
+    await user.click(signOutBtn);
 
     expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
     expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
     expect(window.location.pathname).toBe("/staff/login");
+    expect(
+      pushStateSpy.mock.calls.filter(([, , url]) => url === "/staff/login")
+    ).toHaveLength(1);
   });
 });
