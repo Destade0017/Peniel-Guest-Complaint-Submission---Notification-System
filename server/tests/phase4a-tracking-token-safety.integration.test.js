@@ -4,6 +4,7 @@ import request from "supertest";
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import app from "../src/app.js";
 import prisma from "../src/db/prisma.js";
+import { seedDepartments } from "../prisma/seed-departments.js";
 import { seedStaffAccounts } from "../prisma/seed-staff.js";
 import { cleanTestDatabase } from "./helpers/test-db-cleanup.js";
 import {
@@ -23,6 +24,9 @@ async function loginAs(email, password) {
 }
 
 async function seedActors() {
+  await seedDepartments({
+    extraLegacyKeys: ["MAINTENANCE", "RESERVATIONS", "FINANCE", "FACILITIES"],
+  });
   await seedStaffAccounts({ password: "TestPassword123!" });
   const frontDesk = await prisma.staffAccount.create({
     data: {
@@ -34,10 +38,20 @@ async function seedActors() {
       isActive: true,
     },
   });
+  await prisma.staffAccount.create({
+    data: {
+      email: "facility@peniel.example",
+      passwordHash: await bcrypt.hash("TestPassword123!", 10),
+      role: "DEPARTMENT",
+      departmentKey: "FACILITY",
+      displayName: "Facility Department",
+      isActive: true,
+    },
+  });
 
   const mgmtToken = await loginAs("management@peniel.example", "TestPassword123!");
   const frontDeskToken = await loginAs("frontdesk@peniel.example", "TestPassword123!");
-  const deptToken = await loginAs("maintenance@peniel.example", "TestPassword123!");
+  const deptToken = await loginAs("facility@peniel.example", "TestPassword123!");
 
   return { mgmtToken, frontDeskToken, deptToken, frontDesk };
 }
@@ -107,23 +121,39 @@ describe("Phase 4A — Tracking Token Safety, Revocation, Regeneration & Log Red
 
   it("sets 30-day expiry on CLOSED, enforces expiry for CLOSED and REJECTED fixtures, and prevents repeated CLOSED transitions from extending expiry", async () => {
     const { mgmtToken, deptToken } = await seedActors();
-    const { complaint, trackingToken } = await submitComplaint("MAINTENANCE");
+    const { complaint, trackingToken } = await submitComplaint();
 
-    // Move SUBMITTED -> IN_PROGRESS -> RESOLVED -> CLOSED
-    await request(app)
-      .patch(`/api/v1/staff/complaints/${complaint.id}/status`)
-      .set("Authorization", `Bearer ${deptToken}`)
-      .send({ status: "IN_PROGRESS" });
+    // Move SUBMITTED -> ASSIGNED -> IN_PROGRESS -> RESOLUTION_SUBMITTED -> CLOSED via v2 endpoints
+    expect(
+      (
+        await request(app)
+          .post(`/api/v1/staff/complaints/${complaint.id}/assign`)
+          .set("Authorization", `Bearer ${mgmtToken}`)
+          .send({ departmentKey: "FACILITY" })
+      ).status
+    ).toBe(200);
 
-    await request(app)
-      .patch(`/api/v1/staff/complaints/${complaint.id}/status`)
-      .set("Authorization", `Bearer ${deptToken}`)
-      .send({ status: "RESOLVED", resolutionSummary: "Replaced AC fan bearing." });
+    expect(
+      (
+        await request(app)
+          .post(`/api/v1/staff/complaints/${complaint.id}/start-work`)
+          .set("Authorization", `Bearer ${deptToken}`)
+      ).status
+    ).toBe(200);
+
+    expect(
+      (
+        await request(app)
+          .post(`/api/v1/staff/complaints/${complaint.id}/resolutions`)
+          .set("Authorization", `Bearer ${deptToken}`)
+          .send({ summary: "Replaced AC fan bearing." })
+      ).status
+    ).toBe(201);
 
     const closeRes = await request(app)
-      .patch(`/api/v1/staff/complaints/${complaint.id}/status`)
+      .post(`/api/v1/staff/complaints/${complaint.id}/resolutions/approve`)
       .set("Authorization", `Bearer ${mgmtToken}`)
-      .send({ status: "CLOSED" });
+      .send({});
     expect(closeRes.status).toBe(200);
 
     const closedComplaint = await prisma.complaint.findUnique({ where: { id: complaint.id } });
@@ -135,10 +165,10 @@ describe("Phase 4A — Tracking Token Safety, Revocation, Regeneration & Log Red
 
     // Repeated CLOSED transition is rejected and does NOT extend expiry
     const repeatClose = await request(app)
-      .patch(`/api/v1/staff/complaints/${complaint.id}/status`)
+      .post(`/api/v1/staff/complaints/${complaint.id}/resolutions/approve`)
       .set("Authorization", `Bearer ${mgmtToken}`)
-      .send({ status: "CLOSED" });
-    expect(repeatClose.status).toBe(400);
+      .send({});
+    expect(repeatClose.status).toBe(409);
 
     const afterRepeat = await prisma.complaint.findUnique({ where: { id: complaint.id } });
     expect(afterRepeat.trackingTokenExpiresAt.getTime()).toBe(expectedExpiry.getTime());

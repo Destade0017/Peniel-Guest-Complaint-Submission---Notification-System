@@ -353,22 +353,22 @@ describe("Task 4B-2B — Comprehensive Complaint Read-Access Security Tests", ()
         expect(mgmtDetail.body.data.trackingTokenHash).toBeUndefined();
       }
 
-      // FRONT_DESK remains blocked on mutation endpoints
+      // FRONT_DESK remains blocked on workflow mutation endpoints
       expect(
         (
           await request(app)
             .patch(`/api/v1/staff/complaints/${c1.complaintId}/status`)
             .set("Authorization", `Bearer ${frontDeskToken}`)
-            .send({ status: "RESOLVED", resolutionSummary: "Front desk attempt" })
+            .send({ status: "CLOSED" })
         ).status
       ).toBe(403);
 
       expect(
         (
           await request(app)
-            .post(`/api/v1/staff/complaints/${c1.complaintId}/updates`)
+            .post(`/api/v1/staff/complaints/${c1.complaintId}/assign`)
             .set("Authorization", `Bearer ${frontDeskToken}`)
-            .send({ message: "Front desk update attempt" })
+            .send({ departmentKey: "FACILITY" })
         ).status
       ).toBe(403);
     });
@@ -517,7 +517,7 @@ describe("Task 4B-2B — Comprehensive Complaint Read-Access Security Tests", ()
         "MAINT_PROGRESS: Testing hot and cold water pressure now."
       );
 
-      // 4. PATCH /api/v1/staff/complaints/:id/status
+      // 4. Legacy PATCH /api/v1/staff/complaints/:id/status is blocked (403) for DEPARTMENT
       const patchRes = await request(app)
         .patch(`/api/v1/staff/complaints/${fixture.complaintId}/status`)
         .set("Authorization", `Bearer ${maintToken}`)
@@ -525,10 +525,7 @@ describe("Task 4B-2B — Comprehensive Complaint Read-Access Security Tests", ()
           status: "RESOLVED",
           resolutionSummary: "Sink washer replaced and verified leak-free.",
         });
-      expect(patchRes.status).toBe(200);
-      assertNoForbiddenDepartmentFields(patchRes.body.data, forbiddenStrings);
-      expect(patchRes.body.data.status).toBe("RESOLVED");
-      expect(patchRes.body.data.block).toBe("EBENEZER");
+      expect(patchRes.status).toBe(403);
     });
   });
 

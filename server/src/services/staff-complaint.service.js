@@ -21,30 +21,21 @@ import {
   recordAuditEvent,
 } from "./audit.service.js";
 
-const ALLOWED_TRANSITIONS = Object.freeze({
-  SUBMITTED: ["IN_PROGRESS"],
-  IN_PROGRESS: ["RESOLVED"],
-  RESOLVED: ["CLOSED"],
-  CLOSED: [],
-});
-
-const statusUpdateSchema = z.object({
-  status: z.enum(["SUBMITTED", "IN_PROGRESS", "RESOLVED", "CLOSED"]),
-  resolutionSummary: z
-    .string()
-    .trim()
-    .min(5, "Resolution summary must be at least 5 characters.")
-    .max(2000, "Resolution summary must be 2000 characters or fewer.")
-    .optional(),
+const legacyStatusCloseSchema = z.object({
+  status: z.literal("CLOSED", {
+    error: "Legacy status endpoint only permits closing verified historical RESOLVED complaints.",
+  }),
   note: z.string().trim().max(500).optional(),
 });
 
 const progressUpdateSchema = z.object({
   message: z
-    .string({ error: "Progress update message is required." })
+    .string({ error: "Update message is required." })
     .trim()
     .min(5, "Update message must be at least 5 characters.")
     .max(1500, "Update message must be 1500 characters or fewer."),
+  visibility: z.enum(["INTERNAL", "GUEST_VISIBLE"]).optional(),
+  kind: z.enum(["NOTE", "ACTION_TAKEN", "PROGRESS"]).optional(),
 });
 
 /**
@@ -493,137 +484,127 @@ export async function getStaffComplaintById(user, complaintId) {
   return formatFullStaffComplaintDetail(complaint);
 }
 
-export async function updateComplaintStatus(user, complaintId, rawBody) {
-  const parsed = statusUpdateSchema.safeParse(rawBody ?? {});
+export async function updateComplaintStatus(
+  user,
+  complaintId,
+  rawBody,
+  { requestId, auditRecorder = recordAuditEvent } = {}
+) {
+  assertManagementRole(user);
+
+  const parsed = legacyStatusCloseSchema.safeParse(rawBody ?? {});
   if (!parsed.success) {
     const errors = {};
     for (const issue of parsed.error.issues) {
       const field = issue.path[0] ? String(issue.path[0]) : "status";
       if (!errors[field]) errors[field] = issue.message;
     }
-    throw new AppError("Please correct the highlighted fields.", 400, errors);
-  }
-
-  const { status: nextStatus, resolutionSummary, note } = parsed.data;
-
-  const existing = await prisma.complaint.findUnique({
-    where: { id: complaintId },
-    include: { assignments: { orderBy: { assignedAt: "asc" } } },
-  });
-  if (!existing) {
-    throw new AppError("Complaint not found.", 404);
-  }
-
-  assertDepartmentAccess(user, existing);
-  assertValidAssignmentState(existing);
-
-  if (existing.status === nextStatus) {
-    throw new AppError(`Complaint is already ${nextStatus}.`, 400);
-  }
-
-  const allowed = ALLOWED_TRANSITIONS[existing.status] || [];
-  if (!allowed.includes(nextStatus)) {
     throw new AppError(
-      `Invalid status transition from ${existing.status} to ${nextStatus}.`,
-      400
+      "Legacy status endpoint only permits closing verified historical RESOLVED complaints.",
+      400,
+      errors
     );
   }
 
-  if (nextStatus === "CLOSED" && user.role !== "MANAGEMENT") {
-    throw new AppError("Only management can close a resolved complaint.", 403);
-  }
-
-  if (nextStatus === "RESOLVED" && !resolutionSummary) {
-    throw new AppError("Please provide a resolution summary.", 400, {
-      resolutionSummary: "Resolution summary is required when marking a complaint resolved.",
-    });
-  }
-
+  const { note } = parsed.data;
   const now = new Date();
-  const notificationType =
-    nextStatus === "RESOLVED"
-      ? "GUEST_RESOLVED"
-      : nextStatus === "CLOSED"
-        ? "GUEST_CLOSED"
-        : "GUEST_STATUS_UPDATE";
+  const terminalExpiresAt = computeTerminalTokenExpiry(now);
 
   const updated = await prisma.$transaction(async (tx) => {
-    const complaint = await tx.complaint.update({
-      where: { id: existing.id },
-      data: {
-        status: nextStatus,
-        ...(nextStatus === "RESOLVED" ? { resolutionSummary, resolvedAt: now } : {}),
-        ...(nextStatus === "CLOSED"
-          ? { closedAt: now, trackingTokenExpiresAt: computeTerminalTokenExpiry(now) }
-          : {}),
+    const { complaint: existing, assignmentState } =
+      await lockAndLoadComplaintForManagementMutation(tx, complaintId);
+
+    if (existing.status !== "RESOLVED") {
+      throw new AppError(
+        "Only verified historical legacy RESOLVED complaints can be closed through this endpoint.",
+        409
+      );
+    }
+
+    const totalResolutionCount = await tx.complaintResolution.count({
+      where: { complaintId: existing.id },
+    });
+
+    if (
+      assignmentState.mode !== "LEGACY" ||
+      existing.assignments.length !== 0 ||
+      totalResolutionCount !== 0
+    ) {
+      throw new AppError(
+        "Complaint is not an eligible historical legacy RESOLVED record.",
+        409
+      );
+    }
+
+    const nextVersion = existing.version + 1;
+    const updateResult = await tx.complaint.updateMany({
+      where: {
+        id: existing.id,
+        version: existing.version,
+        status: "RESOLVED",
       },
-      include: {
-        updates: { orderBy: { createdAt: "asc" } },
-        statusHistory: { orderBy: { createdAt: "asc" } },
+      data: {
+        status: "CLOSED",
+        closedAt: now,
+        trackingTokenExpiresAt: terminalExpiresAt,
+        version: { increment: 1 },
       },
     });
+
+    if (updateResult.count !== 1) {
+      throw new AppError("Complaint was modified concurrently. Please retry.", 409);
+    }
 
     await tx.complaintStatusHistory.create({
       data: {
         complaintId: existing.id,
         actorAccountId: user.id,
-        fromStatus: existing.status,
-        toStatus: nextStatus,
+        fromStatus: "RESOLVED",
+        toStatus: "CLOSED",
         changedByRole: user.role,
         changedByLabel: user.displayName,
-        note: note || (nextStatus === "RESOLVED" ? resolutionSummary : null),
+        note: note || "Historical legacy resolved complaint closed by Management.",
       },
     });
 
-    if (existing.email) {
-      await tx.notification.create({
-        data: {
-          complaintId: existing.id,
-          type: notificationType,
-          toEmail: existing.email,
-          ccEmails: [],
-          payload: {
-            fromStatus: existing.status,
-            toStatus: nextStatus,
-            resolutionSummary: nextStatus === "RESOLVED" ? resolutionSummary : existing.resolutionSummary,
-            changedByLabel: user.displayName,
-          },
-          status: "PENDING",
-          attempts: 0,
-        },
-      });
-    }
-
-    const detailSelect =
-      user.role === "DEPARTMENT"
-        ? buildDepartmentDetailSelect(user.departmentKey)
-        : FULL_STAFF_DETAIL_SELECT;
+    await auditRecorder(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.COMPLAINT_CLOSED,
+      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+      entityId: existing.id,
+      metadata: {
+        reference: existing.reference,
+        fromStatus: "RESOLVED",
+        toStatus: "CLOSED",
+        legacyClosure: true,
+        version: nextVersion,
+      },
+      requestId,
+    });
 
     return tx.complaint.findUnique({
-      where: { id: complaint.id },
-      select: detailSelect,
+      where: { id: existing.id },
+      select: FULL_STAFF_DETAIL_SELECT,
     });
   });
 
-  logger.info("complaint_status_updated", {
+  logger.info("legacy_complaint_closed", {
+    requestId,
     reference: updated.reference,
-    fromStatus: existing.status,
-    toStatus: nextStatus,
     actorRole: user.role,
   });
 
-  try {
-    triggerWorkerCycle();
-  } catch {
-    // Non-blocking
-  }
-
-  return user.role === "DEPARTMENT"
-    ? formatDepartmentComplaintDetail(updated)
-    : formatFullStaffComplaintDetail(updated);
+  return formatFullStaffComplaintDetail(updated);
 }
 
-export async function addComplaintProgressUpdate(user, complaintId, rawBody) {
+export async function addComplaintProgressUpdate(
+  user,
+  complaintId,
+  rawBody,
+  { requestId, auditRecorder = recordAuditEvent } = {}
+) {
+  const scope = assertComplaintReadRole(user);
+
   const parsed = progressUpdateSchema.safeParse(rawBody ?? {});
   if (!parsed.success) {
     const errors = {};
@@ -634,63 +615,78 @@ export async function addComplaintProgressUpdate(user, complaintId, rawBody) {
     throw new AppError("Please correct the highlighted fields.", 400, errors);
   }
 
-  const existing = await prisma.complaint.findUnique({
-    where: { id: complaintId },
-    include: { assignments: { orderBy: { assignedAt: "asc" } } },
-  });
-  if (!existing) {
-    throw new AppError("Complaint not found.", 404);
+  let effectiveVisibility;
+  if (scope === "DEPARTMENT") {
+    if (parsed.data.visibility === "GUEST_VISIBLE") {
+      throw new AppError("Departments may only add internal notes.", 403);
+    }
+    effectiveVisibility = "INTERNAL";
+  } else {
+    effectiveVisibility = parsed.data.visibility || "INTERNAL";
   }
 
-  assertDepartmentAccess(user, existing);
-  assertValidAssignmentState(existing);
+  const effectiveKind = parsed.data.kind || "NOTE";
 
-  if (existing.status === "CLOSED") {
-    throw new AppError("Cannot add updates to a closed complaint.", 400);
-  }
+  const { updateRecord, reference } = await prisma.$transaction(async (tx) => {
+    let existing;
+    if (scope === "DEPARTMENT") {
+      const loaded = await lockAndLoadComplaintForDepartmentMutation(tx, user, complaintId);
+      existing = loaded.complaint;
 
-  const updateRecord = await prisma.$transaction(async (tx) => {
+      if (isTerminalComplaintStatus(existing.status)) {
+        throw new AppError("Departments cannot add updates to closed or rejected complaints.", 400);
+      }
+    } else {
+      const loaded = await lockAndLoadComplaintForManagementMutation(tx, complaintId);
+      existing = loaded.complaint;
+    }
+
     const created = await tx.complaintUpdate.create({
       data: {
         complaintId: existing.id,
         authorAccountId: user.id,
         authorRole: user.role,
         authorLabel: user.displayName,
-        visibility: "GUEST_VISIBLE",
+        visibility: effectiveVisibility,
+        kind: effectiveKind,
         message: parsed.data.message,
+      },
+      select: {
+        id: true,
+        complaintId: true,
+        authorRole: true,
+        authorLabel: true,
+        visibility: true,
+        kind: true,
+        message: true,
+        createdAt: true,
       },
     });
 
-    if (existing.email) {
-      await tx.notification.create({
-        data: {
-          complaintId: existing.id,
-          type: "GUEST_PROGRESS_UPDATE",
-          toEmail: existing.email,
-          ccEmails: [],
-          payload: {
-            authorLabel: user.displayName,
-            message: parsed.data.message,
-          },
-          status: "PENDING",
-          attempts: 0,
-        },
-      });
-    }
+    await auditRecorder(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.COMPLAINT_UPDATE_ADDED,
+      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+      entityId: existing.id,
+      metadata: {
+        reference: existing.reference,
+        updateId: created.id,
+        visibility: effectiveVisibility,
+        kind: effectiveKind,
+        complaintStatus: existing.status,
+      },
+      requestId,
+    });
 
-    return created;
+    return { updateRecord: created, reference: existing.reference };
   });
 
-  logger.info("complaint_progress_update_added", {
-    reference: existing.reference,
+  logger.info("complaint_update_added", {
+    requestId,
+    reference,
     actorRole: user.role,
+    visibility: effectiveVisibility,
   });
-
-  try {
-    triggerWorkerCycle();
-  } catch {
-    // Non-blocking
-  }
 
   return updateRecord;
 }

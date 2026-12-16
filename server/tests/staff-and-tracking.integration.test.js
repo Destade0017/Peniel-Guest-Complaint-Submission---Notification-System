@@ -1,14 +1,29 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
+import bcrypt from "bcryptjs";
 import request from "supertest";
 import app from "../src/app.js";
 import prisma from "../src/db/prisma.js";
+import { seedDepartments } from "../prisma/seed-departments.js";
 import { seedStaffAccounts } from "../prisma/seed-staff.js";
 import { cleanTestDatabase } from "./helpers/test-db-cleanup.js";
 
 describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () => {
   beforeEach(async () => {
     await cleanTestDatabase(prisma);
+    await seedDepartments({
+      extraLegacyKeys: ["MAINTENANCE", "RESERVATIONS", "FINANCE", "FACILITIES"],
+    });
     await seedStaffAccounts({ password: "TestPassword123!" });
+    await prisma.staffAccount.create({
+      data: {
+        email: "facility@peniel.example",
+        passwordHash: await bcrypt.hash("TestPassword123!", 10),
+        role: "DEPARTMENT",
+        departmentKey: "FACILITY",
+        displayName: "Facility Department",
+        isActive: true,
+      },
+    });
   });
 
   afterAll(async () => {
@@ -96,60 +111,77 @@ describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () =>
     expect(mgmtList.body.data).toHaveLength(2);
   });
 
-  it("supports controlled status transitions, progress updates, resolution, closure, and guest tracking", async () => {
-    const { reference, trackingToken } = await submitSample("MAINTENANCE_FACILITIES", "MAINTENANCE");
-    const maintToken = await loginAs("maintenance@peniel.example");
+  it("supports controlled v2 status transitions, updates, resolution approval, closure, and guest tracking", async () => {
+    const { reference, trackingToken } = await submitSample("MAINTENANCE_FACILITIES", null);
+    const facilityToken = await loginAs("facility@peniel.example");
     const mgmtToken = await loginAs("management@peniel.example");
 
     const listRes = await request(app)
       .get("/api/v1/staff/complaints")
-      .set("Authorization", `Bearer ${maintToken}`);
+      .set("Authorization", `Bearer ${mgmtToken}`);
     const complaintId = listRes.body.data[0].id;
 
-    // Cannot jump directly from SUBMITTED to RESOLVED
-    const skipRes = await request(app)
-      .patch(`/api/v1/staff/complaints/${complaintId}/status`)
-      .set("Authorization", `Bearer ${maintToken}`)
-      .send({ status: "RESOLVED", resolutionSummary: "Done" });
-    expect(skipRes.status).toBe(400);
+    // SUBMITTED -> ASSIGNED (Management)
+    const assignRes = await request(app)
+      .post(`/api/v1/staff/complaints/${complaintId}/assign`)
+      .set("Authorization", `Bearer ${mgmtToken}`)
+      .send({ departmentKey: "FACILITY" });
+    expect(assignRes.status).toBe(200);
+    expect(assignRes.body.data.status).toBe("ASSIGNED");
 
-    // SUBMITTED -> IN_PROGRESS
+    // Cannot jump directly from ASSIGNED to RESOLUTION_SUBMITTED
+    const skipRes = await request(app)
+      .post(`/api/v1/staff/complaints/${complaintId}/resolutions`)
+      .set("Authorization", `Bearer ${facilityToken}`)
+      .send({ summary: "Done without starting work" });
+    expect(skipRes.status).toBe(409);
+
+    // ASSIGNED -> IN_PROGRESS (Assigned Department)
     const inProgRes = await request(app)
-      .patch(`/api/v1/staff/complaints/${complaintId}/status`)
-      .set("Authorization", `Bearer ${maintToken}`)
-      .send({ status: "IN_PROGRESS" });
+      .post(`/api/v1/staff/complaints/${complaintId}/start-work`)
+      .set("Authorization", `Bearer ${facilityToken}`);
     expect(inProgRes.status).toBe(200);
     expect(inProgRes.body.data.status).toBe("IN_PROGRESS");
 
-    // Add guest-facing progress update
+    // Add guest-facing progress update (Management only per Q-14a) + internal note (Department)
+    const deptNoteRes = await request(app)
+      .post(`/api/v1/staff/complaints/${complaintId}/updates`)
+      .set("Authorization", `Bearer ${facilityToken}`)
+      .send({ message: "Internal technician diagnostic note." });
+    expect(deptNoteRes.status).toBe(201);
+    expect(deptNoteRes.body.data.visibility).toBe("INTERNAL");
+
     const updateRes = await request(app)
       .post(`/api/v1/staff/complaints/${complaintId}/updates`)
-      .set("Authorization", `Bearer ${maintToken}`)
-      .send({ message: "Technician is currently replacing the thermostat." });
-    expect(updateRes.status).toBe(201);
-
-    // IN_PROGRESS -> RESOLVED
-    const resolvedRes = await request(app)
-      .patch(`/api/v1/staff/complaints/${complaintId}/status`)
-      .set("Authorization", `Bearer ${maintToken}`)
+      .set("Authorization", `Bearer ${mgmtToken}`)
       .send({
-        status: "RESOLVED",
-        resolutionSummary: "Thermostat replaced and hot water tested.",
+        visibility: "GUEST_VISIBLE",
+        message: "Technician is currently replacing the thermostat.",
       });
-    expect(resolvedRes.status).toBe(200);
-    expect(resolvedRes.body.data.status).toBe("RESOLVED");
+    expect(updateRes.status).toBe(201);
+    expect(updateRes.body.data.visibility).toBe("GUEST_VISIBLE");
 
-    // Department cannot close; only Management can
+    // IN_PROGRESS -> RESOLUTION_SUBMITTED (Assigned Department)
+    const proposedRes = await request(app)
+      .post(`/api/v1/staff/complaints/${complaintId}/resolutions`)
+      .set("Authorization", `Bearer ${facilityToken}`)
+      .send({
+        summary: "Thermostat replaced and hot water tested.",
+      });
+    expect(proposedRes.status).toBe(201);
+    expect(proposedRes.body.data.status).toBe("RESOLUTION_SUBMITTED");
+
+    // Department cannot approve/close; only Management can
     const deptClose = await request(app)
-      .patch(`/api/v1/staff/complaints/${complaintId}/status`)
-      .set("Authorization", `Bearer ${maintToken}`)
-      .send({ status: "CLOSED" });
+      .post(`/api/v1/staff/complaints/${complaintId}/resolutions/approve`)
+      .set("Authorization", `Bearer ${facilityToken}`)
+      .send({});
     expect(deptClose.status).toBe(403);
 
     const mgmtClose = await request(app)
-      .patch(`/api/v1/staff/complaints/${complaintId}/status`)
+      .post(`/api/v1/staff/complaints/${complaintId}/resolutions/approve`)
       .set("Authorization", `Bearer ${mgmtToken}`)
-      .send({ status: "CLOSED" });
+      .send({});
     expect(mgmtClose.status).toBe(200);
     expect(mgmtClose.body.data.status).toBe("CLOSED");
 
@@ -160,6 +192,9 @@ describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () =>
     expect(tokenTrack.body.data.status).toBe("CLOSED");
     expect(tokenTrack.body.data.resolutionSummary).toBe("Thermostat replaced and hot water tested.");
     expect(tokenTrack.body.data.updates).toHaveLength(1);
+    expect(tokenTrack.body.data.updates[0].message).toBe(
+      "Technician is currently replacing the thermostat."
+    );
     expect(tokenTrack.body.data.departmentKey).toBeUndefined();
 
     // Expired tracking token is rejected with 404
@@ -191,16 +226,18 @@ describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () =>
     expect(wrongRef.status).toBe(404);
     expect(wrongEmail.body).toEqual(wrongRef.body);
 
-    // Verify outbox notifications were created for internal, confirmation, status updates, progress, resolved, closed
+    // Verify v2 outbox notifications (Management submission, guest confirmation, dept assignment, resolution proposal — NO automatic guest status/progress/close emails per Q-10)
     const notifications = await prisma.notification.findMany({
       where: { complaintId },
     });
     const types = notifications.map((n) => n.type);
     expect(types).toContain("INTERNAL_COMPLAINT_SUBMITTED_MGMT");
     expect(types).toContain("GUEST_CONFIRMATION");
-    expect(types).toContain("GUEST_STATUS_UPDATE");
-    expect(types).toContain("GUEST_PROGRESS_UPDATE");
-    expect(types).toContain("GUEST_RESOLVED");
-    expect(types).toContain("GUEST_CLOSED");
+    expect(types).toContain("INTERNAL_COMPLAINT_ASSIGNED");
+    expect(types).toContain("INTERNAL_RESOLUTION_SUBMITTED");
+    expect(types).not.toContain("GUEST_STATUS_UPDATE");
+    expect(types).not.toContain("GUEST_PROGRESS_UPDATE");
+    expect(types).not.toContain("GUEST_RESOLVED");
+    expect(types).not.toContain("GUEST_CLOSED");
   });
 });

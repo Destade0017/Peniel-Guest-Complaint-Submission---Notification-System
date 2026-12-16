@@ -30,8 +30,12 @@ router.get(
   requireRole("DEPARTMENT", "FRONT_DESK", "MANAGEMENT"),
   getComplaintDetail
 );
-router.patch("/complaints/:id/status", requireRole("DEPARTMENT", "MANAGEMENT"), changeStatus);
-router.post("/complaints/:id/updates", requireRole("DEPARTMENT", "MANAGEMENT"), createProgressUpdate);
+router.patch("/complaints/:id/status", requireRole("MANAGEMENT"), changeStatus);
+router.post(
+  "/complaints/:id/updates",
+  requireRole("DEPARTMENT", "FRONT_DESK", "MANAGEMENT"),
+  createProgressUpdate
+);
 
 router.post("/complaints/:id/assign", requireRole("MANAGEMENT"), assignComplaint);
 router.post("/complaints/:id/reassign", requireRole("MANAGEMENT"), reassignComplaint);

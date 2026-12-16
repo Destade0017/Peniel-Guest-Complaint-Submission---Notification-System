@@ -25,12 +25,16 @@ export async function getComplaintDetail(req, res) {
 }
 
 export async function changeStatus(req, res) {
-  const data = await updateComplaintStatus(req.user, req.params.id, req.body);
+  const data = await updateComplaintStatus(req.user, req.params.id, req.body, {
+    requestId: req.id,
+  });
   res.status(200).json({ data });
 }
 
 export async function createProgressUpdate(req, res) {
-  const data = await addComplaintProgressUpdate(req.user, req.params.id, req.body);
+  const data = await addComplaintProgressUpdate(req.user, req.params.id, req.body, {
+    requestId: req.id,
+  });
   res.status(201).json({ data });
 }
 

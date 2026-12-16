@@ -564,6 +564,24 @@ describe("Task 4B-3D-1 — Start Work & Resolution Workflow", () => {
       );
 
       // Valid return
+      const totalNotifsBeforeReturn = await prisma.notification.count({ where: { complaintId } });
+      const guestNotifsBeforeReturn = await prisma.notification.count({
+        where: {
+          complaintId,
+          type: {
+            in: [
+              "GUEST_CONFIRMATION",
+              "GUEST_STATUS_UPDATE",
+              "GUEST_PROGRESS_UPDATE",
+              "GUEST_RESOLVED",
+              "GUEST_CLOSED",
+              "GUEST_CUSTOM_MESSAGE",
+              "GUEST_TRACKING_RECOVERY",
+            ],
+          },
+        },
+      });
+
       const returnRes = await request(app)
         .post(`/api/v1/staff/complaints/${complaintId}/resolutions/return`)
         .set("Authorization", `Bearer ${mgmtToken}`)
@@ -578,7 +596,7 @@ describe("Task 4B-3D-1 — Start Work & Resolution Workflow", () => {
         "Please replace the pump permanently rather than temporary patch."
       );
 
-      // INTERNAL_RESOLUTION_RETURNED queued to assigned department; zero guest emails
+      // Exactly one new notification (INTERNAL_RESOLUTION_RETURNED to assigned dept) and zero new GUEST_* notifications
       const expectedDept = resolveDepartmentRecipients("FACILITY");
       const returnNotifs = await prisma.notification.findMany({
         where: { complaintId, type: "INTERNAL_RESOLUTION_RETURNED" },
@@ -586,6 +604,27 @@ describe("Task 4B-3D-1 — Start Work & Resolution Workflow", () => {
       expect(returnNotifs).toHaveLength(1);
       expect(returnNotifs[0].toEmail).toBe(expectedDept.to);
       expect(returnNotifs[0].ccEmails).toEqual(expectedDept.cc);
+
+      expect(await prisma.notification.count({ where: { complaintId } })).toBe(
+        totalNotifsBeforeReturn + 1
+      );
+      const guestNotifsAfterReturn = await prisma.notification.count({
+        where: {
+          complaintId,
+          type: {
+            in: [
+              "GUEST_CONFIRMATION",
+              "GUEST_STATUS_UPDATE",
+              "GUEST_PROGRESS_UPDATE",
+              "GUEST_RESOLVED",
+              "GUEST_CLOSED",
+              "GUEST_CUSTOM_MESSAGE",
+              "GUEST_TRACKING_RECOVERY",
+            ],
+          },
+        },
+      });
+      expect(guestNotifsAfterReturn).toBe(guestNotifsBeforeReturn);
 
       // Department can submit a second resolution after return (preserving first RETURNED record)
       const secondProposal = await request(app)
@@ -612,6 +651,137 @@ describe("Task 4B-3D-1 — Start Work & Resolution Workflow", () => {
           .send({ reviewNote: "Concurrent approve attempt" }),
       ]);
       expect([retRace.status, appRace.status].sort()).toEqual([200, 409]);
+    });
+  });
+
+  describe("5. Cross-workflow concurrency (Start Work / Resolution Submission vs Reassignment)", () => {
+    it("serializes concurrent Start Work (FACILITY) and Reassignment (FACILITY -> HOUSEKEEPING) without violating invariants", async () => {
+      const { complaintId } = await createAssignedComplaint("FACILITY");
+
+      const [startRes, reassignRes] = await Promise.all([
+        request(app)
+          .post(`/api/v1/staff/complaints/${complaintId}/start-work`)
+          .set("Authorization", `Bearer ${facilityToken}`)
+          .set("X-Request-Id", "req-race-start"),
+        request(app)
+          .post(`/api/v1/staff/complaints/${complaintId}/reassign`)
+          .set("Authorization", `Bearer ${mgmtToken}`)
+          .set("X-Request-Id", "req-race-reassign-1")
+          .send({ departmentKey: "HOUSEKEEPING", reason: "Reassigning to Housekeeping" }),
+      ]);
+
+      // Reassignment must always succeed (from ASSIGNED or IN_PROGRESS); Start Work either succeeds first (200) or loses (404)
+      expect(reassignRes.status).toBe(200);
+      expect([200, 404]).toContain(startRes.status);
+
+      const dbComplaint = await prisma.complaint.findUnique({ where: { id: complaintId } });
+      expect(dbComplaint.status).toBe("ASSIGNED");
+      expect(dbComplaint.departmentKey).toBe("HOUSEKEEPING");
+
+      const activeAssignments = await prisma.complaintAssignment.findMany({
+        where: { complaintId, endedAt: null },
+      });
+      expect(activeAssignments).toHaveLength(1);
+      expect(activeAssignments[0].toDepartmentKey).toBe("HOUSEKEEPING");
+
+      const history = await prisma.complaintStatusHistory.findMany({
+        where: { complaintId },
+        orderBy: { createdAt: "asc" },
+      });
+      const startAudits = await prisma.auditEvent.findMany({
+        where: { entityId: complaintId, action: "COMPLAINT_STATUS_CHANGED" },
+      });
+      const reassignAudits = await prisma.auditEvent.findMany({
+        where: { entityId: complaintId, action: "COMPLAINT_REASSIGNED" },
+      });
+      const assignNotifs = await prisma.notification.findMany({
+        where: { complaintId, type: "INTERNAL_COMPLAINT_ASSIGNED" },
+      });
+
+      expect(reassignAudits).toHaveLength(1);
+      expect(assignNotifs).toHaveLength(2); // initial FACILITY + reassigned HOUSEKEEPING
+
+      if (startRes.status === 200) {
+        // Outcome A: Start Work won the row lock first, then Reassignment transitioned IN_PROGRESS -> ASSIGNED
+        expect(dbComplaint.version).toBe(4);
+        expect(startAudits).toHaveLength(1);
+        expect(history.map((h) => h.toStatus)).toEqual([
+          "SUBMITTED",
+          "ASSIGNED",
+          "IN_PROGRESS",
+          "ASSIGNED",
+        ]);
+      } else {
+        // Outcome B: Reassignment won the row lock first, so stale FACILITY Start Work failed with 404
+        expect(startRes.status).toBe(404);
+        expect(dbComplaint.version).toBe(3);
+        expect(startAudits).toHaveLength(0);
+        expect(history.map((h) => h.toStatus)).toEqual(["SUBMITTED", "ASSIGNED", "ASSIGNED"]);
+      }
+    });
+
+    it("serializes concurrent Resolution Submission (FACILITY) and Reassignment (FACILITY -> HOUSEKEEPING) so strictly one succeeds", async () => {
+      const { complaintId } = await createAssignedComplaint("FACILITY");
+      const startOk = await request(app)
+        .post(`/api/v1/staff/complaints/${complaintId}/start-work`)
+        .set("Authorization", `Bearer ${facilityToken}`);
+      expect(startOk.status).toBe(200);
+
+      const [proposeRes, reassignRes] = await Promise.all([
+        request(app)
+          .post(`/api/v1/staff/complaints/${complaintId}/resolutions`)
+          .set("Authorization", `Bearer ${facilityToken}`)
+          .set("X-Request-Id", "req-race-propose")
+          .send({ summary: "Replaced condensate hose and verified dry floor." }),
+        request(app)
+          .post(`/api/v1/staff/complaints/${complaintId}/reassign`)
+          .set("Authorization", `Bearer ${mgmtToken}`)
+          .set("X-Request-Id", "req-race-reassign-2")
+          .send({ departmentKey: "HOUSEKEEPING", reason: "Handover to Housekeeping" }),
+      ]);
+
+      const dbComplaint = await prisma.complaint.findUnique({ where: { id: complaintId } });
+      const activeAssignments = await prisma.complaintAssignment.findMany({
+        where: { complaintId, endedAt: null },
+      });
+      const pendingResolutions = await prisma.complaintResolution.findMany({
+        where: { complaintId, status: "PENDING" },
+      });
+      const proposalAudits = await prisma.auditEvent.findMany({
+        where: { entityId: complaintId, action: "COMPLAINT_RESOLUTION_SUBMITTED" },
+      });
+      const reassignAudits = await prisma.auditEvent.findMany({
+        where: { entityId: complaintId, action: "COMPLAINT_REASSIGNED" },
+      });
+      const proposalNotifs = await prisma.notification.findMany({
+        where: { complaintId, type: "INTERNAL_RESOLUTION_SUBMITTED" },
+      });
+
+      expect(activeAssignments).toHaveLength(1);
+
+      if (proposeRes.status === 201) {
+        // Outcome A: Resolution submission won; Reassignment rejected with 409
+        expect(reassignRes.status).toBe(409);
+        expect(dbComplaint.status).toBe("RESOLUTION_SUBMITTED");
+        expect(dbComplaint.departmentKey).toBe("FACILITY");
+        expect(activeAssignments[0].toDepartmentKey).toBe("FACILITY");
+        expect(pendingResolutions).toHaveLength(1);
+        expect(pendingResolutions[0].submittedByAccountId).toBe(facilityAcct.id);
+        expect(proposalAudits).toHaveLength(1);
+        expect(proposalNotifs).toHaveLength(1);
+        expect(reassignAudits).toHaveLength(0);
+      } else {
+        // Outcome B: Reassignment won; former FACILITY resolution submission rejected with 404
+        expect(reassignRes.status).toBe(200);
+        expect(proposeRes.status).toBe(404);
+        expect(dbComplaint.status).toBe("ASSIGNED");
+        expect(dbComplaint.departmentKey).toBe("HOUSEKEEPING");
+        expect(activeAssignments[0].toDepartmentKey).toBe("HOUSEKEEPING");
+        expect(pendingResolutions).toHaveLength(0);
+        expect(proposalAudits).toHaveLength(0);
+        expect(proposalNotifs).toHaveLength(0);
+        expect(reassignAudits).toHaveLength(1);
+      }
     });
   });
 });

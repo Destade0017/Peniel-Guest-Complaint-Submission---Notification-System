@@ -260,18 +260,18 @@ describe("Task 4B-2A — Secure Complaint Read Access & Role-Specific Projection
       expect(detailRes.body.data.trackingTokenHash).toBeUndefined();
     }
 
-    // FRONT_DESK must remain blocked (403) on mutation routes
+    // FRONT_DESK must remain blocked (403) on workflow status/assignment mutation routes
     const fdPatch = await request(app)
       .patch(`/api/v1/staff/complaints/${complaintId}/status`)
       .set("Authorization", `Bearer ${frontDeskToken}`)
-      .send({ status: "RESOLVED", resolutionSummary: "Fixed sink leak." });
+      .send({ status: "CLOSED" });
     expect(fdPatch.status).toBe(403);
 
-    const fdUpdate = await request(app)
-      .post(`/api/v1/staff/complaints/${complaintId}/updates`)
+    const fdAssign = await request(app)
+      .post(`/api/v1/staff/complaints/${complaintId}/assign`)
       .set("Authorization", `Bearer ${frontDeskToken}`)
-      .send({ message: "Trying to post progress update." });
-    expect(fdUpdate.status).toBe(403);
+      .send({ departmentKey: "FACILITY" });
+    expect(fdAssign.status).toBe(403);
   });
 
   it("restricts DEPARTMENT reads to own assigned complaints, strips guest contact info and non-own internal notes, and returns 404 after reassignment", async () => {
@@ -344,19 +344,16 @@ describe("Task 4B-2A — Secure Complaint Read Access & Role-Specific Projection
     expect(body.resolutions).toHaveLength(1);
     expect(body.resolutions[0].summary).toBe("Replaced worn sink washer and tested for leaks.");
 
-    // PATCH /status response for DEPARTMENT also strips phone and email
-    const patchRes = await request(app)
-      .patch(`/api/v1/staff/complaints/${complaintId}/status`)
+    // POST /updates response for DEPARTMENT strips phone, email, and authorAccountId
+    const postNoteRes = await request(app)
+      .post(`/api/v1/staff/complaints/${complaintId}/updates`)
       .set("Authorization", `Bearer ${maintToken}`)
-      .send({
-        status: "RESOLVED",
-        resolutionSummary: "Replaced worn sink washer and verified zero leaks.",
-      });
-    expect(patchRes.status).toBe(200);
-    expect(patchRes.body.data.phone).toBeUndefined();
-    expect(patchRes.body.data.email).toBeUndefined();
-    expect(patchRes.body.data.communications).toBeUndefined();
-    expect(patchRes.body.data.block).toBe("EBENEZER");
+      .send({ message: "Replaced worn sink washer and verified zero leaks." });
+    expect(postNoteRes.status).toBe(201);
+    expect(postNoteRes.body.data.visibility).toBe("INTERNAL");
+    expect(postNoteRes.body.data.authorAccountId).toBeUndefined();
+    expect(postNoteRes.body.data.phone).toBeUndefined();
+    expect(postNoteRes.body.data.email).toBeUndefined();
   });
 
   it("fails closed for unexpected roles at service level and preserves guest tracking response contract", async () => {
