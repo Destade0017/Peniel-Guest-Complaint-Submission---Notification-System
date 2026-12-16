@@ -73,7 +73,10 @@ export async function submitFeedback(
         error?.code === "P2002" &&
         (Array.isArray(error?.meta?.target)
           ? error.meta.target.includes("reference")
-          : String(error?.meta?.target || "").includes("reference"));
+          : String(error?.meta?.target || "").includes("reference") ||
+            String(error?.message || "").includes("reference") ||
+            Array.isArray(error?.meta?.driverAdapterError?.cause?.constraint?.fields) &&
+              error.meta.driverAdapterError.cause.constraint.fields.includes("reference"));
 
       if (isUniqueReferenceCollision && attempt < MAX_REFERENCE_RETRIES) {
         logger.warn("feedback_reference_collision_retrying", { requestId, attempt });

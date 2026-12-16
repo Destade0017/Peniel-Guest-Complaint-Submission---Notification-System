@@ -6,6 +6,7 @@ import { requestIdMiddleware } from "./middlewares/requestId.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 import healthRouter from "./routes/health.routes.js";
 import complaintRouter from "./routes/complaintsRoute.js";
+import feedbackRouter from "./routes/feedback.routes.js";
 import authRouter from "./routes/auth.routes.js";
 import trackingRouter from "./routes/tracking.routes.js";
 import staffRouter from "./routes/staff.routes.js";
@@ -27,6 +28,7 @@ export function createApp() {
 
   app.use(healthRouter);
   app.use("/api/v1/complaints", complaintRouter);
+  app.use("/api/v1/feedback", feedbackRouter);
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/tracking", trackingRouter);
   app.use("/api/v1/staff", staffRouter);
