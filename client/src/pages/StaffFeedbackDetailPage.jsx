@@ -13,6 +13,18 @@ import {
   getAllowedFeedbackActions,
 } from "../utils/feedbackConfig.js";
 import { FeedbackStatusBadge } from "../components/FeedbackStatusBadge.jsx";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Skeleton,
+  Textarea,
+} from "../components/ui/index.js";
 
 const BLOCK_LABELS = Object.freeze({
   ELIM: "Elim",
@@ -263,56 +275,50 @@ export function StaffFeedbackDetailPage({ token, user, feedbackId, onBack, onLog
 
   if (loading) {
     return (
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <p className="text-sm text-slate-500">Loading feedback details...</p>
-      </section>
+      <Card>
+        <CardContent className="space-y-4 pt-6" aria-busy="true">
+          <p className="text-sm text-[var(--text-muted)]">Loading feedback details...</p>
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-24 w-full" />
+        </CardContent>
+      </Card>
     );
   }
 
   if (notFound) {
     return (
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-sm font-medium text-slate-700 hover:text-slate-900"
-        >
-          &larr; Back to Feedback
-        </button>
-        <div
-          role="alert"
-          className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
-        >
-          Feedback record not found. It may have been removed or the link may be invalid.
-        </div>
-      </section>
+      <Card>
+        <CardContent className="space-y-4 pt-6">
+          <Button variant="ghost" size="sm" onClick={onBack}>
+            &larr; Back to Feedback
+          </Button>
+          <Alert tone="warning">
+            Feedback record not found. It may have been removed or the link may be invalid.
+          </Alert>
+        </CardContent>
+      </Card>
     );
   }
 
   if (loadError || !feedback) {
     return (
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-sm font-medium text-slate-700 hover:text-slate-900"
-        >
-          &larr; Back to Feedback
-        </button>
-        <div
-          role="alert"
-          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-        >
-          <span>{loadError || "Unable to load feedback details."}</span>
-          <button
-            type="button"
-            onClick={() => setReloadKey((k) => k + 1)}
-            className="rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-semibold text-red-800 hover:bg-red-100"
+      <Card>
+        <CardContent className="space-y-4 pt-6">
+          <Button variant="ghost" size="sm" onClick={onBack}>
+            &larr; Back to Feedback
+          </Button>
+          <Alert
+            tone="error"
+            action={
+              <Button variant="secondary" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+                Retry
+              </Button>
+            }
           >
-            Retry
-          </button>
-        </div>
-      </section>
+            {loadError || "Unable to load feedback details."}
+          </Alert>
+        </CardContent>
+      </Card>
     );
   }
 
@@ -329,136 +335,123 @@ export function StaffFeedbackDetailPage({ token, user, feedbackId, onBack, onLog
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-sm font-medium text-slate-700 hover:text-slate-900"
-        >
+        <Button variant="ghost" size="sm" onClick={onBack}>
           &larr; Back to Feedback
-        </button>
-        <button
-          type="button"
-          onClick={onLogout}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Sign Out
-        </button>
+        </Button>
       </div>
 
       {/* Main feedback details */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
-          <div>
-            <p className="font-mono text-sm font-bold text-slate-900">{feedback.reference}</p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-              <span className="rounded bg-amber-50 px-2 py-0.5 font-medium text-amber-900">
-                {FEEDBACK_KIND_LABELS[feedback.kind] || feedback.kind}
-              </span>
-              <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
-                {feedback.topic}
-              </span>
-              {feedback.rating !== null && feedback.rating !== undefined && (
-                <span className="font-semibold text-amber-700">Rating: {feedback.rating}/5</span>
+      <Card>
+        <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-mono text-sm font-semibold text-[var(--text-primary)]">
+                {feedback.reference}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                <Badge tone="amber" dot={false}>
+                  {FEEDBACK_KIND_LABELS[feedback.kind] || feedback.kind}
+                </Badge>
+                <Badge tone="neutral" dot={false}>
+                  {feedback.topic}
+                </Badge>
+                {feedback.rating !== null && feedback.rating !== undefined && (
+                  <span className="font-semibold text-[var(--accent-amber-ink)]">
+                    Rating: {feedback.rating}/5
+                  </span>
+                )}
+              </div>
+              {feedback.createdAt && (
+                <p className="mt-2 text-xs text-[var(--text-muted)]">
+                  Submitted {formatLagosDate(feedback.createdAt)} (WAT)
+                </p>
               )}
             </div>
-            {feedback.createdAt && (
-              <p className="mt-1.5 text-xs text-slate-500">
-                Submitted {formatLagosDate(feedback.createdAt)} (WAT)
+            <FeedbackStatusBadge status={feedback.status} />
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-6 pt-5">
+          <div>
+            <h3 className="text-[11px] font-semibold tracking-[0.08em] text-[var(--text-muted)] uppercase">
+              Feedback Message
+            </h3>
+            <div className="mt-2 whitespace-pre-wrap rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-4 text-sm leading-relaxed text-[var(--text-primary)]">
+              {feedback.message}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-[11px] font-semibold tracking-[0.08em] text-[var(--text-muted)] uppercase">
+              Guest Details
+            </h3>
+            {!hasGuestInfo ? (
+              <p className="mt-2 text-sm italic text-[var(--text-muted)]">
+                Anonymous guest (no identifying details provided).
               </p>
+            ) : (
+              <dl className="mt-2 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                {feedback.guestName && (
+                  <div>
+                    <dt className="text-xs text-[var(--text-muted)]">Guest Name</dt>
+                    <dd className="font-medium text-[var(--text-primary)]">{feedback.guestName}</dd>
+                  </div>
+                )}
+                {feedback.roomNumber && (
+                  <div>
+                    <dt className="text-xs text-[var(--text-muted)]">Room / Apartment</dt>
+                    <dd className="font-medium text-[var(--text-primary)]">
+                      {feedback.roomNumber}
+                    </dd>
+                  </div>
+                )}
+                {feedback.block && (
+                  <div>
+                    <dt className="text-xs text-[var(--text-muted)]">Block</dt>
+                    <dd className="font-medium text-[var(--text-primary)]">
+                      {formatBlock(feedback.block)}
+                    </dd>
+                  </div>
+                )}
+                {canViewContactInfo && feedback.email && (
+                  <div>
+                    <dt className="text-xs text-[var(--text-muted)]">Email</dt>
+                    <dd className="font-medium text-[var(--text-primary)] break-all">
+                      {feedback.email}
+                    </dd>
+                  </div>
+                )}
+                {canViewContactInfo && feedback.phone && (
+                  <div>
+                    <dt className="text-xs text-[var(--text-muted)]">Phone</dt>
+                    <dd className="font-medium text-[var(--text-primary)]">{feedback.phone}</dd>
+                  </div>
+                )}
+              </dl>
             )}
           </div>
-          <FeedbackStatusBadge status={feedback.status} />
-        </div>
-
-        <div className="mt-5">
-          <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            Feedback Message
-          </h3>
-          <div className="mt-2 whitespace-pre-wrap rounded-xl border border-slate-200 bg-stone-50 p-4 text-sm text-slate-800">
-            {feedback.message}
-          </div>
-        </div>
-
-        <div className="mt-5">
-          <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            Guest Details
-          </h3>
-          {!hasGuestInfo ? (
-            <p className="mt-2 text-sm italic text-slate-500">
-              Anonymous guest (no identifying details provided).
-            </p>
-          ) : (
-            <dl className="mt-2 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-              {feedback.guestName && (
-                <div>
-                  <dt className="text-xs text-slate-500">Guest Name</dt>
-                  <dd className="font-medium text-slate-900">{feedback.guestName}</dd>
-                </div>
-              )}
-              {feedback.roomNumber && (
-                <div>
-                  <dt className="text-xs text-slate-500">Room / Apartment</dt>
-                  <dd className="font-medium text-slate-900">{feedback.roomNumber}</dd>
-                </div>
-              )}
-              {feedback.block && (
-                <div>
-                  <dt className="text-xs text-slate-500">Block</dt>
-                  <dd className="font-medium text-slate-900">{formatBlock(feedback.block)}</dd>
-                </div>
-              )}
-              {canViewContactInfo && feedback.email && (
-                <div>
-                  <dt className="text-xs text-slate-500">Email</dt>
-                  <dd className="font-medium text-slate-900">{feedback.email}</dd>
-                </div>
-              )}
-              {canViewContactInfo && feedback.phone && (
-                <div>
-                  <dt className="text-xs text-slate-500">Phone</dt>
-                  <dd className="font-medium text-slate-900">{feedback.phone}</dd>
-                </div>
-              )}
-            </dl>
-          )}
-        </div>
-      </section>
+        </CardContent>
+      </Card>
 
       {/* Status Management (only when role has permitted actions for current status) */}
       {actions.canManageStatus && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <h3 className="text-base font-semibold text-slate-900">Status Management</h3>
-          <p className="mt-1 text-xs text-slate-500">
-            Status changes are recorded in the activity history and do not send emails to guests.
-          </p>
+        <Card>
+          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+            <CardTitle as="h3" className="text-base">
+              Status Management
+            </CardTitle>
+            <CardDescription>
+              Status changes are recorded in the activity history and do not send emails to guests.
+            </CardDescription>
+          </CardHeader>
 
-          {actionError && (
-            <div
-              role="alert"
-              className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-            >
-              {actionError}
-            </div>
-          )}
+          <CardContent className="space-y-4 pt-5">
+            {actionError && <Alert tone="error">{actionError}</Alert>}
+            {actionSuccess && <Alert tone="success">{actionSuccess}</Alert>}
 
-          {actionSuccess && (
-            <div
-              role="status"
-              className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
-            >
-              {actionSuccess}
-            </div>
-          )}
-
-          <div className="mt-4">
-            <label
-              htmlFor="feedback-transition-note"
-              className="block text-sm font-medium text-slate-800"
-            >
-              Optional Transition Note
-            </label>
-            <textarea
+            <Textarea
               id="feedback-transition-note"
+              label="Optional Transition Note"
               rows={2}
               maxLength={1500}
               value={transitionNote}
@@ -466,252 +459,228 @@ export function StaffFeedbackDetailPage({ token, user, feedbackId, onBack, onLog
                 setTransitionNote(e.target.value);
                 if (transitionNoteError) setTransitionNoteError("");
               }}
+              error={transitionNoteError}
               placeholder="Optional internal note for this status change (3–1500 characters if provided)..."
-              className="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
             />
-            {transitionNoteError && (
-              <p className="mt-1 text-xs text-red-700">{transitionNoteError}</p>
-            )}
-          </div>
 
-          <div className="mt-4 flex flex-wrap gap-3">
-            {actions.nextStatus && (
-              <button
-                type="button"
-                disabled={mutating}
-                onClick={() => handleStatusMutation("ADVANCE", actions.nextStatus)}
-                className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-              >
-                {mutating ? "Updating..." : `Mark as ${actions.nextStatusLabel}`}
-              </button>
-            )}
-
-            {actions.canArchive && pendingConfirm !== "ARCHIVE" && (
-              <button
-                type="button"
-                disabled={mutating}
-                onClick={() => {
-                  setActionError("");
-                  setActionSuccess("");
-                  setPendingConfirm("ARCHIVE");
-                }}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
-              >
-                Archive Feedback
-              </button>
-            )}
-
-            {actions.canReopen && pendingConfirm !== "REOPEN" && (
-              <button
-                type="button"
-                disabled={mutating}
-                onClick={() => {
-                  setActionError("");
-                  setActionSuccess("");
-                  setPendingConfirm("REOPEN");
-                }}
-                className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
-              >
-                Reopen to New
-              </button>
-            )}
-          </div>
-
-          {pendingConfirm === "ARCHIVE" && (
-            <div
-              role="region"
-              aria-label="Confirm archive feedback"
-              className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4"
-            >
-              <p className="text-sm font-medium text-amber-950">
-                Are you sure you want to archive this feedback?
-              </p>
-              <p className="mt-1 text-xs text-amber-900">
-                Archived feedback remains readable and staff can still add internal notes, but only
-                Management can reopen it.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={mutating}
-                  onClick={() => handleStatusMutation("ARCHIVE")}
-                  className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+            <div className="flex flex-wrap gap-3">
+              {actions.nextStatus && (
+                <Button
+                  variant="primary"
+                  size="md"
+                  loading={mutating}
+                  onClick={() => handleStatusMutation("ADVANCE", actions.nextStatus)}
                 >
-                  {mutating ? "Archiving..." : "Confirm Archive"}
-                </button>
-                <button
-                  type="button"
+                  {mutating ? "Updating..." : `Mark as ${actions.nextStatusLabel}`}
+                </Button>
+              )}
+
+              {actions.canArchive && pendingConfirm !== "ARCHIVE" && (
+                <Button
+                  variant="secondary"
+                  size="md"
                   disabled={mutating}
-                  onClick={() => setPendingConfirm(null)}
-                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                  onClick={() => {
+                    setActionError("");
+                    setActionSuccess("");
+                    setPendingConfirm("ARCHIVE");
+                  }}
                 >
-                  Cancel
-                </button>
-              </div>
+                  Archive Feedback
+                </Button>
+              )}
+
+              {actions.canReopen && pendingConfirm !== "REOPEN" && (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  disabled={mutating}
+                  onClick={() => {
+                    setActionError("");
+                    setActionSuccess("");
+                    setPendingConfirm("REOPEN");
+                  }}
+                >
+                  Reopen to New
+                </Button>
+              )}
             </div>
-          )}
 
-          {pendingConfirm === "REOPEN" && (
-            <div
-              role="region"
-              aria-label="Confirm reopen feedback"
-              className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4"
-            >
-              <p className="text-sm font-medium text-amber-950">
-                Are you sure you want to reopen this archived feedback?
-              </p>
-              <p className="mt-1 text-xs text-amber-900">
-                Reopening returns this feedback to New status so it can be reviewed again.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={mutating}
-                  onClick={() => handleStatusMutation("REOPEN")}
-                  className="rounded-lg bg-amber-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-60"
-                >
-                  {mutating ? "Reopening..." : "Confirm Reopen"}
-                </button>
-                <button
-                  type="button"
-                  disabled={mutating}
-                  onClick={() => setPendingConfirm(null)}
-                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                >
-                  Cancel
-                </button>
+            {pendingConfirm === "ARCHIVE" && (
+              <div
+                role="region"
+                aria-label="Confirm archive feedback"
+                className="rounded-xl border border-[var(--semantic-warning-border)] bg-[var(--semantic-warning-bg)] p-4"
+              >
+                <p className="text-sm font-medium text-[var(--semantic-warning-text)]">
+                  Are you sure you want to archive this feedback?
+                </p>
+                <p className="mt-1 text-xs text-[var(--semantic-warning-text)]/90">
+                  Archived feedback remains readable and staff can still add internal notes, but
+                  only Management can reopen it.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    loading={mutating}
+                    onClick={() => handleStatusMutation("ARCHIVE")}
+                  >
+                    {mutating ? "Archiving..." : "Confirm Archive"}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={mutating}
+                    onClick={() => setPendingConfirm(null)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
               </div>
-            </div>
-          )}
-        </section>
+            )}
+
+            {pendingConfirm === "REOPEN" && (
+              <div
+                role="region"
+                aria-label="Confirm reopen feedback"
+                className="rounded-xl border border-[var(--semantic-warning-border)] bg-[var(--semantic-warning-bg)] p-4"
+              >
+                <p className="text-sm font-medium text-[var(--semantic-warning-text)]">
+                  Are you sure you want to reopen this archived feedback?
+                </p>
+                <p className="mt-1 text-xs text-[var(--semantic-warning-text)]/90">
+                  Reopening returns this feedback to New status so it can be reviewed again.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    loading={mutating}
+                    onClick={() => handleStatusMutation("REOPEN")}
+                  >
+                    {mutating ? "Reopening..." : "Confirm Reopen"}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={mutating}
+                    onClick={() => setPendingConfirm(null)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* Activity History */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <h3 className="text-base font-semibold text-slate-900">Activity History</h3>
+      <Card>
+        <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+          <CardTitle as="h3" className="text-base">
+            Activity History
+          </CardTitle>
+        </CardHeader>
 
-        {activities.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-500">No activity recorded yet.</p>
-        ) : (
-          <ol className="mt-4 space-y-3">
-            {activities.map((act) => {
-              const isNote = act.action === "NOTE_ADDED";
-              const label = FEEDBACK_ACTIVITY_LABELS[act.action] || act.action;
-              return (
-                <li
-                  key={act.id}
-                  className={`rounded-xl border p-4 text-sm ${
-                    isNote
-                      ? "border-amber-200 bg-amber-50/60"
-                      : "border-slate-200 bg-stone-50"
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`rounded px-2 py-0.5 text-xs font-semibold ${
-                          isNote
-                            ? "bg-amber-100 text-amber-900"
-                            : "bg-slate-200 text-slate-800"
-                        }`}
-                      >
-                        {label}
-                      </span>
-                      {act.fromStatus && act.toStatus && (
-                        <span className="text-xs font-medium text-slate-700">
-                          {FEEDBACK_STATUS_LABELS[act.fromStatus] || act.fromStatus} &rarr;{" "}
-                          {FEEDBACK_STATUS_LABELS[act.toStatus] || act.toStatus}
-                        </span>
-                      )}
-                      {!act.fromStatus && act.toStatus && (
-                        <span className="text-xs font-medium text-slate-700">
-                          {FEEDBACK_STATUS_LABELS[act.toStatus] || act.toStatus}
+        <CardContent className="pt-5">
+          {activities.length === 0 ? (
+            <p className="text-sm text-[var(--text-muted)]">No activity recorded yet.</p>
+          ) : (
+            <ol className="space-y-3">
+              {activities.map((act) => {
+                const isNote = act.action === "NOTE_ADDED";
+                const label = FEEDBACK_ACTIVITY_LABELS[act.action] || act.action;
+                return (
+                  <li
+                    key={act.id}
+                    className={`rounded-xl border p-4 text-sm ${
+                      isNote
+                        ? "border-[var(--accent-amber-ink)]/25 bg-[var(--accent-amber-tint)]/70"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={isNote ? "amber" : "neutral"} dot={false}>
+                          {label}
+                        </Badge>
+                        {act.fromStatus && act.toStatus && (
+                          <span className="text-xs font-medium text-[var(--text-secondary)]">
+                            {FEEDBACK_STATUS_LABELS[act.fromStatus] || act.fromStatus} &rarr;{" "}
+                            {FEEDBACK_STATUS_LABELS[act.toStatus] || act.toStatus}
+                          </span>
+                        )}
+                        {!act.fromStatus && act.toStatus && (
+                          <span className="text-xs font-medium text-[var(--text-secondary)]">
+                            {FEEDBACK_STATUS_LABELS[act.toStatus] || act.toStatus}
+                          </span>
+                        )}
+                      </div>
+                      {act.createdAt && (
+                        <span className="text-xs text-[var(--text-muted)]">
+                          {formatLagosDate(act.createdAt)}
                         </span>
                       )}
                     </div>
-                    {act.createdAt && (
-                      <span className="text-xs text-slate-500">
-                        {formatLagosDate(act.createdAt)}
-                      </span>
+
+                    {(act.actorLabel || act.actorRole) && (
+                      <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                        By {act.actorLabel || "Staff"}
+                        {act.actorRole ? ` (${act.actorRole})` : ""}
+                      </p>
                     )}
-                  </div>
 
-                  {(act.actorLabel || act.actorRole) && (
-                    <p className="mt-1 text-xs text-slate-600">
-                      By {act.actorLabel || "Staff"}
-                      {act.actorRole ? ` (${act.actorRole})` : ""}
-                    </p>
-                  )}
-
-                  {act.note && (
-                    <p className="mt-2 whitespace-pre-wrap text-sm text-slate-800">{act.note}</p>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </section>
+                    {act.note && (
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-primary)]">
+                        {act.note}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Internal Notes (all roles, including ARCHIVED) */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <h3 className="text-base font-semibold text-slate-900">Add Internal Note</h3>
-        <p className="mt-1 text-xs text-slate-500">
-          Internal notes are visible to staff only, are never sent to guests, and do not change
-          feedback status.
-        </p>
+      <Card>
+        <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+          <CardTitle as="h3" className="text-base">
+            Add Internal Note
+          </CardTitle>
+          <CardDescription>
+            Internal notes are visible to staff only, are never sent to guests, and do not change
+            feedback status.
+          </CardDescription>
+        </CardHeader>
 
-        {noteError && (
-          <div
-            role="alert"
-            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-          >
-            {noteError}
-          </div>
-        )}
+        <CardContent className="space-y-4 pt-5">
+          {noteError && <Alert tone="error">{noteError}</Alert>}
+          {noteSuccess && <Alert tone="success">{noteSuccess}</Alert>}
 
-        {noteSuccess && (
-          <div
-            role="status"
-            className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
-          >
-            {noteSuccess}
-          </div>
-        )}
-
-        <form onSubmit={handleNoteSubmit} className="mt-4 space-y-3">
-          <div>
-            <label
-              htmlFor="feedback-internal-note"
-              className="block text-sm font-medium text-slate-800"
-            >
-              Internal Note
-            </label>
-            <textarea
+          <form onSubmit={handleNoteSubmit} className="space-y-3">
+            <Textarea
               id="feedback-internal-note"
+              label="Internal Note"
               rows={3}
               value={internalNote}
               onChange={(e) => {
                 setInternalNote(e.target.value);
                 if (internalNoteError) setInternalNoteError("");
               }}
+              error={internalNoteError}
               placeholder="Record an internal staff note (3–1500 characters)..."
-              className="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
             />
-            {internalNoteError && (
-              <p className="mt-1 text-xs text-red-700">{internalNoteError}</p>
-            )}
-          </div>
 
-          <button
-            type="submit"
-            disabled={noteSubmitting}
-            className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-          >
-            {noteSubmitting ? "Saving note..." : "Add Internal Note"}
-          </button>
-        </form>
-      </section>
+            <Button type="submit" variant="primary" size="md" loading={noteSubmitting}>
+              {noteSubmitting ? "Saving note..." : "Add Internal Note"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -8,6 +8,20 @@ import {
   FEEDBACK_TOPICS,
 } from "../utils/feedbackConfig.js";
 import { FeedbackStatusBadge } from "../components/FeedbackStatusBadge.jsx";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Select,
+  Skeleton,
+} from "../components/ui/index.js";
 
 const BLOCK_LABELS = Object.freeze({
   ELIM: "Elim",
@@ -142,261 +156,279 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">Guest Feedback</h2>
-          <p className="text-xs text-slate-500">
-            Signed in as {user.email} ({user.role})
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onLogout}
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Sign Out
-        </button>
-      </div>
-
-      <form onSubmit={handleReferenceSubmit} className="mt-4 space-y-3">
-        <div className="flex flex-wrap gap-2">
-          <input
-            type="search"
-            aria-label="Search by reference"
-            value={referenceInput}
-            onChange={(e) => setReferenceInput(e.target.value)}
-            placeholder="Search by feedback reference (e.g. PFB-...)"
-            maxLength={40}
-            className="min-w-[200px] flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
-          />
-          <button
-            type="submit"
-            disabled={loading}
-            className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60"
-          >
-            Search
-          </button>
-          {(hasActiveFilters || referenceInput) && (
-            <button
-              type="button"
-              onClick={handleClearFilters}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+    <section aria-label="Guest Feedback" className="space-y-6">
+      <Card>
+        <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-amber-ink)]">
+                Guest Experience
+              </p>
+              <CardTitle className="mt-1 text-xl">Guest Feedback</CardTitle>
+              <CardDescription className="mt-1">
+                Review guest compliments, suggestions, and general observations across the property.
+              </CardDescription>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={loading}
+              onClick={() => setReloadKey((k) => k + 1)}
             >
-              Clear Filters
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <select
-            aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">All Statuses</option>
-            {FEEDBACK_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {FEEDBACK_STATUS_LABELS[status]}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter by topic"
-            value={topicFilter}
-            onChange={(e) => {
-              setTopicFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">All Topics</option>
-            {FEEDBACK_TOPICS.map((topic) => (
-              <option key={topic} value={topic}>
-                {topic}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter by kind"
-            value={kindFilter}
-            onChange={(e) => {
-              setKindFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">All Kinds</option>
-            {FEEDBACK_KINDS.map((kind) => (
-              <option key={kind} value={kind}>
-                {FEEDBACK_KIND_LABELS[kind]}
-              </option>
-            ))}
-          </select>
-
-          <div className="flex flex-col gap-1">
-            <label htmlFor="feedback-from-date" className="text-xs font-medium text-slate-600">
-              From Date
-            </label>
-            <input
-              id="feedback-from-date"
-              type="date"
-              value={fromDate}
-              onChange={(e) => {
-                setFromDate(e.target.value);
-                setPage(1);
-              }}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-            />
+              Refresh
+            </Button>
           </div>
+        </CardHeader>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="feedback-to-date" className="text-xs font-medium text-slate-600">
-              To Date
-            </label>
-            <input
-              id="feedback-to-date"
-              type="date"
-              value={toDate}
-              onChange={(e) => {
-                setToDate(e.target.value);
-                setPage(1);
-              }}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-            />
-          </div>
-        </div>
-      </form>
-
-      {error && (
-        <div
-          role="alert"
-          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={() => setReloadKey((k) => k + 1)}
-            className="rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-semibold text-red-800 hover:bg-red-100"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {loading && items.length === 0 ? (
-        <p className="mt-6 text-sm text-slate-500">Loading feedback...</p>
-      ) : !error && items.length === 0 ? (
-        <div className="mt-6 rounded-xl border border-slate-200 bg-stone-50 p-6 text-center text-sm text-slate-600">
-          {hasActiveFilters
-            ? "No feedback matches the selected filters."
-            : "No guest feedback has been submitted yet."}
-        </div>
-      ) : (
-        <>
-          {loading && (
-            <p className="mt-4 text-xs font-medium text-slate-500">Updating feedback list...</p>
-          )}
-          <div className="mt-5 divide-y divide-slate-200">
-            {items.map((item) => {
-              const locationParts = [
-                item.roomNumber ? `Room ${item.roomNumber}` : null,
-                item.block ? `${formatBlock(item.block)} Block` : null,
-              ].filter(Boolean);
-
-              const hasIdentity = Boolean(
-                item.guestName ||
-                  locationParts.length > 0 ||
-                  (canViewContactInfo && (item.email || item.phone))
-              );
-
-              return (
-                <button
-                  key={item.id}
+        <CardContent className="pt-5 space-y-5">
+          <form onSubmit={handleReferenceSubmit} className="space-y-3">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-[200px] flex-1">
+                <Input
+                  id="feedback-reference-search"
+                  type="search"
+                  aria-label="Search by reference"
+                  value={referenceInput}
+                  onChange={(e) => setReferenceInput(e.target.value)}
+                  placeholder="Search by feedback reference (e.g. FB-...)"
+                  maxLength={40}
+                />
+              </div>
+              <Button type="submit" variant="primary" size="md" disabled={loading}>
+                Search
+              </Button>
+              {(hasActiveFilters || referenceInput) && (
+                <Button
                   type="button"
-                  onClick={() => onSelectFeedback(item.id)}
-                  className="flex w-full flex-col gap-2 py-4 text-left transition hover:bg-stone-50 sm:flex-row sm:items-start sm:justify-between"
+                  variant="secondary"
+                  size="md"
+                  onClick={handleClearFilters}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-slate-800">
-                        {item.reference}
-                      </span>
-                      <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-900">
-                        {FEEDBACK_KIND_LABELS[item.kind] || item.kind}
-                      </span>
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
-                        {item.topic}
-                      </span>
-                      {item.rating !== null && item.rating !== undefined && (
-                        <span className="text-xs font-semibold text-amber-700">
-                          Rating: {item.rating}/5
-                        </span>
-                      )}
-                    </div>
+                  Clear Filters
+                </Button>
+              )}
+            </div>
 
-                    <p className="mt-1.5 text-sm text-slate-800">
-                      {truncateMessage(item.message)}
-                    </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <Select
+                id="feedback-status-filter"
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">All Statuses</option>
+                {FEEDBACK_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {FEEDBACK_STATUS_LABELS[status]}
+                  </option>
+                ))}
+              </Select>
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
-                      {hasIdentity ? (
-                        <>
-                          <span>{item.guestName || "Guest"}</span>
-                          {locationParts.length > 0 && (
-                            <span>&bull; {locationParts.join(" · ")}</span>
+              <Select
+                id="feedback-topic-filter"
+                aria-label="Filter by topic"
+                value={topicFilter}
+                onChange={(e) => {
+                  setTopicFilter(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">All Topics</option>
+                {FEEDBACK_TOPICS.map((topic) => (
+                  <option key={topic} value={topic}>
+                    {topic}
+                  </option>
+                ))}
+              </Select>
+
+              <Select
+                id="feedback-kind-filter"
+                aria-label="Filter by kind"
+                value={kindFilter}
+                onChange={(e) => {
+                  setKindFilter(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">All Kinds</option>
+                {FEEDBACK_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {FEEDBACK_KIND_LABELS[kind]}
+                  </option>
+                ))}
+              </Select>
+
+              <Input
+                id="feedback-from-date"
+                label="From Date"
+                type="date"
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value);
+                  setPage(1);
+                }}
+              />
+
+              <Input
+                id="feedback-to-date"
+                label="To Date"
+                type="date"
+                value={toDate}
+                onChange={(e) => {
+                  setToDate(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </div>
+          </form>
+
+          {error && (
+            <Alert
+              tone="error"
+              action={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setReloadKey((k) => k + 1)}
+                >
+                  Retry
+                </Button>
+              }
+            >
+              {error}
+            </Alert>
+          )}
+
+          {loading && items.length === 0 ? (
+            <div className="space-y-3 py-2" aria-busy="true">
+              <p className="text-sm text-[var(--text-muted)]">Loading feedback...</p>
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-20 w-full" />
+            </div>
+          ) : !error && items.length === 0 ? (
+            <EmptyState
+              title={hasActiveFilters ? "No matching feedback" : "No guest feedback yet"}
+              description={
+                hasActiveFilters
+                  ? "No feedback matches the selected filters."
+                  : "No guest feedback has been submitted yet."
+              }
+              action={
+                hasActiveFilters ? (
+                  <Button variant="secondary" size="sm" onClick={handleClearFilters}>
+                    Clear Filters
+                  </Button>
+                ) : null
+              }
+            />
+          ) : (
+            <>
+              {loading && (
+                <p className="text-xs font-medium text-[var(--text-muted)]">
+                  Updating feedback list...
+                </p>
+              )}
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {items.map((item) => {
+                  const locationParts = [
+                    item.roomNumber ? `Room ${item.roomNumber}` : null,
+                    item.block ? `${formatBlock(item.block)} Block` : null,
+                  ].filter(Boolean);
+
+                  const hasIdentity = Boolean(
+                    item.guestName ||
+                      locationParts.length > 0 ||
+                      (canViewContactInfo && (item.email || item.phone))
+                  );
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectFeedback(item.id)}
+                      className="flex w-full flex-col gap-2.5 rounded-xl px-2 py-4 text-left cursor-pointer transition-[background-color] duration-150 hover:bg-[var(--bg-subtle)]/70 sm:flex-row sm:items-start sm:justify-between"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                            {item.reference}
+                          </span>
+                          <Badge tone="amber" dot={false}>
+                            {FEEDBACK_KIND_LABELS[item.kind] || item.kind}
+                          </Badge>
+                          <Badge tone="neutral" dot={false}>
+                            {item.topic}
+                          </Badge>
+                          {item.rating !== null && item.rating !== undefined && (
+                            <span className="text-xs font-semibold text-[var(--accent-amber-ink)]">
+                              Rating: {item.rating}/5
+                            </span>
                           )}
-                          {canViewContactInfo && item.email && <span>&bull; {item.email}</span>}
-                          {canViewContactInfo && item.phone && <span>&bull; {item.phone}</span>}
-                        </>
-                      ) : (
-                        <span className="italic text-slate-500">Anonymous guest</span>
-                      )}
-                      {item.createdAt && <span>&bull; {formatLagosDate(item.createdAt)}</span>}
-                    </div>
-                  </div>
+                        </div>
 
-                  <div className="shrink-0">
-                    <FeedbackStatusBadge status={item.status} />
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
+                        <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-primary)]">
+                          {truncateMessage(item.message)}
+                        </p>
 
-      {pagination.total > 0 && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-xs text-slate-600">
-          <span>
-            Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={loading || pagination.page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              disabled={loading || pagination.page >= pagination.totalPages}
-              onClick={() => setPage((p) => p + 1)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      )}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
+                          {hasIdentity ? (
+                            <>
+                              <span className="font-medium text-[var(--text-secondary)]">
+                                {item.guestName || "Guest"}
+                              </span>
+                              {locationParts.length > 0 && (
+                                <span>&bull; {locationParts.join(" · ")}</span>
+                              )}
+                              {canViewContactInfo && item.email && <span>&bull; {item.email}</span>}
+                              {canViewContactInfo && item.phone && <span>&bull; {item.phone}</span>}
+                            </>
+                          ) : (
+                            <span className="italic text-[var(--text-muted)]">Anonymous guest</span>
+                          )}
+                          {item.createdAt && <span>&bull; {formatLagosDate(item.createdAt)}</span>}
+                        </div>
+                      </div>
+
+                      <div className="shrink-0">
+                        <FeedbackStatusBadge status={item.status} />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          {pagination.total > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--text-secondary)]">
+              <span>
+                Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={loading || pagination.page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={loading || pagination.page >= pagination.totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </section>
   );
 }
