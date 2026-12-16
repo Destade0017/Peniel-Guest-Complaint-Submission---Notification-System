@@ -429,7 +429,7 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     const { unmount } = render(<App />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Complaint not found.");
-    await user.click(screen.getByRole("button", { name: /Back to dashboard/i }));
+    await user.click(screen.getByRole("button", { name: /Back to Complaints/i }));
     await waitFor(() => {
       expect(window.location.pathname).toBe("/staff");
     });

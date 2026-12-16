@@ -1,232 +1,288 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
   addStaffProgressUpdate,
+  approveStaffComplaintResolution,
+  assignStaffComplaint,
   fetchStaffComplaintDetail,
+  reassignStaffComplaint,
+  rejectStaffComplaint,
+  returnStaffComplaintResolution,
+  startStaffComplaintWork,
+  submitStaffComplaintResolution,
   updateStaffComplaintStatus,
 } from "../api/complaints.js";
-import { StatusBadge } from "../components/StatusBadge.jsx";
+import { ComplaintDetailHeader } from "../components/complaints/ComplaintDetailHeader.jsx";
+import { ComplaintOverviewCard } from "../components/complaints/ComplaintOverviewCard.jsx";
+import { ComplaintWorkflowActions } from "../components/complaints/ComplaintWorkflowActions.jsx";
+import { ComplaintTimelinePanel } from "../components/complaints/ComplaintTimelinePanel.jsx";
+import { Alert, Button, Card, CardContent, Skeleton } from "../components/ui/index.js";
 
 export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onLogout }) {
   const [complaint, setComplaint] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [updateMsg, setUpdateMsg] = useState("");
-  const [resolutionSummary, setResolutionSummary] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [loadStatus, setLoadStatus] = useState(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const [busyAction, setBusyAction] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [isConflictError, setIsConflictError] = useState(false);
+  const [actionSuccess, setActionSuccess] = useState("");
+  const [actionFieldErrors, setActionFieldErrors] = useState({});
+  const [noteFieldErrors, setNoteFieldErrors] = useState({});
+
+  const busyActionRef = useRef("");
+  const activeFetchIdRef = useRef(0);
+
+  const loadComplaint = useCallback(async () => {
+    const reqId = activeFetchIdRef.current + 1;
+    activeFetchIdRef.current = reqId;
     setLoading(true);
-    setError("");
-    fetchStaffComplaintDetail(token, complaintId)
-      .then((data) => {
-        if (!cancelled) setComplaint(data);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        if (err instanceof ApiError && err.status === 401) {
-          onLogout?.("Your session has expired. Please sign in again.");
-          return;
-        }
-        setComplaint(null);
-        setError(err.message || "Failed to load complaint.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    setLoadError("");
+    setLoadStatus(null);
+    setIsConflictError(false);
+
+    try {
+      const data = await fetchStaffComplaintDetail(token, complaintId);
+      if (activeFetchIdRef.current !== reqId) return;
+      setComplaint(data);
+    } catch (err) {
+      if (activeFetchIdRef.current !== reqId) return;
+      if (err instanceof ApiError && err.status === 401) {
+        onLogout?.("Your session has expired. Please sign in again.");
+        return;
+      }
+      setComplaint(null);
+      setLoadStatus(err instanceof ApiError ? err.status : null);
+      setLoadError(err?.message || "Failed to load complaint details.");
+    } finally {
+      if (activeFetchIdRef.current === reqId) {
+        setLoading(false);
+      }
+    }
   }, [token, complaintId, onLogout]);
 
-  async function handleStatusTransition(nextStatus) {
-    setSubmitting(true);
-    setError("");
-    try {
-      const updated = await updateStaffComplaintStatus(token, complaintId, {
-        status: nextStatus,
-        ...(nextStatus === "RESOLVED" ? { resolutionSummary } : {}),
-      });
-      setComplaint(updated);
-      if (nextStatus === "RESOLVED") setResolutionSummary("");
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        onLogout?.("Your session has expired. Please sign in again.");
-        return;
-      }
-      setError(err.message || "Could not update status.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  useEffect(() => {
+    setActionError("");
+    setActionSuccess("");
+    setActionFieldErrors({});
+    setNoteFieldErrors({});
+    setIsConflictError(false);
+    loadComplaint();
+  }, [loadComplaint]);
 
-  async function handleAddUpdate(event) {
-    event.preventDefault();
-    setSubmitting(true);
-    setError("");
+  async function runMutation(actionKey, fn, { successMessage, target = "workflow", refetchAfter = false } = {}) {
+    if (busyActionRef.current) return { ok: false };
+
+    busyActionRef.current = actionKey;
+    setBusyAction(actionKey);
+    setActionError("");
+    setActionSuccess("");
+    setIsConflictError(false);
+    setActionFieldErrors({});
+    setNoteFieldErrors({});
+
     try {
-      await addStaffProgressUpdate(token, complaintId, updateMsg);
-      const refreshed = await fetchStaffComplaintDetail(token, complaintId);
-      setComplaint(refreshed);
-      setUpdateMsg("");
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        onLogout?.("Your session has expired. Please sign in again.");
-        return;
+      const result = await fn();
+      if (refetchAfter) {
+        const refreshed = await fetchStaffComplaintDetail(token, complaintId);
+        setComplaint(refreshed);
+      } else if (result && typeof result === "object" && result.id) {
+        setComplaint(result);
+      } else {
+        const refreshed = await fetchStaffComplaintDetail(token, complaintId);
+        setComplaint(refreshed);
       }
-      setError(err.message || "Could not add progress update.");
+      if (successMessage) setActionSuccess(successMessage);
+      return { ok: true };
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 401) {
+          onLogout?.("Your session has expired. Please sign in again.");
+          return { ok: false };
+        }
+        if (err.status === 409) {
+          setIsConflictError(true);
+        }
+        if (err.status === 400 && err.errors && typeof err.errors === "object") {
+          if (target === "note") {
+            setNoteFieldErrors(err.errors);
+          } else {
+            setActionFieldErrors(err.errors);
+          }
+        }
+        setActionError(err.message || "Could not complete this action.");
+      } else {
+        setActionError("We could not reach the server. Please try again.");
+      }
+      return { ok: false };
     } finally {
-      setSubmitting(false);
+      busyActionRef.current = "";
+      setBusyAction("");
     }
   }
 
   if (loading) {
-    return <p className="text-sm text-slate-500">Loading complaint details...</p>;
+    return (
+      <div aria-busy="true" aria-label="Loading complaint details" className="space-y-4">
+        <Card>
+          <CardContent className="pt-6 space-y-3">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-7 w-2/3" />
+            <Skeleton className="h-4 w-1/2" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6 space-y-3">
+            <Skeleton className="h-5 w-44" />
+            <Skeleton className="h-24 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   if (!complaint) {
     return (
       <div className="space-y-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-sm font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
+        <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2">
+          &larr; Back to Complaints
+        </Button>
+        <Alert
+          tone="error"
+          title={loadStatus === 404 ? "Complaint Not Found" : "Unable to Load Complaint"}
+          action={
+            loadStatus !== 404 ? (
+              <Button variant="secondary" size="sm" onClick={loadComplaint}>
+                Retry
+              </Button>
+            ) : undefined
+          }
         >
-          &larr; Back to dashboard
-        </button>
-        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
-          {error || "Complaint not found."}
-        </div>
+          {loadError || "Complaint not found."}
+        </Alert>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <button
-        type="button"
-        onClick={onBack}
-        className="text-sm font-medium text-slate-700 hover:text-slate-900"
-      >
-        &larr; Back to dashboard
-      </button>
+      <ComplaintDetailHeader complaint={complaint} userRole={user?.role} onBack={onBack} />
 
-      {error && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
-        </div>
+      {actionSuccess && (
+        <Alert
+          tone="success"
+          action={
+            <Button variant="ghost" size="sm" onClick={() => setActionSuccess("")}>
+              Dismiss
+            </Button>
+          }
+        >
+          {actionSuccess}
+        </Alert>
       )}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
-          <div>
-            <p className="font-mono text-sm font-bold text-slate-900">{complaint.reference}</p>
-            <h2 className="mt-1 text-xl font-semibold text-slate-900">{complaint.subject}</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              {complaint.categoryLabel} &bull; Department: {complaint.departmentKey}
-            </p>
-          </div>
-          <StatusBadge status={complaint.status} />
-        </div>
-
-        <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-xs text-slate-500">Guest Name</dt>
-            <dd className="font-medium text-slate-900">{complaint.guestName}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-500">Room / Apartment</dt>
-            <dd className="font-medium text-slate-900">{complaint.roomNumber}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-500">Phone</dt>
-            <dd className="font-medium text-slate-900">{complaint.phone}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-500">Email</dt>
-            <dd className="font-medium text-slate-900">{complaint.email}</dd>
-          </div>
-        </dl>
-
-        <div className="mt-5 rounded-xl border border-slate-200 bg-stone-50 p-4 text-sm text-slate-800">
-          {complaint.description}
-        </div>
-
-        {complaint.status === "SUBMITTED" && (
-          <div className="mt-6">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => handleStatusTransition("IN_PROGRESS")}
-              className="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
-            >
-              Mark In Progress
-            </button>
-          </div>
-        )}
-
-        {complaint.status === "IN_PROGRESS" && (
-          <div className="mt-6 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-            <label htmlFor="resolution-summary" className="block text-sm font-medium text-emerald-950">
-              Resolution Summary (sent to guest)
-            </label>
-            <textarea
-              id="resolution-summary"
-              rows={3}
-              value={resolutionSummary}
-              onChange={(e) => setResolutionSummary(e.target.value)}
-              placeholder="Describe how the issue was resolved..."
-              className="block w-full rounded-xl border border-emerald-300 bg-white px-3 py-2 text-sm"
-            />
-            <button
-              type="button"
-              disabled={submitting || resolutionSummary.trim().length < 5}
-              onClick={() => handleStatusTransition("RESOLVED")}
-              className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
-            >
-              Mark Resolved
-            </button>
-          </div>
-        )}
-
-        {complaint.status === "RESOLVED" && user.role === "MANAGEMENT" && (
-          <div className="mt-6">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => handleStatusTransition("CLOSED")}
-              className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-            >
-              Close Complaint (Management)
-            </button>
-          </div>
-        )}
-      </section>
-
-      {complaint.status !== "CLOSED" && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <h3 className="text-base font-semibold text-slate-900">Add Guest-Facing Progress Update</h3>
-          <form onSubmit={handleAddUpdate} className="mt-3 space-y-3">
-            <textarea
-              rows={3}
-              required
-              minLength={5}
-              value={updateMsg}
-              onChange={(e) => setUpdateMsg(e.target.value)}
-              placeholder="e.g. Our maintenance team has inspected the issue and ordered a replacement part."
-              className="block w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-            />
-            <button
-              type="submit"
-              disabled={submitting || updateMsg.trim().length < 5}
-              className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-            >
-              Post Update & Notify Guest
-            </button>
-          </form>
-        </section>
+      {actionError && (
+        <Alert
+          tone="error"
+          title={isConflictError ? "Complaint Updated Elsewhere" : "Action Could Not Be Completed"}
+          action={
+            isConflictError ? (
+              <Button variant="secondary" size="sm" onClick={loadComplaint}>
+                Refresh Complaint
+              </Button>
+            ) : undefined
+          }
+        >
+          {actionError}
+        </Alert>
       )}
+
+      <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
+
+      <ComplaintWorkflowActions
+        complaint={complaint}
+        userRole={user?.role}
+        busyAction={busyAction}
+        actionFieldErrors={actionFieldErrors}
+        onAssign={(payload) =>
+          runMutation("assign", () => assignStaffComplaint(token, complaintId, payload), {
+            successMessage: "Complaint assigned to department.",
+          })
+        }
+        onReassign={(payload) =>
+          runMutation("reassign", () => reassignStaffComplaint(token, complaintId, payload), {
+            successMessage: "Complaint reassigned to new department.",
+          })
+        }
+        onReject={(payload) =>
+          runMutation("reject", () => rejectStaffComplaint(token, complaintId, payload), {
+            successMessage: "Complaint has been rejected.",
+          })
+        }
+        onStartWork={() =>
+          runMutation("start-work", () => startStaffComplaintWork(token, complaintId), {
+            successMessage: "Work started. Complaint is now In Progress.",
+          })
+        }
+        onSubmitResolution={(payload) =>
+          runMutation(
+            "submit-resolution",
+            () => submitStaffComplaintResolution(token, complaintId, payload),
+            {
+              successMessage: "Resolution submitted for Management review.",
+            }
+          )
+        }
+        onApproveResolution={(payload) =>
+          runMutation(
+            "approve",
+            () => approveStaffComplaintResolution(token, complaintId, payload),
+            {
+              successMessage: "Resolution approved and complaint closed.",
+            }
+          )
+        }
+        onReturnResolution={(payload) =>
+          runMutation(
+            "return",
+            () => returnStaffComplaintResolution(token, complaintId, payload),
+            {
+              successMessage: "Resolution returned to the assigned department for revision.",
+            }
+          )
+        }
+        onCloseLegacyResolved={(payload) =>
+          runMutation(
+            "legacy-close",
+            () =>
+              updateStaffComplaintStatus(token, complaintId, {
+                status: "CLOSED",
+                ...(payload?.note ? { note: payload.note } : {}),
+              }),
+            {
+              successMessage: "Historical legacy complaint closed.",
+            }
+          )
+        }
+      />
+
+      <ComplaintTimelinePanel
+        complaint={complaint}
+        userRole={user?.role}
+        busyAction={busyAction}
+        noteFieldErrors={noteFieldErrors}
+        onAddUpdate={(payload) =>
+          runMutation("add-update", () => addStaffProgressUpdate(token, complaintId, payload), {
+            successMessage:
+              payload.visibility === "GUEST_VISIBLE"
+                ? "Guest-visible update posted."
+                : "Internal note added.",
+            target: "note",
+            refetchAfter: true,
+          })
+        }
+      />
     </div>
   );
 }

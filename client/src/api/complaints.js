@@ -148,11 +148,93 @@ export async function updateStaffComplaintStatus(token, id, payload) {
   return body.data;
 }
 
-export async function addStaffProgressUpdate(token, id, message) {
+export async function addStaffProgressUpdate(token, id, payloadOrMessage) {
+  const payload =
+    typeof payloadOrMessage === "string"
+      ? { message: payloadOrMessage }
+      : {
+          message: payloadOrMessage?.message,
+          ...(payloadOrMessage?.visibility ? { visibility: payloadOrMessage.visibility } : {}),
+          ...(payloadOrMessage?.kind ? { kind: payloadOrMessage.kind } : {}),
+        };
   const body = await requestJson(`/api/v1/staff/complaints/${encodeURIComponent(id)}/updates`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify(payload),
   });
+  return body.data;
+}
+
+export async function assignStaffComplaint(token, id, { departmentKey, note, reason } = {}) {
+  const payload = {
+    departmentKey,
+    ...(note ? { note } : {}),
+    ...(reason ? { reason } : {}),
+  };
+  const body = await requestJson(`/api/v1/staff/complaints/${encodeURIComponent(id)}/assign`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  });
+  return body.data;
+}
+
+export async function reassignStaffComplaint(token, id, { departmentKey, reason } = {}) {
+  const body = await requestJson(`/api/v1/staff/complaints/${encodeURIComponent(id)}/reassign`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ departmentKey, reason }),
+  });
+  return body.data;
+}
+
+export async function rejectStaffComplaint(token, id, { reason } = {}) {
+  const body = await requestJson(`/api/v1/staff/complaints/${encodeURIComponent(id)}/reject`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ reason }),
+  });
+  return body.data;
+}
+
+export async function startStaffComplaintWork(token, id) {
+  const body = await requestJson(`/api/v1/staff/complaints/${encodeURIComponent(id)}/start-work`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return body.data;
+}
+
+export async function submitStaffComplaintResolution(token, id, { summary } = {}) {
+  const body = await requestJson(`/api/v1/staff/complaints/${encodeURIComponent(id)}/resolutions`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ summary }),
+  });
+  return body.data;
+}
+
+export async function approveStaffComplaintResolution(token, id, { reviewNote } = {}) {
+  const payload = reviewNote ? { reviewNote } : {};
+  const body = await requestJson(
+    `/api/v1/staff/complaints/${encodeURIComponent(id)}/resolutions/approve`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    }
+  );
+  return body.data;
+}
+
+export async function returnStaffComplaintResolution(token, id, { reviewNote } = {}) {
+  const body = await requestJson(
+    `/api/v1/staff/complaints/${encodeURIComponent(id)}/resolutions/return`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ reviewNote }),
+    }
+  );
   return body.data;
 }
