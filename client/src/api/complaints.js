@@ -95,12 +95,40 @@ export async function fetchStaffComplaints(token, filters = {}) {
   const params = new URLSearchParams();
   if (filters.departmentKey) params.set("departmentKey", filters.departmentKey);
   if (filters.status) params.set("status", filters.status);
+  if (filters.page !== undefined && filters.page !== null && filters.page !== "") {
+    params.set("page", String(filters.page));
+  }
+  if (filters.pageSize !== undefined && filters.pageSize !== null && filters.pageSize !== "") {
+    params.set("pageSize", String(filters.pageSize));
+  }
   const qs = params.toString() ? `?${params.toString()}` : "";
   const body = await requestJson(`/api/v1/staff/complaints${qs}`, {
     method: "GET",
     headers: { Authorization: `Bearer ${token}` },
   });
-  return body.data;
+
+  const items = Array.isArray(body?.data) ? body.data : [];
+  const requestedPage = Number(filters.page) > 0 ? Number(filters.page) : 1;
+  const requestedPageSize = Number(filters.pageSize) > 0 ? Number(filters.pageSize) : 20;
+  const rawPagination = body?.pagination;
+  const pagination =
+    rawPagination && typeof rawPagination === "object"
+      ? {
+          page: Number(rawPagination.page) || requestedPage,
+          pageSize: Number(rawPagination.pageSize) || requestedPageSize,
+          total: Number.isFinite(Number(rawPagination.total))
+            ? Number(rawPagination.total)
+            : items.length,
+          totalPages: Math.max(1, Number(rawPagination.totalPages) || 1),
+        }
+      : {
+          page: requestedPage,
+          pageSize: requestedPageSize,
+          total: items.length,
+          totalPages: 1,
+        };
+
+  return { items, pagination };
 }
 
 export async function fetchStaffComplaintDetail(token, id) {
