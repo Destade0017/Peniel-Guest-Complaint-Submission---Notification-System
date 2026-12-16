@@ -14,6 +14,11 @@ import {
   startWork,
   submitResolution,
 } from "../controllers/staff-complaint.controller.js";
+import {
+  createFeedbackNote,
+  getFeedbackDetail,
+  listFeedback,
+} from "../controllers/staff-feedback.controller.js";
 import { requireAuth, requireRole } from "../middlewares/auth.js";
 
 const router = Router();
@@ -55,6 +60,22 @@ router.post(
   "/complaints/:id/tracking-token/regenerate",
   requireRole("MANAGEMENT", "FRONT_DESK"),
   regenerateTrackingToken
+);
+
+router.get(
+  "/feedback",
+  requireRole("DEPARTMENT", "FRONT_DESK", "MANAGEMENT"),
+  listFeedback
+);
+router.get(
+  "/feedback/:id",
+  requireRole("DEPARTMENT", "FRONT_DESK", "MANAGEMENT"),
+  getFeedbackDetail
+);
+router.post(
+  "/feedback/:id/notes",
+  requireRole("DEPARTMENT", "FRONT_DESK", "MANAGEMENT"),
+  createFeedbackNote
 );
 
 export default router;
