@@ -43,6 +43,43 @@ export function buildNotificationIdempotencyKey(notification) {
 }
 
 /**
+ * Fence delivery state updates to the exact claimed PROCESSING snapshot
+ * (id, status: PROCESSING, attempts, manualRetryCount) so a stale/slow worker
+ * can never overwrite a newer reclaim, completion, or manual retry generation.
+ */
+async function applyFencedDeliveryUpdate(notification, data, { reference, targetStatus }) {
+  const claimedManualRetryCount = Number(notification.manualRetryCount ?? 0);
+  const result = await prisma.notification.updateMany({
+    where: {
+      id: notification.id,
+      status: "PROCESSING",
+      attempts: notification.attempts,
+      manualRetryCount: claimedManualRetryCount,
+    },
+    data,
+  });
+
+  if (result.count !== 1) {
+    logger.warn("notification_stale_worker_fenced", {
+      notificationId: notification.id,
+      reference,
+      claimedAttempts: notification.attempts,
+      claimedManualRetryCount,
+      attemptedStatus: targetStatus,
+    });
+    return {
+      fenced: true,
+      id: notification.id,
+      status: null,
+      attempts: notification.attempts,
+      manualRetryCount: claimedManualRetryCount,
+    };
+  }
+
+  return prisma.notification.findUnique({ where: { id: notification.id } });
+}
+
+/**
  * Deliver a claimed notification using its stored recipient snapshots.
  */
 export async function deliverNotification(
@@ -60,20 +97,23 @@ export async function deliverNotification(
   const { to, cc } = normalizeRecipientSnapshot(notification.toEmail, notification.ccEmails);
 
   if (!to) {
-    const updated = await prisma.notification.update({
-      where: { id: notification.id },
-      data: {
+    const updated = await applyFencedDeliveryUpdate(
+      notification,
+      {
         status: "FAILED",
         nextAttemptAt: null,
         lastErrorCode: "INVALID_RECIPIENT_SNAPSHOT",
         lastErrorMessage: "Primary recipient email is missing.",
       },
-    });
-    logger.error("notification_failed", {
-      notificationId: notification.id,
-      reference,
-      errorCode: "INVALID_RECIPIENT_SNAPSHOT",
-    });
+      { reference, targetStatus: "FAILED" }
+    );
+    if (!updated?.fenced) {
+      logger.error("notification_failed", {
+        notificationId: notification.id,
+        reference,
+        errorCode: "INVALID_RECIPIENT_SNAPSHOT",
+      });
+    }
     return updated;
   }
 
@@ -81,20 +121,23 @@ export async function deliverNotification(
   try {
     builtEmail = buildNotificationEmail(notification);
   } catch (err) {
-    const updated = await prisma.notification.update({
-      where: { id: notification.id },
-      data: {
+    const updated = await applyFencedDeliveryUpdate(
+      notification,
+      {
         status: "FAILED",
         nextAttemptAt: null,
         lastErrorCode: "INVALID_NOTIFICATION_CONTEXT",
         lastErrorMessage: String(err?.message || "Notification context is missing.").slice(0, 240),
       },
-    });
-    logger.error("notification_failed", {
-      notificationId: notification.id,
-      reference,
-      errorCode: "INVALID_NOTIFICATION_CONTEXT",
-    });
+      { reference, targetStatus: "FAILED" }
+    );
+    if (!updated?.fenced) {
+      logger.error("notification_failed", {
+        notificationId: notification.id,
+        reference,
+        errorCode: "INVALID_NOTIFICATION_CONTEXT",
+      });
+    }
     return updated;
   }
 
@@ -111,9 +154,9 @@ export async function deliverNotification(
   });
 
   if (result.ok) {
-    const updated = await prisma.notification.update({
-      where: { id: notification.id },
-      data: {
+    const updated = await applyFencedDeliveryUpdate(
+      notification,
+      {
         status: "SENT",
         providerMessageId: result.providerMessageId,
         sentAt: now(),
@@ -121,13 +164,16 @@ export async function deliverNotification(
         lastErrorCode: null,
         lastErrorMessage: null,
       },
-    });
-    logger.info("notification_sent", {
-      notificationId: notification.id,
-      reference,
-      providerMessageId: result.providerMessageId,
-      attempts: notification.attempts,
-    });
+      { reference, targetStatus: "SENT" }
+    );
+    if (!updated?.fenced) {
+      logger.info("notification_sent", {
+        notificationId: notification.id,
+        reference,
+        providerMessageId: result.providerMessageId,
+        attempts: notification.attempts,
+      });
+    }
     return updated;
   }
 
@@ -136,39 +182,45 @@ export async function deliverNotification(
   if (shouldRetry) {
     const delayMs = computeRetryDelayMs(notification.attempts);
     const nextAttemptAt = new Date(now().getTime() + delayMs);
-    const updated = await prisma.notification.update({
-      where: { id: notification.id },
-      data: {
+    const updated = await applyFencedDeliveryUpdate(
+      notification,
+      {
         status: "PENDING",
         nextAttemptAt,
         lastErrorCode: result.errorCode || "PROVIDER_ERROR",
         lastErrorMessage: result.errorMessage || "Temporary email delivery failure.",
       },
-    });
-    logger.warn("notification_retry_scheduled", {
-      notificationId: notification.id,
-      reference,
-      attempts: notification.attempts,
-      nextAttemptAt: nextAttemptAt.toISOString(),
-      errorCode: result.errorCode,
-    });
+      { reference, targetStatus: "PENDING" }
+    );
+    if (!updated?.fenced) {
+      logger.warn("notification_retry_scheduled", {
+        notificationId: notification.id,
+        reference,
+        attempts: notification.attempts,
+        nextAttemptAt: nextAttemptAt.toISOString(),
+        errorCode: result.errorCode,
+      });
+    }
     return updated;
   }
 
-  const updated = await prisma.notification.update({
-    where: { id: notification.id },
-    data: {
+  const updated = await applyFencedDeliveryUpdate(
+    notification,
+    {
       status: "FAILED",
       nextAttemptAt: null,
       lastErrorCode: result.errorCode || "PROVIDER_ERROR",
       lastErrorMessage: result.errorMessage || "Email delivery failed permanently.",
     },
-  });
-  logger.error("notification_failed", {
-    notificationId: notification.id,
-    reference,
-    attempts: notification.attempts,
-    errorCode: result.errorCode,
-  });
+    { reference, targetStatus: "FAILED" }
+  );
+  if (!updated?.fenced) {
+    logger.error("notification_failed", {
+      notificationId: notification.id,
+      reference,
+      attempts: notification.attempts,
+      errorCode: result.errorCode,
+    });
+  }
   return updated;
 }

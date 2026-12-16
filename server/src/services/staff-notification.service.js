@@ -190,6 +190,8 @@ const SAFE_ERROR_CODE_SUMMARIES = Object.freeze({
   RESEND_422: "Email provider rejected the message payload as unprocessable.",
   RESEND_429: "Email provider rate limit exceeded; delivery can be retried.",
   PROVIDER_ERROR: "Temporary email provider delivery failure.",
+  WORKER_LEASE_EXPIRED:
+    "Notification processing timed out or was interrupted; eligible for manual retry.",
 });
 
 const SENSITIVE_ERROR_PATTERNS = [

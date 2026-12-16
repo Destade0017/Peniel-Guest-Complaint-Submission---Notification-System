@@ -3,60 +3,104 @@ import { env } from "../config/env.js";
 import { deliverNotification } from "../services/notification.service.js";
 import { logger } from "../utils/logger.js";
 
+const MAX_EXHAUSTED_LEASE_CLEANUPS_PER_CLAIM = 20;
+
 /**
  * Atomically claim the next eligible PENDING notification (or reclaim a stale PROCESSING lease)
- * using PostgreSQL row-level locking (`FOR UPDATE SKIP LOCKED`) to prevent duplicate sends.
+ * using PostgreSQL row-level locking (`FOR UPDATE SKIP LOCKED`) and database clock comparisons.
+ * Exhausted stale PROCESSING leases are transitioned to FAILED (WORKER_LEASE_EXPIRED) without
+ * dispatching so repeated worker crashes cannot create an infinite processing loop.
  */
-export async function claimNextNotification({ leaseMs = env.NOTIFICATION_LEASE_MS } = {}) {
-  const leaseCutoff = new Date(Date.now() - leaseMs);
+export async function claimNextNotification({
+  leaseMs = env.NOTIFICATION_LEASE_MS,
+  maxAttempts = env.NOTIFICATION_MAX_ATTEMPTS,
+} = {}) {
+  for (let i = 0; i < MAX_EXHAUSTED_LEASE_CLEANUPS_PER_CLAIM; i += 1) {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw`
+        SELECT "id", "status", "attempts", "manualRetryCount"
+        FROM "Notification"
+        WHERE (
+          "status" = 'PENDING'::"NotificationStatus"
+          AND ("nextAttemptAt" IS NULL OR "nextAttemptAt" <= (NOW() AT TIME ZONE 'UTC'))
+        ) OR (
+          "status" = 'PROCESSING'::"NotificationStatus"
+          AND "updatedAt" < (NOW() AT TIME ZONE 'UTC') - (${leaseMs} * INTERVAL '1 millisecond')
+        )
+        ORDER BY "createdAt" ASC
+        FOR UPDATE SKIP LOCKED
+        LIMIT 1
+      `;
 
-  const claimedId = await prisma.$transaction(async (tx) => {
-    const rows = await tx.$queryRaw`
-      SELECT "id"
-      FROM "Notification"
-      WHERE (
-        "status" = 'PENDING'::"NotificationStatus"
-        AND ("nextAttemptAt" IS NULL OR "nextAttemptAt" <= NOW())
-      ) OR (
-        "status" = 'PROCESSING'::"NotificationStatus"
-        AND "updatedAt" < ${leaseCutoff}
-      )
-      ORDER BY "createdAt" ASC
-      FOR UPDATE SKIP LOCKED
-      LIMIT 1
-    `;
+      if (!rows || rows.length === 0) {
+        return { kind: "EMPTY" };
+      }
 
-    if (!rows || rows.length === 0) {
+      const row = rows[0];
+
+      // Bounded stale-lease recovery: if a PROCESSING lease expired and its attempt budget
+      // is already exhausted, mark FAILED (WORKER_LEASE_EXPIRED) instead of looping forever.
+      if (row.status === "PROCESSING" && Number(row.attempts) >= maxAttempts) {
+        await tx.notification.update({
+          where: { id: row.id },
+          data: {
+            status: "FAILED",
+            nextAttemptAt: null,
+            lastErrorCode: "WORKER_LEASE_EXPIRED",
+            lastErrorMessage: "Notification processing lease expired after exhausting permitted attempts.",
+          },
+        });
+        return {
+          kind: "EXHAUSTED_LEASE",
+          notificationId: row.id,
+          attempts: Number(row.attempts),
+          manualRetryCount: Number(row.manualRetryCount || 0),
+        };
+      }
+
+      const claimed = await tx.notification.update({
+        where: { id: row.id },
+        data: {
+          status: "PROCESSING",
+          attempts: { increment: 1 },
+        },
+        include: {
+          complaint: true,
+          feedback: true,
+        },
+      });
+
+      return { kind: "CLAIMED", notification: claimed };
+    });
+
+    if (outcome.kind === "EMPTY") {
       return null;
     }
 
-    const id = rows[0].id;
-    await tx.notification.update({
-      where: { id },
-      data: {
-        status: "PROCESSING",
-        attempts: { increment: 1 },
-      },
-    });
+    if (outcome.kind === "EXHAUSTED_LEASE") {
+      logger.error("notification_lease_expired_failed", {
+        notificationId: outcome.notificationId,
+        attempts: outcome.attempts,
+        manualRetryCount: outcome.manualRetryCount,
+        errorCode: "WORKER_LEASE_EXPIRED",
+      });
+      continue;
+    }
 
-    return id;
-  });
-
-  if (!claimedId) {
-    return null;
+    return outcome.notification;
   }
 
-  return prisma.notification.findUnique({
-    where: { id: claimedId },
-    include: { complaint: true, feedback: true },
-  });
+  return null;
 }
 
 /**
  * Claim and deliver a single notification. Returns the updated notification or null if queue is empty.
  */
 export async function processNextNotification(options = {}) {
-  const claimed = await claimNextNotification({ leaseMs: options.leaseMs });
+  const claimed = await claimNextNotification({
+    leaseMs: options.leaseMs,
+    maxAttempts: options.maxAttempts,
+  });
   if (!claimed) {
     return null;
   }
