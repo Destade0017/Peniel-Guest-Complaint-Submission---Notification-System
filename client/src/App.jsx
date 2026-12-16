@@ -12,6 +12,7 @@ import { StaffDashboardPage } from "./pages/StaffDashboardPage.jsx";
 import { StaffComplaintDetailPage } from "./pages/StaffComplaintDetailPage.jsx";
 import { StaffFeedbackListPage } from "./pages/StaffFeedbackListPage.jsx";
 import { StaffFeedbackDetailPage } from "./pages/StaffFeedbackDetailPage.jsx";
+import { StaffAccountsPage } from "./pages/StaffAccountsPage.jsx";
 import { Card, CardContent, Skeleton } from "./components/ui/index.js";
 
 const STAFF_TOKEN_KEY = "peniel_staff_token";
@@ -172,7 +173,9 @@ export default function App() {
     }
 
     const preservePath =
-      route.path.startsWith("/staff/feedback") || route.path.startsWith("/staff/complaints/")
+      route.path.startsWith("/staff/feedback") ||
+      route.path.startsWith("/staff/complaints/") ||
+      (user?.role === "MANAGEMENT" && route.path.startsWith("/staff/accounts"))
         ? route.path
         : "/staff";
     navigate(preservePath);
@@ -288,6 +291,14 @@ export default function App() {
     ? safeDecodePathSegment(complaintDetailMatch[1])
     : "";
 
+  const accountDetailMatch = route.path.match(/^\/staff\/accounts\/([^/]+)\/?$/);
+  const selectedAccountId = accountDetailMatch
+    ? safeDecodePathSegment(accountDetailMatch[1])
+    : "";
+  const isStaffAccountsListRoute =
+    route.path === "/staff/accounts" || route.path === "/staff/accounts/";
+  const isStaffAccountsRoute = isStaffAccountsListRoute || Boolean(selectedAccountId);
+
   const isMandatoryPasswordGate = Boolean(
     isStaffRoute && staffUser && staffUser.mustChangePassword
   );
@@ -301,9 +312,11 @@ export default function App() {
 
   const activeStaffSection = isStaffFeedbackRoute
     ? "feedback"
-    : isStaffChangePasswordRoute
-      ? "account"
-      : "complaints";
+    : isStaffAccountsRoute
+      ? "accounts"
+      : isStaffChangePasswordRoute
+        ? "account"
+        : "complaints";
 
   function handleNavigateHome() {
     setSubmissionResult(null);
@@ -335,6 +348,10 @@ export default function App() {
     navigate("/staff/feedback");
   }
 
+  function handleNavigateStaffAccounts() {
+    navigate("/staff/accounts");
+  }
+
   function handleNavigateStaffChangePassword() {
     if (isSafeStaffDestination(route.path)) {
       previousStaffPathRef.current = route.path;
@@ -363,6 +380,7 @@ export default function App() {
           activeSection={activeStaffSection}
           onNavigateComplaints={handleNavigateStaffComplaints}
           onNavigateFeedback={handleNavigateStaffFeedback}
+          onNavigateAccounts={handleNavigateStaffAccounts}
           onNavigateChangePassword={handleNavigateStaffChangePassword}
           onNavigateGuestPortal={handleNavigateHome}
           onLogout={() => handleStaffLogout()}
@@ -449,6 +467,17 @@ export default function App() {
                       : "/staff";
                     navigate(safeReturn);
                   }}
+                  onLogout={handleStaffLogout}
+                />
+              ) : isStaffAccountsRoute ? (
+                <StaffAccountsPage
+                  token={staffToken}
+                  user={staffUser}
+                  selectedAccountId={selectedAccountId}
+                  onSelectAccount={(id) =>
+                    navigate(`/staff/accounts/${encodeURIComponent(id)}`)
+                  }
+                  onBackToDirectory={() => navigate("/staff/accounts")}
                   onLogout={handleStaffLogout}
                 />
               ) : selectedFeedbackId ? (

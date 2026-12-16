@@ -143,9 +143,9 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
       "aria-current"
     );
 
-    const accountsBtn = within(nav).getByRole("button", { name: /Accounts/i });
+    const accountsBtn = within(nav).getByRole("button", { name: "Accounts" });
     const notificationsBtn = within(nav).getByRole("button", { name: /Notifications/i });
-    expect(accountsBtn).toBeDisabled();
+    expect(accountsBtn).not.toBeDisabled();
     expect(notificationsBtn).toBeDisabled();
 
     rerender(
