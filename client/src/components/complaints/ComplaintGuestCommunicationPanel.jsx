@@ -47,8 +47,8 @@ export function ComplaintGuestCommunicationPanel({
   const [localErrors, setLocalErrors] = useState({});
   const [dismissConfirmOpen, setDismissConfirmOpen] = useState(false);
 
-  // Stable idempotency key for an intentional send; reused on retries until send succeeds
-  const pendingRequestIdRef = useRef("");
+  // Stable idempotency snapshot bound to normalized payload: { id, subject, bodyText }
+  const pendingRequestRef = useRef(null);
 
   if (!isAuthorisedRole) {
     return null;
@@ -87,20 +87,27 @@ export function ComplaintGuestCommunicationPanel({
 
     setLocalErrors({});
 
-    if (!pendingRequestIdRef.current) {
-      pendingRequestIdRef.current = generateClientRequestId();
-    }
+    const prev = pendingRequestRef.current;
+    const isExactRetry =
+      prev !== null && prev.subject === trimmedSubject && prev.bodyText === trimmedBody;
+    const requestId = isExactRetry ? prev.id : generateClientRequestId();
+
+    pendingRequestRef.current = {
+      id: requestId,
+      subject: trimmedSubject,
+      bodyText: trimmedBody,
+    };
 
     const res = await onSendGuestCommunication({
       subject: trimmedSubject,
       bodyText: trimmedBody,
-      clientRequestId: pendingRequestIdRef.current,
+      clientRequestId: requestId,
     });
 
     if (res?.ok) {
       setSubject("");
       setBodyText("");
-      pendingRequestIdRef.current = "";
+      pendingRequestRef.current = null;
     }
   }
 
@@ -111,6 +118,7 @@ export function ComplaintGuestCommunicationPanel({
   }
 
   return (
+    <section aria-label="Guest Communication">
     <Card>
       <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -170,11 +178,13 @@ export function ComplaintGuestCommunicationPanel({
                       <span className="text-[13px] font-semibold text-[var(--text-primary)]">
                         {comm.sentByLabel || comm.sentByRole || "Staff"}
                       </span>
-                      {comm.toEmail && (
-                        <span className="text-xs text-[var(--text-muted)]">
-                          to {comm.toEmail}
-                        </span>
-                      )}
+                      {!isAnonymised &&
+                        typeof comm.toEmail === "string" &&
+                        comm.toEmail.trim().length > 0 && (
+                          <span className="text-xs text-[var(--text-muted)]">
+                            to {comm.toEmail}
+                          </span>
+                        )}
                     </div>
                     <span className="text-xs text-[var(--text-muted)]">
                       {formatDateTime(comm.createdAt)}
@@ -266,5 +276,6 @@ export function ComplaintGuestCommunicationPanel({
         loading={busyAction === "dismiss-awaiting"}
       />
     </Card>
+    </section>
   );
 }

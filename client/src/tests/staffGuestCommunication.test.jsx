@@ -129,6 +129,12 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     expect(await screen.findByText("Inspection scheduled for 3 PM")).toBeInTheDocument();
     expect(screen.getByText("Sent Guest Communications (1)")).toBeInTheDocument();
 
+    // Verify internal note from complaint.updates NEVER appears inside the Guest Communication section
+    const commSection = screen.getByRole("region", { name: "Guest Communication" });
+    expect(
+      within(commSection).queryByText(/Internal technician note/i)
+    ).not.toBeInTheDocument();
+
     await user.type(screen.getByLabelText(/Email Subject/i), "Follow-up on AC repair");
     await user.type(
       screen.getByLabelText(/Message to Guest/i),
@@ -359,7 +365,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     expect(getCount).toBe(3);
   });
 
-  it("handles awaiting-communication dismissal with confirmation, conflict (409), 403 without logout, and 401 logout", async () => {
+  it("handles awaiting-communication dismissal with confirmation, conflict (409), 403 without logout, and success refresh", async () => {
     const user = userEvent.setup();
     const initial = buildComplaint({ awaitingGuestCommunication: true });
     const cleared = buildComplaint({ awaitingGuestCommunication: false });
@@ -428,7 +434,117 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     expect(screen.queryByRole("button", { name: "Dismiss Reminder" })).not.toBeInTheDocument();
   });
 
-  it("blocks sending guest communications on anonymised complaints", async () => {
+  it("invokes centralized logout on 401 from awaiting-communication dismissal", async () => {
+    const user = userEvent.setup();
+    const initial = buildComplaint({ awaitingGuestCommunication: true });
+    const onLogout = vi.fn();
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/dismiss-awaiting-communication") && init?.method === "POST") {
+        return Promise.resolve(mockJsonResponse({ message: "Invalid or expired session." }, 401));
+      }
+      return Promise.resolve(mockJsonResponse({ data: initial }));
+    });
+
+    render(
+      <StaffComplaintDetailPage
+        token="expired-jwt"
+        user={FRONT_DESK_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={onLogout}
+      />
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Dismiss Reminder" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Dismiss Reminder" }));
+
+    await waitFor(() => {
+      expect(onLogout).toHaveBeenCalledTimes(1);
+    });
+    expect(onLogout).toHaveBeenCalledWith("Your session has expired. Please sign in again.");
+  });
+
+  it("MED-1: generates a fresh clientRequestId when subject or body is edited after an ambiguous failure, and maps 400 field errors while preserving draft", async () => {
+    const user = userEvent.setup();
+    const initial = buildComplaint({ communications: [] });
+    const seenPayloads = [];
+    let postAttempt = 0;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/guest-communications") && init?.method === "POST") {
+        postAttempt += 1;
+        seenPayloads.push(JSON.parse(init.body));
+
+        if (postAttempt === 1) {
+          return Promise.resolve(mockJsonResponse({ message: "Temporary gateway error" }, 503));
+        }
+        if (postAttempt === 2) {
+          return Promise.resolve(
+            mockJsonResponse(
+              {
+                message: "Please correct the highlighted fields.",
+                errors: { subject: "Subject contains unsupported characters." },
+              },
+              400
+            )
+          );
+        }
+        return Promise.resolve(
+          mockJsonResponse({ data: { id: "comm-edited" }, duplicate: false }, 201)
+        );
+      }
+      return Promise.resolve(mockJsonResponse({ data: initial }));
+    });
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const subjectInput = await screen.findByLabelText(/Email Subject/i);
+    const bodyInput = screen.getByLabelText(/Message to Guest/i);
+
+    // Attempt 1: ambiguous 503 failure
+    await user.type(subjectInput, "Original subject");
+    await user.type(bodyInput, "Original guest message body.");
+    await user.click(screen.getByRole("button", { name: "Send Guest Email" }));
+    expect(await screen.findByText("Temporary gateway error")).toBeInTheDocument();
+
+    // Edit subject -> MUST generate a brand-new clientRequestId on Attempt 2
+    await user.clear(subjectInput);
+    await user.type(subjectInput, "Edited subject line");
+    await user.click(screen.getByRole("button", { name: "Send Guest Email" }));
+
+    // Backend 400 maps field error and preserves edited draft
+    expect(
+      await screen.findByText("Subject contains unsupported characters.")
+    ).toBeInTheDocument();
+    expect(subjectInput).toHaveValue("Edited subject line");
+    expect(bodyInput).toHaveValue("Original guest message body.");
+    expect(seenPayloads[1].clientRequestId).not.toBe(seenPayloads[0].clientRequestId);
+
+    // Edit body -> MUST generate another fresh clientRequestId on Attempt 3
+    await user.clear(bodyInput);
+    await user.type(bodyInput, "Edited guest message body text.");
+    await user.click(screen.getByRole("button", { name: "Send Guest Email" }));
+
+    expect(
+      await screen.findByText("Guest communication queued for email delivery.")
+    ).toBeInTheDocument();
+    expect(seenPayloads[2].clientRequestId).not.toBe(seenPayloads[1].clientRequestId);
+    expect(seenPayloads[2].clientRequestId).not.toBe(seenPayloads[0].clientRequestId);
+  });
+
+  it("blocks sending guest communications and hides recipient emails in history on anonymised complaints", async () => {
     const anonymised = buildComplaint({
       status: "CLOSED",
       guestName: null,
@@ -457,6 +573,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
       screen.getByText(/Guest email is unavailable because this complaint has been anonymised/i)
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send Guest Email" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/tunde@example\.com/i)).not.toBeInTheDocument();
   });
 
   it("does not leak communication drafts or stale send results when switching complaint IDs", async () => {
