@@ -7,7 +7,9 @@ import prisma from "../src/db/prisma.js";
 import { seedDepartments } from "../prisma/seed-departments.js";
 import { seedStaffAccounts } from "../prisma/seed-staff.js";
 import { buildNotificationEmail } from "../src/email/complaint-email.template.js";
+import { processPendingNotifications } from "../src/workers/notification.worker.js";
 import {
+  acknowledgeComplaintEscalation,
   escalateComplaint,
   requestManagementAttention,
 } from "../src/services/staff-complaint.service.js";
@@ -140,14 +142,14 @@ describe("Task 6C-2 — Formal Complaint Escalation & Front Desk Management Atte
       );
       expect(esc1.body.data.escalationAcknowledgedAt).toBeNull();
 
-      // Both Management and assigned Department notifications queued with timestamp dedupeKeys
+      // Both Management and assigned Department notifications queued with version-based dedupeKeys
       const escNotifs = await prisma.notification.findMany({
         where: { complaintId: c.id, type: "INTERNAL_COMPLAINT_ESCALATED" },
       });
       expect(escNotifs).toHaveLength(2);
       const audiences = escNotifs.map((n) => n.payload?.audience).sort();
       expect(audiences).toEqual(["DEPARTMENT", "MANAGEMENT"]);
-      expect(escNotifs.every((n) => n.dedupeKey && n.dedupeKey.startsWith(`escalation:${c.id}:`))).toBe(true);
+      expect(escNotifs.every((n) => n.dedupeKey && n.dedupeKey.startsWith(`escalation:${c.id}:v`))).toBe(true);
 
       // Verify Department email rendering excludes guest email, phone, tracking token, and rejection reason
       const deptNotif = escNotifs.find((n) => n.payload?.audience === "DEPARTMENT");
@@ -274,6 +276,103 @@ describe("Task 6C-2 — Formal Complaint Escalation & Front Desk Management Atte
         })
       ).toBe(0);
     });
+
+    it("does not notify former Department when escalating a CLOSED complaint or complaint with no active assignment, and rolls back on audit failure", async () => {
+      // 1. Complete full workflow to CLOSED (retains departmentKey='FACILITY', ends ComplaintAssignment)
+      const closedComp = await submitComplaintFixture();
+      await request(app)
+        .post(`/api/v1/staff/complaints/${closedComp.id}/assign`)
+        .set("Authorization", `Bearer ${mgmtToken}`)
+        .send({ departmentKey: "FACILITY" });
+      await request(app)
+        .post(`/api/v1/staff/complaints/${closedComp.id}/start-work`)
+        .set("Authorization", `Bearer ${facilityToken}`);
+      await request(app)
+        .post(`/api/v1/staff/complaints/${closedComp.id}/resolutions`)
+        .set("Authorization", `Bearer ${facilityToken}`)
+        .send({ summary: "Replaced water heater thermostat and verified hot water." });
+      const approved = await request(app)
+        .post(`/api/v1/staff/complaints/${closedComp.id}/resolutions/approve`)
+        .set("Authorization", `Bearer ${mgmtToken}`)
+        .send({});
+      expect(approved.status).toBe(200);
+      expect(approved.body.data.status).toBe("CLOSED");
+      expect(approved.body.data.departmentKey).toBe("FACILITY");
+
+      const escClosed = await request(app)
+        .post(`/api/v1/staff/complaints/${closedComp.id}/escalate`)
+        .set("Authorization", `Bearer ${mgmtToken}`)
+        .send({ reason: "Post-closure quality review escalation." });
+      expect(escClosed.status).toBe(200);
+      // Historical departmentKey preserved, only Management notified
+      expect(escClosed.body.data.departmentKey).toBe("FACILITY");
+      const closedNotifs = await prisma.notification.findMany({
+        where: { complaintId: closedComp.id, type: "INTERNAL_COMPLAINT_ESCALATED" },
+      });
+      expect(closedNotifs).toHaveLength(1);
+      expect(closedNotifs[0].payload?.audience).toBe("MANAGEMENT");
+
+      // 2. Complaint with retained departmentKey but NO active assignment (endedAt != null) notifies Management only
+      const noActiveAssign = await submitComplaintFixture();
+      await prisma.complaint.update({
+        where: { id: noActiveAssign.id },
+        data: { status: "IN_PROGRESS", departmentKey: "FACILITY" },
+      });
+      const escNoActive = await request(app)
+        .post(`/api/v1/staff/complaints/${noActiveAssign.id}/escalate`)
+        .set("Authorization", `Bearer ${mgmtToken}`)
+        .send({ reason: "Escalating complaint with no active assignment row." });
+      expect(escNoActive.status).toBe(200);
+      const noActiveNotifs = await prisma.notification.findMany({
+        where: { complaintId: noActiveAssign.id, type: "INTERNAL_COMPLAINT_ESCALATED" },
+      });
+      expect(noActiveNotifs).toHaveLength(1);
+      expect(noActiveNotifs[0].payload?.audience).toBe("MANAGEMENT");
+
+      // 3. Audit failure rolls back escalateComplaint and acknowledgeComplaintEscalation
+      const cAudit = await submitComplaintFixture();
+      const workerMock = vi.fn();
+      await expect(
+        escalateComplaint(
+          mgmt,
+          cAudit.id,
+          { reason: "Should roll back on audit failure" },
+          {
+            auditRecorder: async () => {
+              throw new Error("Simulated audit failure on escalate");
+            },
+            triggerWorker: workerMock,
+          }
+        )
+      ).rejects.toThrow("Simulated audit failure on escalate");
+      expect(workerMock).not.toHaveBeenCalled();
+      expect(
+        (await prisma.complaint.findUnique({ where: { id: cAudit.id } })).escalationRequestedAt
+      ).toBeNull();
+      expect(
+        await prisma.notification.count({
+          where: { complaintId: cAudit.id, type: "INTERNAL_COMPLAINT_ESCALATED" },
+        })
+      ).toBe(0);
+
+      // Escalate cleanly, then verify audit failure rolls back acknowledgeComplaintEscalation
+      await escalateComplaint(
+        mgmt,
+        cAudit.id,
+        { reason: "Valid escalation before ack audit failure" },
+        { triggerWorker: workerMock }
+      );
+      await expect(
+        acknowledgeComplaintEscalation(mgmt, cAudit.id, {
+          auditRecorder: async () => {
+            throw new Error("Simulated audit failure on acknowledge");
+          },
+        })
+      ).rejects.toThrow("Simulated audit failure on acknowledge");
+      expect(
+        (await prisma.complaint.findUnique({ where: { id: cAudit.id } })).escalationAcknowledgedAt
+      ).toBeNull();
+    });
   });
 
   describe("2. Front Desk Management-attention request (POST /request-management-attention)", () => {
@@ -394,6 +493,119 @@ describe("Task 6C-2 — Formal Complaint Escalation & Front Desk Management Atte
       expect(attnAudits).toHaveLength(1);
       expect(JSON.stringify(attnAudits)).not.toContain("SECRET_ATTN_REASON");
       expect(JSON.stringify(attnAudits)).not.toContain("ngozi.private@example.com");
+
+      // Concurrent duplicate Front Desk attention requests -> [200, 201], exactly 1 new note + 1 new notification
+      const [a1, a2] = await Promise.all([
+        request(app)
+          .post(`/api/v1/staff/complaints/${c.id}/request-management-attention`)
+          .set("Authorization", `Bearer ${frontDeskToken}`)
+          .send({
+            reason: "Concurrent attention duplicate check.",
+            clientRequestId: "fd-attn-concurrent-1",
+          }),
+        request(app)
+          .post(`/api/v1/staff/complaints/${c.id}/request-management-attention`)
+          .set("Authorization", `Bearer ${frontDeskToken}`)
+          .send({
+            reason: "Concurrent attention duplicate check.",
+            clientRequestId: "fd-attn-concurrent-1",
+          }),
+      ]);
+      expect([a1.status, a2.status].sort()).toEqual([200, 201]);
+      expect([a1.body.duplicate, a2.body.duplicate].sort()).toEqual([false, true]);
+      expect(a1.body.notificationId).toBe(a2.body.notificationId);
+      expect(
+        await prisma.complaintUpdate.count({
+          where: { complaintId: c.id, authorRole: "FRONT_DESK" },
+        })
+      ).toBe(2); // 1 from earlier + 1 from concurrent pair
+      expect(
+        await prisma.notification.count({
+          where: { complaintId: c.id, type: "INTERNAL_COMPLAINT_ESCALATED" },
+        })
+      ).toBe(2);
+
+      // Audit failure rolls back requestManagementAttention (no note, no notification, worker not called)
+      const attnWorkerMock = vi.fn();
+      await expect(
+        requestManagementAttention(
+          frontDesk,
+          c.id,
+          { reason: "Should roll back on audit failure", clientRequestId: "fd-attn-audit-rb-1" },
+          {
+            auditRecorder: async () => {
+              throw new Error("Simulated audit failure on attention request");
+            },
+            triggerWorker: attnWorkerMock,
+          }
+        )
+      ).rejects.toThrow("Simulated audit failure on attention request");
+      expect(attnWorkerMock).not.toHaveBeenCalled();
+      expect(
+        await prisma.complaintUpdate.count({
+          where: { complaintId: c.id, authorRole: "FRONT_DESK" },
+        })
+      ).toBe(2);
+      expect(
+        await prisma.notification.count({
+          where: { complaintId: c.id, type: "INTERNAL_COMPLAINT_ESCALATED" },
+        })
+      ).toBe(2);
+    });
+
+    it("renders FORMAL_ESCALATION and MANAGEMENT_ATTENTION_REQUEST distinctly through the real notification worker pipeline", async () => {
+      const c = await submitComplaintFixture();
+      await request(app)
+        .post(`/api/v1/staff/complaints/${c.id}/assign`)
+        .set("Authorization", `Bearer ${mgmtToken}`)
+        .send({ departmentKey: "FACILITY" });
+
+      // Mark prior submission/assignment notifications SENT so worker processes only Phase 6C-2 notifications
+      await prisma.notification.updateMany({
+        where: { complaintId: c.id },
+        data: { status: "SENT" },
+      });
+
+      const workerNoop = vi.fn();
+      await escalateComplaint(
+        mgmt,
+        c.id,
+        { reason: "Worker pipeline formal escalation reason." },
+        { triggerWorker: workerNoop }
+      );
+      await requestManagementAttention(
+        frontDesk,
+        c.id,
+        {
+          reason: "Worker pipeline attention request reason.",
+          clientRequestId: "worker-pipeline-attn-1",
+        },
+        { triggerWorker: workerNoop }
+      );
+
+      const sendEmail = vi.fn().mockResolvedValue({ ok: true, providerMessageId: "re_6c2_ok" });
+      const processed = await processPendingNotifications({ sendEmail });
+      expect(processed).toHaveLength(3); // 2 formal escalation (MGMT + DEPT) + 1 attention request (MGMT)
+      expect(processed.every((n) => n.status === "SENT")).toBe(true);
+      expect(sendEmail).toHaveBeenCalledTimes(3);
+
+      const sentEmails = sendEmail.mock.calls.map((call) => call[0]);
+      const formalEmails = sentEmails.filter((e) => e.subject.includes("[Escalation]"));
+      const attentionEmails = sentEmails.filter((e) =>
+        e.subject.includes("[Management Attention Requested]")
+      );
+      expect(formalEmails).toHaveLength(2);
+      expect(attentionEmails).toHaveLength(1);
+      expect(attentionEmails[0].text).toContain("Front Desk Management-Attention Request");
+      expect(attentionEmails[0].text).toContain("Worker pipeline attention request reason.");
+      expect(attentionEmails[0].subject).not.toContain("[Escalation]");
+
+      // Verify privacy across all escalation emails sent through worker
+      for (const email of formalEmails) {
+        const combined = `${email.subject}\n${email.text}\n${email.html}`;
+        expect(combined).not.toContain("ngozi.private@example.com");
+        expect(combined).not.toContain("+2348055566677");
+      }
     });
   });
 });

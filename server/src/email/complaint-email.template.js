@@ -558,7 +558,14 @@ export function buildNotificationEmail(notification, { timeZone = env.EMAIL_TIME
         throw new Error("INTERNAL_COMPLAINT_ESCALATED requires payload.escalationReason.");
       }
 
-      const isAttentionRequest = payload?.eventKind === "MANAGEMENT_ATTENTION_REQUEST";
+      const eventKind = typeof payload?.eventKind === "string" ? payload.eventKind.trim() : "";
+      if (eventKind !== "FORMAL_ESCALATION" && eventKind !== "MANAGEMENT_ATTENTION_REQUEST") {
+        throw new Error(
+          "INTERNAL_COMPLAINT_ESCALATED requires payload.eventKind to be FORMAL_ESCALATION or MANAGEMENT_ATTENTION_REQUEST."
+        );
+      }
+
+      const isAttentionRequest = eventKind === "MANAGEMENT_ATTENTION_REQUEST";
       const audience = payload?.audience === "DEPARTMENT" ? "DEPARTMENT" : "MANAGEMENT";
       const escalatedByLabel = String(
         payload?.escalatedByLabel || (isAttentionRequest ? "Front Desk" : "Management")

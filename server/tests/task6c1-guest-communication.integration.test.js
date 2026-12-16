@@ -7,6 +7,7 @@ import prisma from "../src/db/prisma.js";
 import { seedDepartments } from "../prisma/seed-departments.js";
 import { seedStaffAccounts } from "../prisma/seed-staff.js";
 import { buildNotificationEmail } from "../src/email/complaint-email.template.js";
+import { processPendingNotifications } from "../src/workers/notification.worker.js";
 import {
   dismissAwaitingGuestCommunication,
   queueGuestCommunication,
@@ -270,6 +271,103 @@ describe("Task 6C-1 — Guest Communication & Awaiting-Communication Workflow", 
       expect(anonRes.status).toBe(409);
       expect(await prisma.guestCommunication.count({ where: { complaintId: c.id } })).toBe(1);
     });
+
+    it("handles concurrent duplicate guest communications, rejects cross-complaint clientRequestId reuse (409), allows REJECTED complaint communication, and rolls back on audit failure", async () => {
+      const c1 = await submitComplaintFixture();
+      const c2 = await submitComplaintFixture();
+
+      // Concurrent duplicate requests with the same clientRequestId -> [200, 201], exactly 1 comm + 1 notification
+      const [r1, r2] = await Promise.all([
+        request(app)
+          .post(`/api/v1/staff/complaints/${c1.id}/guest-communications`)
+          .set("Authorization", `Bearer ${frontDeskToken}`)
+          .send({
+            subject: "Concurrent duplicate test",
+            bodyText: "Ensuring overlapping retries create only one message.",
+            clientRequestId: "concurrent-dup-key-1",
+          }),
+        request(app)
+          .post(`/api/v1/staff/complaints/${c1.id}/guest-communications`)
+          .set("Authorization", `Bearer ${frontDeskToken}`)
+          .send({
+            subject: "Concurrent duplicate test",
+            bodyText: "Ensuring overlapping retries create only one message.",
+            clientRequestId: "concurrent-dup-key-1",
+          }),
+      ]);
+
+      expect([r1.status, r2.status].sort()).toEqual([200, 201]);
+      expect([r1.body.duplicate, r2.body.duplicate].sort()).toEqual([false, true]);
+      expect(r1.body.data.id).toBe(r2.body.data.id);
+      expect(await prisma.guestCommunication.count({ where: { complaintId: c1.id } })).toBe(1);
+      expect(
+        await prisma.notification.count({
+          where: { complaintId: c1.id, type: "GUEST_CUSTOM_MESSAGE" },
+        })
+      ).toBe(1);
+
+      // Reusing same clientRequestId on another complaint returns 409 without creating records
+      const crossReuse = await request(app)
+        .post(`/api/v1/staff/complaints/${c2.id}/guest-communications`)
+        .set("Authorization", `Bearer ${frontDeskToken}`)
+        .send({
+          subject: "Cross complaint reuse",
+          bodyText: "This should be rejected with 409.",
+          clientRequestId: "concurrent-dup-key-1",
+        });
+      expect(crossReuse.status).toBe(409);
+      expect(await prisma.guestCommunication.count({ where: { complaintId: c2.id } })).toBe(0);
+
+      // Guest communication works on REJECTED complaint without reopening or changing status
+      const rejected = await request(app)
+        .post(`/api/v1/staff/complaints/${c2.id}/reject`)
+        .set("Authorization", `Bearer ${mgmtToken}`)
+        .send({ reason: "Out of scope for hotel maintenance." });
+      expect(rejected.status).toBe(200);
+      expect(rejected.body.data.awaitingGuestCommunication).toBe(true);
+
+      const postRejectComm = await request(app)
+        .post(`/api/v1/staff/complaints/${c2.id}/guest-communications`)
+        .set("Authorization", `Bearer ${frontDeskToken}`)
+        .send({
+          subject: "Regarding your recent submission",
+          bodyText: "Thank you for reaching out. Please contact reception for further assistance.",
+          clientRequestId: "post-reject-comm-1",
+        });
+      expect(postRejectComm.status).toBe(201);
+      const afterRejectComm = await prisma.complaint.findUnique({ where: { id: c2.id } });
+      expect(afterRejectComm.status).toBe("REJECTED");
+      expect(afterRejectComm.awaitingGuestCommunication).toBe(false);
+
+      // Audit failure rolls back queueGuestCommunication and does not trigger worker
+      const c3 = await submitComplaintFixture();
+      const workerMock = vi.fn();
+      await expect(
+        queueGuestCommunication(
+          mgmt,
+          c3.id,
+          {
+            subject: "Audit rollback test",
+            bodyText: "Should roll back communication and notification on audit failure.",
+            clientRequestId: "audit-rollback-comm-1",
+          },
+          {
+            auditRecorder: async () => {
+              throw new Error("Simulated audit failure on guest communication");
+            },
+            triggerWorker: workerMock,
+          }
+        )
+      ).rejects.toThrow("Simulated audit failure on guest communication");
+
+      expect(workerMock).not.toHaveBeenCalled();
+      expect(await prisma.guestCommunication.count({ where: { complaintId: c3.id } })).toBe(0);
+      expect(
+        await prisma.notification.count({
+          where: { complaintId: c3.id, type: "GUEST_CUSTOM_MESSAGE" },
+        })
+      ).toBe(0);
+    });
   });
 
   describe("2. Awaiting-communication triggers, dismissal & concurrency", () => {
@@ -356,6 +454,50 @@ describe("Task 6C-1 — Guest Communication & Awaiting-Communication Workflow", 
 
       await dismissAwaitingGuestCommunication(mgmt, c.id);
 
+      // Resolution return (RESOLUTION_SUBMITTED -> IN_PROGRESS) does NOT set flag
+      const returnedRes = await request(app)
+        .post(`/api/v1/staff/complaints/${c.id}/resolutions/return`)
+        .set("Authorization", `Bearer ${mgmtToken}`)
+        .send({ reviewNote: "Please confirm dimmer switch test as well." });
+      expect(returnedRes.status).toBe(200);
+      expect(returnedRes.body.data.status).toBe("IN_PROGRESS");
+      expect(returnedRes.body.data.awaitingGuestCommunication).toBe(false);
+
+      // Failed transition (invalid reject on IN_PROGRESS) does NOT set flag
+      const failedReject = await request(app)
+        .post(`/api/v1/staff/complaints/${c.id}/reject`)
+        .set("Authorization", `Bearer ${mgmtToken}`)
+        .send({ reason: "Should fail because complaint is IN_PROGRESS." });
+      expect(failedReject.status).toBe(409);
+      expect(
+        (await prisma.complaint.findUnique({ where: { id: c.id } })).awaitingGuestCommunication
+      ).toBe(false);
+
+      // Re-submit resolution so we can approve and close
+      const resubmittedRes = await request(app)
+        .post(`/api/v1/staff/complaints/${c.id}/resolutions`)
+        .set("Authorization", `Bearer ${facilityToken}`)
+        .send({ summary: "Replaced balcony LED fixture and verified dimmer switch." });
+      expect(resubmittedRes.status).toBe(201);
+      await dismissAwaitingGuestCommunication(mgmt, c.id);
+
+      // Audit failure rolls back dismissAwaitingGuestCommunication
+      await prisma.complaint.update({
+        where: { id: c.id },
+        data: { awaitingGuestCommunication: true },
+      });
+      await expect(
+        dismissAwaitingGuestCommunication(mgmt, c.id, {
+          auditRecorder: async () => {
+            throw new Error("Simulated audit failure on dismiss");
+          },
+        })
+      ).rejects.toThrow("Simulated audit failure on dismiss");
+      expect(
+        (await prisma.complaint.findUnique({ where: { id: c.id } })).awaitingGuestCommunication
+      ).toBe(true);
+      await dismissAwaitingGuestCommunication(mgmt, c.id);
+
       // 4. RESOLUTION_SUBMITTED -> CLOSED sets flag
       const approved = await request(app)
         .post(`/api/v1/staff/complaints/${c.id}/resolutions/approve`)
@@ -397,7 +539,7 @@ describe("Task 6C-1 — Guest Communication & Awaiting-Communication Workflow", 
             action: "COMPLAINT_AWAITING_COMM_DISMISSED",
           },
         })
-      ).toBe(3);
+      ).toBe(5);
     });
 
     it("serializes concurrent transition and guest communication without losing newer flag state", async () => {
@@ -469,6 +611,7 @@ describe("Task 6C-1 — Guest Communication & Awaiting-Communication Workflow", 
         type: "INTERNAL_COMPLAINT_ESCALATED",
         complaint: mockComplaint,
         payload: {
+          eventKind: "FORMAL_ESCALATION",
           audience: "DEPARTMENT",
           escalationReason: "Guest has waited over 4 hours without update.",
           escalatedByLabel: "Peniel Management",
@@ -483,6 +626,63 @@ describe("Task 6C-1 — Guest Communication & Awaiting-Communication Workflow", 
       expect(combinedDept).not.toContain("+2348099900011");
       expect(combinedDept).not.toContain("INTERNAL_REJECTION_SECRET");
       expect(combinedDept).not.toContain("SECRET_HASH");
+
+      // Missing and unknown eventKind fail closed
+      expect(() =>
+        buildNotificationEmail({
+          type: "INTERNAL_COMPLAINT_ESCALATED",
+          complaint: mockComplaint,
+          payload: {
+            audience: "MANAGEMENT",
+            escalationReason: "Missing eventKind must fail closed.",
+          },
+        })
+      ).toThrow(/eventKind/i);
+
+      expect(() =>
+        buildNotificationEmail({
+          type: "INTERNAL_COMPLAINT_ESCALATED",
+          complaint: mockComplaint,
+          payload: {
+            eventKind: "UNKNOWN_KIND",
+            audience: "MANAGEMENT",
+            escalationReason: "Unknown eventKind must fail closed.",
+          },
+        })
+      ).toThrow(/eventKind/i);
+    });
+
+    it("delivers GUEST_CUSTOM_MESSAGE through the real notification worker pipeline", async () => {
+      const c = await submitComplaintFixture();
+      // Clear submission notifications so worker processes only our guest communication
+      await prisma.notification.updateMany({
+        where: { complaintId: c.id },
+        data: { status: "SENT" },
+      });
+
+      const workerNoop = vi.fn();
+      await queueGuestCommunication(
+        frontDesk,
+        c.id,
+        {
+          subject: "Worker pipeline delivery check",
+          bodyText: "Your balcony light repair is confirmed for 4:00 PM.",
+          clientRequestId: "worker-pipeline-guest-1",
+        },
+        { triggerWorker: workerNoop }
+      );
+
+      const sendEmail = vi.fn().mockResolvedValue({ ok: true, providerMessageId: "re_guest_1" });
+      const processed = await processPendingNotifications({ sendEmail });
+      expect(processed).toHaveLength(1);
+      expect(processed[0].status).toBe("SENT");
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+      const sent = sendEmail.mock.calls[0][0];
+      expect(sent.to).toBe("chidi.guest@example.com");
+      expect(sent.subject).toContain(c.reference);
+      expect(sent.subject).toContain("Worker pipeline delivery check");
+      expect(sent.text).toContain("Your balcony light repair is confirmed for 4:00 PM.");
+      expect(sent.html).toContain("Your balcony light repair is confirmed for 4:00 PM.");
     });
   });
 });

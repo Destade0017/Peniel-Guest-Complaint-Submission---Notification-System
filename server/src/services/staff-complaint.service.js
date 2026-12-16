@@ -2306,6 +2306,14 @@ export async function escalateComplaint(
             isAssignable: true,
           },
         },
+        assignments: {
+          where: { endedAt: null },
+          select: {
+            id: true,
+            toDepartmentKey: true,
+            endedAt: true,
+          },
+        },
         version: true,
         escalationRequestedAt: true,
         escalationAcknowledgedAt: true,
@@ -2345,12 +2353,12 @@ export async function escalateComplaint(
     }
 
     const departmentName = existing.department?.name || existing.departmentKey || "Unassigned";
-    const tsKey = now.toISOString();
+    const versionKey = `v${nextVersion}`;
 
     const mgmtNotification = await createNotif(tx, {
       complaintId: existing.id,
       type: "INTERNAL_COMPLAINT_ESCALATED",
-      dedupeKey: `escalation:${existing.id}:${tsKey}:MGMT`,
+      dedupeKey: `escalation:${existing.id}:${versionKey}:MGMT`,
       toEmail: mgmtRecipients.to,
       ccEmails: mgmtRecipients.cc,
       payload: {
@@ -2363,11 +2371,19 @@ export async function escalateComplaint(
       status: "PENDING",
     });
 
+    const activeAssignment = (existing.assignments || []).find(
+      (a) => a.endedAt === null || a.endedAt === undefined
+    );
+    const activeDepartmentKey =
+      !isTerminalComplaintStatus(existing.status) && activeAssignment?.toDepartmentKey
+        ? activeAssignment.toDepartmentKey
+        : null;
+
     let deptNotification = null;
-    if (existing.departmentKey && existing.department?.isActive !== false) {
+    if (activeDepartmentKey && existing.department?.isActive !== false) {
       let deptRecipients = null;
       try {
-        deptRecipients = resolveDepartmentRecipients(existing.departmentKey);
+        deptRecipients = resolveDepartmentRecipients(activeDepartmentKey);
       } catch {
         deptRecipients = null;
       }
@@ -2376,7 +2392,7 @@ export async function escalateComplaint(
         deptNotification = await createNotif(tx, {
           complaintId: existing.id,
           type: "INTERNAL_COMPLAINT_ESCALATED",
-          dedupeKey: `escalation:${existing.id}:${tsKey}:DEPT`,
+          dedupeKey: `escalation:${existing.id}:${versionKey}:DEPT`,
           toEmail: deptRecipients.to,
           ccEmails: deptRecipients.cc || [],
           payload: {
