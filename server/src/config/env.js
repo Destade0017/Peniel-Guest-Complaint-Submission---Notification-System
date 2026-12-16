@@ -31,6 +31,19 @@ const optionalEmailSchema = z
   .email()
   .optional();
 
+export const REQUIRED_PRODUCTION_DEPT_EMAIL_VARS = Object.freeze([
+  "DEPT_PPCM_EMAIL",
+  "DEPT_OPERATIONS_EMAIL",
+  "DEPT_IT_EMAIL",
+  "DEPT_SECURITY_EMAIL",
+  "DEPT_ACCOUNTS_EMAIL",
+  "DEPT_AUDIT_EMAIL",
+  "DEPT_FOOD_AND_BEVERAGE_EMAIL",
+  "DEPT_LAUNDRY_EMAIL",
+  "DEPT_HOUSEKEEPING_EMAIL",
+  "DEPT_FACILITY_EMAIL",
+]);
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -119,6 +132,17 @@ const envSchema = z
         path: ["JWT_SECRET"],
         message: "JWT_SECRET must be set to a strong secret in production",
       });
+    }
+    if (data.NODE_ENV === "production") {
+      for (const envVarName of REQUIRED_PRODUCTION_DEPT_EMAIL_VARS) {
+        if (!data[envVarName]) {
+          ctx.addIssue({
+            code: "custom",
+            path: [envVarName],
+            message: `${envVarName} is required in production`,
+          });
+        }
+      }
     }
     if (data.RESEND_TIMEOUT_MS >= data.NOTIFICATION_LEASE_MS) {
       ctx.addIssue({

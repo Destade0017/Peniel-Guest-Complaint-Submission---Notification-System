@@ -5,60 +5,70 @@ const emailValidator = z.string().trim().toLowerCase().email();
 
 export const COMPLAINT_BLOCKS = Object.freeze(["ELIM", "BETHANY", "EBENEZER"]);
 
+function resolveDeptEmail(configuredValue, nonProdPlaceholder) {
+  if (configuredValue) return configuredValue;
+  return env.NODE_ENV === "production" ? null : nonProdPlaceholder;
+}
+
 /**
  * 10 canonical assignable operational departments (v2.2).
  * FRONT_DESK is non-assignable (role-based) and is intentionally excluded here.
+ * Placeholders are used only in non-production environments; production requires
+ * explicit canonical DEPT_*_EMAIL variables and never substitutes *@example.com.
  */
 export const CANONICAL_DEPARTMENTS = Object.freeze({
   PPCM: Object.freeze({
     name: "People, Process and Culture Management (PPCM)",
-    email: env.DEPT_PPCM_EMAIL || "ppcm@example.com",
-    headEmail: env.DEPT_PPCM_HEAD_EMAIL || "ppcm.head@example.com",
+    email: resolveDeptEmail(env.DEPT_PPCM_EMAIL, "ppcm@example.com"),
+    headEmail: resolveDeptEmail(env.DEPT_PPCM_HEAD_EMAIL, "ppcm.head@example.com"),
   }),
   OPERATIONS: Object.freeze({
     name: "Operations",
-    email: env.DEPT_OPERATIONS_EMAIL || "operations@example.com",
-    headEmail: env.DEPT_OPERATIONS_HEAD_EMAIL || "operations.head@example.com",
+    email: resolveDeptEmail(env.DEPT_OPERATIONS_EMAIL, "operations@example.com"),
+    headEmail: resolveDeptEmail(env.DEPT_OPERATIONS_HEAD_EMAIL, "operations.head@example.com"),
   }),
   IT: Object.freeze({
     name: "IT",
-    email: env.DEPT_IT_EMAIL || "it@example.com",
-    headEmail: env.DEPT_IT_HEAD_EMAIL || "it.head@example.com",
+    email: resolveDeptEmail(env.DEPT_IT_EMAIL, "it@example.com"),
+    headEmail: resolveDeptEmail(env.DEPT_IT_HEAD_EMAIL, "it.head@example.com"),
   }),
   SECURITY: Object.freeze({
     name: "Security",
-    email: env.DEPT_SECURITY_EMAIL || "security@example.com",
-    headEmail: env.DEPT_SECURITY_HEAD_EMAIL || "security.head@example.com",
+    email: resolveDeptEmail(env.DEPT_SECURITY_EMAIL, "security@example.com"),
+    headEmail: resolveDeptEmail(env.DEPT_SECURITY_HEAD_EMAIL, "security.head@example.com"),
   }),
   ACCOUNTS: Object.freeze({
     name: "Accounts",
-    email: env.DEPT_ACCOUNTS_EMAIL || "accounts@example.com",
-    headEmail: env.DEPT_ACCOUNTS_HEAD_EMAIL || "accounts.head@example.com",
+    email: resolveDeptEmail(env.DEPT_ACCOUNTS_EMAIL, "accounts@example.com"),
+    headEmail: resolveDeptEmail(env.DEPT_ACCOUNTS_HEAD_EMAIL, "accounts.head@example.com"),
   }),
   AUDIT: Object.freeze({
     name: "Audit",
-    email: env.DEPT_AUDIT_EMAIL || "audit@example.com",
-    headEmail: env.DEPT_AUDIT_HEAD_EMAIL || "audit.head@example.com",
+    email: resolveDeptEmail(env.DEPT_AUDIT_EMAIL, "audit@example.com"),
+    headEmail: resolveDeptEmail(env.DEPT_AUDIT_HEAD_EMAIL, "audit.head@example.com"),
   }),
   FOOD_AND_BEVERAGE: Object.freeze({
     name: "Food and Beverage",
-    email: env.DEPT_FOOD_AND_BEVERAGE_EMAIL || "food.beverage@example.com",
-    headEmail: env.DEPT_FOOD_AND_BEVERAGE_HEAD_EMAIL || "food.beverage.head@example.com",
+    email: resolveDeptEmail(env.DEPT_FOOD_AND_BEVERAGE_EMAIL, "food.beverage@example.com"),
+    headEmail: resolveDeptEmail(
+      env.DEPT_FOOD_AND_BEVERAGE_HEAD_EMAIL,
+      "food.beverage.head@example.com"
+    ),
   }),
   LAUNDRY: Object.freeze({
     name: "Laundry",
-    email: env.DEPT_LAUNDRY_EMAIL || "laundry@example.com",
-    headEmail: env.DEPT_LAUNDRY_HEAD_EMAIL || "laundry.head@example.com",
+    email: resolveDeptEmail(env.DEPT_LAUNDRY_EMAIL, "laundry@example.com"),
+    headEmail: resolveDeptEmail(env.DEPT_LAUNDRY_HEAD_EMAIL, "laundry.head@example.com"),
   }),
   HOUSEKEEPING: Object.freeze({
     name: "Housekeeping",
-    email: env.DEPT_HOUSEKEEPING_EMAIL || "housekeeping@example.com",
-    headEmail: env.DEPT_HOUSEKEEPING_HEAD_EMAIL || "housekeeping.head@example.com",
+    email: resolveDeptEmail(env.DEPT_HOUSEKEEPING_EMAIL, "housekeeping@example.com"),
+    headEmail: resolveDeptEmail(env.DEPT_HOUSEKEEPING_HEAD_EMAIL, "housekeeping.head@example.com"),
   }),
   FACILITY: Object.freeze({
     name: "Facility",
-    email: env.DEPT_FACILITY_EMAIL || "facility@example.com",
-    headEmail: env.DEPT_FACILITY_HEAD_EMAIL || "facility.head@example.com",
+    email: resolveDeptEmail(env.DEPT_FACILITY_EMAIL, "facility@example.com"),
+    headEmail: resolveDeptEmail(env.DEPT_FACILITY_HEAD_EMAIL, "facility.head@example.com"),
   }),
 });
 
