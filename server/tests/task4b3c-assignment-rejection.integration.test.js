@@ -352,6 +352,29 @@ describe("Task 4B-3C — Management Assignment, Reassignment & Rejection", () =>
         .send({ departmentKey: "FACILITY", reason: "Try reassign during review" });
       expect(duringResolution.status).toBe(409);
     });
+
+    it("reassigns a legacy IN_PROGRESS complaint with zero prior assignment rows without fabricating history", async () => {
+      const { complaint } = await submitFreshComplaint();
+      await prisma.complaint.update({
+        where: { id: complaint.id },
+        data: { status: "IN_PROGRESS", departmentKey: "MAINTENANCE" },
+      });
+
+      const res = await request(app)
+        .post(`/api/v1/staff/complaints/${complaint.id}/reassign`)
+        .set("Authorization", `Bearer ${mgmtToken}`)
+        .send({ departmentKey: "FACILITY", reason: "Migrate active legacy ticket to Facility" });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.status).toBe("ASSIGNED");
+      expect(res.body.data.departmentKey).toBe("FACILITY");
+      expect(res.body.data.assignments).toHaveLength(1);
+      expect(res.body.data.assignments[0]).toMatchObject({
+        fromDepartmentKey: "MAINTENANCE",
+        toDepartmentKey: "FACILITY",
+        endedAt: null,
+      });
+    });
   });
 
   describe("3. Rejection (SUBMITTED -> REJECTED)", () => {
@@ -555,6 +578,9 @@ describe("Task 4B-3C — Management Assignment, Reassignment & Rejection", () =>
         0
       );
       expect(
+        await prisma.complaintStatusHistory.count({ where: { complaintId: complaint.id } })
+      ).toBe(1);
+      expect(
         await prisma.notification.count({
           where: { complaintId: complaint.id, type: "INTERNAL_COMPLAINT_ASSIGNED" },
         })
@@ -582,6 +608,9 @@ describe("Task 4B-3C — Management Assignment, Reassignment & Rejection", () =>
         0
       );
       expect(
+        await prisma.complaintStatusHistory.count({ where: { complaintId: complaint.id } })
+      ).toBe(1);
+      expect(
         await prisma.auditEvent.count({
           where: { entityId: complaint.id, action: "COMPLAINT_ASSIGNED" },
         })
@@ -606,6 +635,109 @@ describe("Task 4B-3C — Management Assignment, Reassignment & Rejection", () =>
       expect(dbState.rejectedAt).toBeNull();
       expect(dbState.rejectionReason).toBeNull();
       expect(dbState.version).toBe(1);
+      expect(
+        await prisma.complaintStatusHistory.count({ where: { complaintId: complaint.id } })
+      ).toBe(1);
+      expect(
+        await prisma.auditEvent.count({
+          where: { entityId: complaint.id, action: "COMPLAINT_REJECTED" },
+        })
+      ).toBe(0);
+
+      // 4. Reassignment rollback on audit failure & outbox failure preserves previous active assignment (endedAt === null)
+      const assignOk = await request(app)
+        .post(`/api/v1/staff/complaints/${complaint.id}/assign`)
+        .set("Authorization", `Bearer ${mgmtToken}`)
+        .send({ departmentKey: "FACILITY" });
+      expect(assignOk.status).toBe(200);
+
+      const initialAssignments = await prisma.complaintAssignment.findMany({
+        where: { complaintId: complaint.id },
+      });
+      expect(initialAssignments).toHaveLength(1);
+      const initialAssignmentId = initialAssignments[0].id;
+      const historyCountBeforeReassign = await prisma.complaintStatusHistory.count({
+        where: { complaintId: complaint.id },
+      });
+      const assignNotifCountBeforeReassign = await prisma.notification.count({
+        where: { complaintId: complaint.id, type: "INTERNAL_COMPLAINT_ASSIGNED" },
+      });
+
+      // 4a. Audit failure during reassignment
+      await expect(
+        reassignComplaintToDepartment(
+          mgmt,
+          complaint.id,
+          { departmentKey: "HOUSEKEEPING", reason: "Reassign rollback audit test" },
+          {
+            auditRecorder: async () => {
+              throw new Error("Simulated reassign audit failure");
+            },
+          }
+        )
+      ).rejects.toThrow("Simulated reassign audit failure");
+
+      dbState = await prisma.complaint.findUnique({ where: { id: complaint.id } });
+      expect(dbState.status).toBe("ASSIGNED");
+      expect(dbState.departmentKey).toBe("FACILITY");
+      expect(dbState.version).toBe(2);
+      const assignmentsAfterAuditFail = await prisma.complaintAssignment.findMany({
+        where: { complaintId: complaint.id },
+      });
+      expect(assignmentsAfterAuditFail).toHaveLength(1);
+      expect(assignmentsAfterAuditFail[0].id).toBe(initialAssignmentId);
+      expect(assignmentsAfterAuditFail[0].endedAt).toBeNull();
+      expect(
+        await prisma.complaintStatusHistory.count({ where: { complaintId: complaint.id } })
+      ).toBe(historyCountBeforeReassign);
+      expect(
+        await prisma.auditEvent.count({
+          where: { entityId: complaint.id, action: "COMPLAINT_REASSIGNED" },
+        })
+      ).toBe(0);
+      expect(
+        await prisma.notification.count({
+          where: { complaintId: complaint.id, type: "INTERNAL_COMPLAINT_ASSIGNED" },
+        })
+      ).toBe(assignNotifCountBeforeReassign);
+
+      // 4b. Outbox failure during reassignment
+      await expect(
+        reassignComplaintToDepartment(
+          mgmt,
+          complaint.id,
+          { departmentKey: "HOUSEKEEPING", reason: "Reassign rollback outbox test" },
+          {
+            notificationCreator: async () => {
+              throw new Error("Simulated reassign outbox failure");
+            },
+          }
+        )
+      ).rejects.toThrow("Simulated reassign outbox failure");
+
+      dbState = await prisma.complaint.findUnique({ where: { id: complaint.id } });
+      expect(dbState.status).toBe("ASSIGNED");
+      expect(dbState.departmentKey).toBe("FACILITY");
+      expect(dbState.version).toBe(2);
+      const assignmentsAfterOutboxFail = await prisma.complaintAssignment.findMany({
+        where: { complaintId: complaint.id },
+      });
+      expect(assignmentsAfterOutboxFail).toHaveLength(1);
+      expect(assignmentsAfterOutboxFail[0].id).toBe(initialAssignmentId);
+      expect(assignmentsAfterOutboxFail[0].endedAt).toBeNull();
+      expect(
+        await prisma.complaintStatusHistory.count({ where: { complaintId: complaint.id } })
+      ).toBe(historyCountBeforeReassign);
+      expect(
+        await prisma.auditEvent.count({
+          where: { entityId: complaint.id, action: "COMPLAINT_REASSIGNED" },
+        })
+      ).toBe(0);
+      expect(
+        await prisma.notification.count({
+          where: { complaintId: complaint.id, type: "INTERNAL_COMPLAINT_ASSIGNED" },
+        })
+      ).toBe(assignNotifCountBeforeReassign);
     });
   });
 });

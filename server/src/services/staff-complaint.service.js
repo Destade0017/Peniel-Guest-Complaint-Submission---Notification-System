@@ -878,8 +878,8 @@ async function lockAndLoadComplaintForManagementMutation(tx, complaintId) {
     throw new AppError("Complaint not found.", 404);
   }
 
-  assertValidAssignmentState(complaint);
-  return complaint;
+  const assignmentState = assertValidAssignmentState(complaint);
+  return { complaint, assignmentState };
 }
 
 async function resolveAssignableCanonicalDepartment(tx, rawDepartmentKey) {
@@ -935,7 +935,7 @@ export async function assignComplaintToDepartment(
 
   const now = new Date();
   const updated = await prisma.$transaction(async (tx) => {
-    const existing = await lockAndLoadComplaintForManagementMutation(tx, complaintId);
+    const { complaint: existing } = await lockAndLoadComplaintForManagementMutation(tx, complaintId);
 
     if (existing.status !== "SUBMITTED" || existing.departmentKey !== null) {
       throw new AppError("Only unassigned SUBMITTED complaints can be assigned.", 409);
@@ -1059,7 +1059,10 @@ export async function reassignComplaintToDepartment(
 
   const now = new Date();
   const updated = await prisma.$transaction(async (tx) => {
-    const existing = await lockAndLoadComplaintForManagementMutation(tx, complaintId);
+    const { complaint: existing, assignmentState } = await lockAndLoadComplaintForManagementMutation(
+      tx,
+      complaintId
+    );
 
     if (existing.status === "RESOLUTION_SUBMITTED" || existing.resolutions.length > 0) {
       throw new AppError(
@@ -1086,7 +1089,23 @@ export async function reassignComplaintToDepartment(
     const previousDepartmentKey = existing.departmentKey;
     const nextVersion = existing.version + 1;
 
-    await tx.complaintAssignment.updateMany({
+    let expectedEndedCount;
+    if (assignmentState.mode === "V2_ACTIVE") {
+      expectedEndedCount = 1;
+    } else if (
+      assignmentState.mode === "LEGACY" &&
+      existing.status === "IN_PROGRESS" &&
+      existing.assignments.length === 0
+    ) {
+      expectedEndedCount = 0;
+    } else {
+      throw new AppError(
+        "Complaint assignment state is inconsistent and requires remediation.",
+        409
+      );
+    }
+
+    const endedResult = await tx.complaintAssignment.updateMany({
       where: {
         complaintId: existing.id,
         endedAt: null,
@@ -1095,6 +1114,19 @@ export async function reassignComplaintToDepartment(
         endedAt: now,
       },
     });
+
+    if (endedResult.count !== expectedEndedCount) {
+      logger.error("complaint_reassignment_end_count_mismatch", {
+        complaintId: existing.id,
+        mode: assignmentState.mode,
+        expectedEndedCount,
+        actualEndedCount: endedResult.count,
+      });
+      throw new AppError(
+        "Complaint assignment state changed concurrently or is inconsistent.",
+        409
+      );
+    }
 
     await tx.complaintAssignment.create({
       data: {
@@ -1205,7 +1237,7 @@ export async function rejectSubmittedComplaint(
   const terminalExpiresAt = computeTerminalTokenExpiry(now);
 
   const updated = await prisma.$transaction(async (tx) => {
-    const existing = await lockAndLoadComplaintForManagementMutation(tx, complaintId);
+    const { complaint: existing } = await lockAndLoadComplaintForManagementMutation(tx, complaintId);
 
     if (existing.status !== "SUBMITTED") {
       throw new AppError("Only SUBMITTED complaints can be rejected.", 409);
