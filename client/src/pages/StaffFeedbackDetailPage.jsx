@@ -449,19 +449,26 @@ export function StaffFeedbackDetailPage({ token, user, feedbackId, onBack, onLog
             {actionError && <Alert tone="error">{actionError}</Alert>}
             {actionSuccess && <Alert tone="success">{actionSuccess}</Alert>}
 
-            <Textarea
-              id="feedback-transition-note"
-              label="Optional Transition Note"
-              rows={2}
-              maxLength={1500}
-              value={transitionNote}
-              onChange={(e) => {
-                setTransitionNote(e.target.value);
-                if (transitionNoteError) setTransitionNoteError("");
-              }}
-              error={transitionNoteError}
-              placeholder="Optional internal note for this status change (3–1500 characters if provided)..."
-            />
+            <div className="space-y-1">
+              <Textarea
+                id="feedback-transition-note"
+                label="Optional Transition Note"
+                rows={2}
+                maxLength={1500}
+                value={transitionNote}
+                onChange={(e) => {
+                  setTransitionNote(e.target.value);
+                  if (transitionNoteError) setTransitionNoteError("");
+                }}
+                aria-invalid={Boolean(transitionNoteError) || undefined}
+                placeholder="Optional internal note for this status change (3–1500 characters if provided)..."
+              />
+              {transitionNoteError && (
+                <p className="text-xs font-medium text-[var(--semantic-error-text)]">
+                  {transitionNoteError}
+                </p>
+              )}
+            </div>
 
             <div className="flex flex-wrap gap-3">
               {actions.nextStatus && (
@@ -662,18 +669,25 @@ export function StaffFeedbackDetailPage({ token, user, feedbackId, onBack, onLog
           {noteSuccess && <Alert tone="success">{noteSuccess}</Alert>}
 
           <form onSubmit={handleNoteSubmit} className="space-y-3">
-            <Textarea
-              id="feedback-internal-note"
-              label="Internal Note"
-              rows={3}
-              value={internalNote}
-              onChange={(e) => {
-                setInternalNote(e.target.value);
-                if (internalNoteError) setInternalNoteError("");
-              }}
-              error={internalNoteError}
-              placeholder="Record an internal staff note (3–1500 characters)..."
-            />
+            <div className="space-y-1">
+              <Textarea
+                id="feedback-internal-note"
+                label="Internal Note"
+                rows={3}
+                value={internalNote}
+                onChange={(e) => {
+                  setInternalNote(e.target.value);
+                  if (internalNoteError) setInternalNoteError("");
+                }}
+                aria-invalid={Boolean(internalNoteError) || undefined}
+                placeholder="Record an internal staff note (3–1500 characters)..."
+              />
+              {internalNoteError && (
+                <p className="text-xs font-medium text-[var(--semantic-error-text)]">
+                  {internalNoteError}
+                </p>
+              )}
+            </div>
 
             <Button type="submit" variant="primary" size="md" loading={noteSubmitting}>
               {noteSubmitting ? "Saving note..." : "Add Internal Note"}
