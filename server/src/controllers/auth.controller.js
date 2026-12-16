@@ -1,7 +1,7 @@
 import { changeStaffPassword, loginStaff } from "../services/auth.service.js";
 
 export async function login(req, res) {
-  const result = await loginStaff(req.body);
+  const result = await loginStaff(req.body, { requestId: req.id });
   res.status(200).json({ data: result });
 }
 

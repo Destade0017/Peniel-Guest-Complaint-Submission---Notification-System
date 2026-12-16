@@ -67,6 +67,8 @@ const envSchema = z
       .min(16, "JWT_SECRET must be at least 16 characters")
       .default("dev-only-jwt-secret-change-in-production"),
     JWT_EXPIRES_IN: z.string().trim().min(1).default("12h"),
+    AUTH_MAX_FAILED_LOGINS: z.coerce.number().int().min(1).max(20).default(5),
+    AUTH_LOCKOUT_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
     TRACKING_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(90),
 
     // Optional per-department overrides (fall back to .example placeholders in non-production)
