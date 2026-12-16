@@ -1,6 +1,18 @@
 import { useState } from "react";
 import { submitGuestComplaint, ApiError } from "../api/complaints.js";
 import { validateComplaintForm } from "../utils/validateComplaint.js";
+import {
+  Alert,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+  Select,
+  Textarea,
+} from "./ui/index.js";
 
 const INITIAL_VALUES = {
   guestName: "",
@@ -19,17 +31,13 @@ const BLOCK_OPTIONS = [
   { value: "EBENEZER", label: "Ebenezer" },
 ];
 
-function FieldError({ id, message }) {
-  if (!message) return null;
-  return (
-    <p id={id} role="alert" className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-700">
-      <span aria-hidden="true">!</span>
-      <span>{message}</span>
-    </p>
-  );
-}
-
-export function ComplaintForm({ categories, categoriesLoading, categoriesError, onRetryCategories, onSuccess }) {
+export function ComplaintForm({
+  categories,
+  categoriesLoading,
+  categoriesError,
+  onRetryCategories,
+  onSuccess,
+}) {
   const [values, setValues] = useState(INITIAL_VALUES);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState("");
@@ -94,265 +102,197 @@ export function ComplaintForm({ categories, categoriesLoading, categoriesError, 
     }
   }
 
-  const inputBase =
-    "mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-xs transition placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-offset-1";
-
-  function inputClass(field) {
-    return fieldErrors[field]
-      ? `${inputBase} border-red-400 focus:border-red-500 focus:ring-red-500`
-      : `${inputBase} border-slate-300 focus:border-slate-900 focus:ring-slate-900`;
-  }
-
   return (
-    <form
-      onSubmit={handleSubmit}
-      noValidate
-      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
-    >
-      <div className="mb-6">
-        <h2 className="text-lg font-semibold text-slate-900">Report an Issue</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          All fields are required so our team can locate your apartment and resolve the
-          issue promptly.
-        </p>
-      </div>
+    <Card>
+      <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
+        <CardTitle>Report an Issue</CardTitle>
+        <CardDescription>
+          All fields are required so our team can locate your apartment and address your concern
+          promptly.
+        </CardDescription>
+      </CardHeader>
 
-      {formError && (
-        <div
-          role="alert"
-          className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
-        >
-          {formError}
-        </div>
-      )}
+      <CardContent className="pt-6">
+        <form onSubmit={handleSubmit} noValidate className="space-y-7">
+          {formError && <Alert tone="error">{formError}</Alert>}
 
-      {categoriesError && (
-        <div
-          role="alert"
-          className="mb-6 flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <span>{categoriesError}</span>
-          <button
-            type="button"
-            onClick={onRetryCategories}
-            className="self-start rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-600 sm:self-auto"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <div>
-          <label htmlFor="guestName" className="block text-sm font-medium text-slate-800">
-            Full Name <span className="text-red-600" aria-hidden="true">*</span>
-          </label>
-          <input
-            id="guestName"
-            name="guestName"
-            type="text"
-            autoComplete="name"
-            required
-            maxLength={100}
-            value={values.guestName}
-            onChange={handleChange}
-            disabled={isSubmitting}
-            aria-invalid={Boolean(fieldErrors.guestName)}
-            aria-describedby={fieldErrors.guestName ? "guestName-error" : undefined}
-            placeholder="e.g. Jane Doe"
-            className={inputClass("guestName")}
-          />
-          <FieldError id="guestName-error" message={fieldErrors.guestName} />
-        </div>
-
-        <div>
-          <label htmlFor="roomNumber" className="block text-sm font-medium text-slate-800">
-            Apartment / Room Number <span className="text-red-600" aria-hidden="true">*</span>
-          </label>
-          <input
-            id="roomNumber"
-            name="roomNumber"
-            type="text"
-            required
-            maxLength={30}
-            value={values.roomNumber}
-            onChange={handleChange}
-            disabled={isSubmitting}
-            aria-invalid={Boolean(fieldErrors.roomNumber)}
-            aria-describedby={fieldErrors.roomNumber ? "roomNumber-error" : undefined}
-            placeholder="e.g. A-12"
-            className={inputClass("roomNumber")}
-          />
-          <FieldError id="roomNumber-error" message={fieldErrors.roomNumber} />
-        </div>
-
-        <div>
-          <label htmlFor="phone" className="block text-sm font-medium text-slate-800">
-            Phone Number <span className="text-red-600" aria-hidden="true">*</span>
-          </label>
-          <input
-            id="phone"
-            name="phone"
-            type="tel"
-            autoComplete="tel"
-            required
-            maxLength={20}
-            value={values.phone}
-            onChange={handleChange}
-            disabled={isSubmitting}
-            aria-invalid={Boolean(fieldErrors.phone)}
-            aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
-            placeholder="e.g. +234 801 234 5678"
-            className={inputClass("phone")}
-          />
-          <FieldError id="phone-error" message={fieldErrors.phone} />
-        </div>
-
-        <div>
-          <label htmlFor="email" className="block text-sm font-medium text-slate-800">
-            Email Address <span className="text-red-600" aria-hidden="true">*</span>
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            maxLength={254}
-            value={values.email}
-            onChange={handleChange}
-            disabled={isSubmitting}
-            aria-invalid={Boolean(fieldErrors.email)}
-            aria-describedby={fieldErrors.email ? "email-error" : undefined}
-            placeholder="e.g. jane@example.com"
-            className={inputClass("email")}
-          />
-          <FieldError id="email-error" message={fieldErrors.email} />
-        </div>
-      </div>
-
-      <div className="mt-5">
-        <label htmlFor="block" className="block text-sm font-medium text-slate-800">
-          Block <span className="text-red-600" aria-hidden="true">*</span>
-        </label>
-        <select
-          id="block"
-          name="block"
-          required
-          value={values.block}
-          onChange={handleChange}
-          disabled={isSubmitting}
-          aria-invalid={Boolean(fieldErrors.block)}
-          aria-describedby={fieldErrors.block ? "block-error" : undefined}
-          className={inputClass("block")}
-        >
-          <option value="">Select a block</option>
-          {BLOCK_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <FieldError id="block-error" message={fieldErrors.block} />
-      </div>
-
-      <div className="mt-5">
-        <label htmlFor="category" className="block text-sm font-medium text-slate-800">
-          Complaint Category <span className="text-red-600" aria-hidden="true">*</span>
-        </label>
-        <select
-          id="category"
-          name="category"
-          required
-          value={values.category}
-          onChange={handleChange}
-          disabled={isSubmitting || categoriesLoading || categories.length === 0}
-          aria-invalid={Boolean(fieldErrors.category)}
-          aria-describedby={fieldErrors.category ? "category-error" : undefined}
-          className={inputClass("category")}
-        >
-          <option value="">
-            {categoriesLoading ? "Loading categories..." : "Select a category"}
-          </option>
-          {categories.map((cat) => (
-            <option key={cat.key} value={cat.key}>
-              {cat.label}
-            </option>
-          ))}
-        </select>
-        <FieldError id="category-error" message={fieldErrors.category} />
-      </div>
-
-      <div className="mt-5">
-        <label htmlFor="subject" className="block text-sm font-medium text-slate-800">
-          Subject <span className="text-red-600" aria-hidden="true">*</span>
-        </label>
-        <input
-          id="subject"
-          name="subject"
-          type="text"
-          required
-          maxLength={150}
-          value={values.subject}
-          onChange={handleChange}
-          disabled={isSubmitting}
-          aria-invalid={Boolean(fieldErrors.subject)}
-          aria-describedby={fieldErrors.subject ? "subject-error" : undefined}
-          placeholder="Brief summary of the issue"
-          className={inputClass("subject")}
-        />
-        <FieldError id="subject-error" message={fieldErrors.subject} />
-      </div>
-
-      <div className="mt-5">
-        <div className="flex items-baseline justify-between">
-          <label htmlFor="description" className="block text-sm font-medium text-slate-800">
-            Complaint Description <span className="text-red-600" aria-hidden="true">*</span>
-          </label>
-          <span className="text-xs text-slate-500">{values.description.length} / 3000</span>
-        </div>
-        <textarea
-          id="description"
-          name="description"
-          rows={5}
-          required
-          maxLength={3000}
-          value={values.description}
-          onChange={handleChange}
-          disabled={isSubmitting}
-          aria-invalid={Boolean(fieldErrors.description)}
-          aria-describedby={fieldErrors.description ? "description-error" : undefined}
-          placeholder="Please provide clear details so our team can investigate."
-          className={inputClass("description")}
-        />
-        <FieldError id="description-error" message={fieldErrors.description} />
-      </div>
-
-      <p className="mt-5 rounded-xl bg-stone-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600">
-        Privacy notice: The contact details and complaint description you submit are used
-        solely to investigate and address your concern and are shared only with relevant
-        Peniel Serviced Apartments personnel.
-      </p>
-
-      <div className="mt-6">
-        <button
-          type="submit"
-          disabled={isSubmitting || categoriesLoading || categories.length === 0}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {isSubmitting ? (
-            <>
-              <span
-                className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
-                aria-hidden="true"
-              />
-              <span>Submitting complaint...</span>
-            </>
-          ) : (
-            "Submit Complaint"
+          {categoriesError && (
+            <Alert
+              tone="warning"
+              action={
+                <Button variant="secondary" size="sm" onClick={onRetryCategories}>
+                  Retry
+                </Button>
+              }
+            >
+              {categoriesError}
+            </Alert>
           )}
-        </button>
-      </div>
-    </form>
+
+          <fieldset className="space-y-4">
+            <legend className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              Your Stay Details
+            </legend>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                id="guestName"
+                name="guestName"
+                type="text"
+                label="Full Name"
+                autoComplete="name"
+                required
+                maxLength={100}
+                value={values.guestName}
+                onChange={handleChange}
+                disabled={isSubmitting}
+                error={fieldErrors.guestName}
+                placeholder="e.g. Jane Doe"
+              />
+
+              <Input
+                id="roomNumber"
+                name="roomNumber"
+                type="text"
+                label="Apartment / Room Number"
+                required
+                maxLength={30}
+                value={values.roomNumber}
+                onChange={handleChange}
+                disabled={isSubmitting}
+                error={fieldErrors.roomNumber}
+                placeholder="e.g. A-12"
+              />
+
+              <Select
+                id="block"
+                name="block"
+                label="Block"
+                required
+                value={values.block}
+                onChange={handleChange}
+                disabled={isSubmitting}
+                error={fieldErrors.block}
+              >
+                <option value="">Select a block</option>
+                {BLOCK_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+
+              <Input
+                id="phone"
+                name="phone"
+                type="tel"
+                label="Phone Number"
+                autoComplete="tel"
+                required
+                maxLength={20}
+                value={values.phone}
+                onChange={handleChange}
+                disabled={isSubmitting}
+                error={fieldErrors.phone}
+                placeholder="e.g. +234 801 234 5678"
+              />
+            </div>
+
+            <Input
+              id="email"
+              name="email"
+              type="email"
+              label="Email Address"
+              autoComplete="email"
+              required
+              maxLength={254}
+              value={values.email}
+              onChange={handleChange}
+              disabled={isSubmitting}
+              error={fieldErrors.email}
+              hint="Used to send your confirmation reference and tracking link."
+              placeholder="e.g. jane@example.com"
+            />
+          </fieldset>
+
+          <hr className="border-[var(--border-hairline)]" />
+
+          <fieldset className="space-y-4">
+            <legend className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              About Your Concern
+            </legend>
+
+            <Select
+              id="category"
+              name="category"
+              label="Complaint Category"
+              required
+              value={values.category}
+              onChange={handleChange}
+              disabled={isSubmitting || categoriesLoading || categories.length === 0}
+              error={fieldErrors.category}
+            >
+              <option value="">
+                {categoriesLoading ? "Loading categories..." : "Select a category"}
+              </option>
+              {categories.map((cat) => (
+                <option key={cat.key} value={cat.key}>
+                  {cat.label}
+                </option>
+              ))}
+            </Select>
+
+            <div className="space-y-1">
+              <Input
+                id="subject"
+                name="subject"
+                type="text"
+                label="Subject"
+                required
+                maxLength={150}
+                value={values.subject}
+                onChange={handleChange}
+                disabled={isSubmitting}
+                error={fieldErrors.subject}
+                hint={`${values.subject.length} / 150 characters`}
+                placeholder="Brief summary of the issue"
+              />
+            </div>
+
+            <Textarea
+              id="description"
+              name="description"
+              label="Complaint Description"
+              rows={5}
+              required
+              maxLength={3000}
+              value={values.description}
+              onChange={handleChange}
+              disabled={isSubmitting}
+              error={fieldErrors.description}
+              hint={`${values.description.length} / 3000 characters`}
+              placeholder="Please provide clear details so our team can investigate."
+            />
+          </fieldset>
+
+          <p className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 px-4 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+            Privacy notice: The contact details and complaint description you submit are used
+            solely to investigate and address your concern and are shared only with relevant
+            Peniel Serviced Apartments personnel.
+          </p>
+
+          <Button
+            type="submit"
+            variant="amber"
+            size="lg"
+            loading={isSubmitting}
+            disabled={categoriesLoading || categories.length === 0}
+            className="w-full"
+          >
+            {isSubmitting ? "Submitting complaint..." : "Submit Complaint"}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

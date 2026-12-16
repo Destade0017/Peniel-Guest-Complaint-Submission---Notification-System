@@ -1,85 +1,85 @@
 import { useState } from "react";
+import { Button, Card, CardContent } from "./ui/index.js";
 
-export function ConfirmationCard({ reference, trackingUrl, onTrackNow, onSubmitAnother }) {
-  const [copied, setCopied] = useState(false);
+export function ConfirmationCard({
+  reference,
+  trackingUrl,
+  canTrack,
+  onTrackNow,
+  onSubmitAnother,
+}) {
+  const [copyStatus, setCopyStatus] = useState("");
+  const showTrackAction = Boolean(canTrack || trackingUrl);
 
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(reference);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      setCopyStatus("Reference copied to clipboard.");
+      setTimeout(() => setCopyStatus(""), 2500);
     } catch {
-      setCopied(false);
+      setCopyStatus("Unable to copy automatically. Please copy the reference above.");
     }
   }
 
   return (
-    <section
-      role="status"
-      aria-live="polite"
-      className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm sm:p-8"
-    >
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-        <svg
-          className="h-6 w-6"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2.2}
-          aria-hidden="true"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-        </svg>
-      </div>
-
-      <div className="mt-4 text-center">
-        <h2 className="text-xl font-semibold text-slate-900 sm:text-2xl">
-          Complaint Received
-        </h2>
-        <p className="mt-2 text-sm text-slate-600 sm:text-base">
-          Thank you for letting us know. Peniel Serviced Apartments has received your
-          complaint, routed it to the responsible team, and sent a confirmation with your
-          tracking link to your email.
-        </p>
-      </div>
-
-      <div className="mt-6 rounded-xl border border-slate-200 bg-stone-50 p-4 text-center">
-        <p className="text-xs font-medium tracking-wider text-slate-500 uppercase">
-          Complaint Reference Number
-        </p>
-        <p
-          data-testid="complaint-reference"
-          className="mt-1 font-mono text-lg font-bold tracking-wide text-slate-900 sm:text-xl"
-        >
-          {reference}
-        </p>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
-        >
-          {copied ? "Copied!" : "Copy reference"}
-        </button>
-      </div>
-
-      <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-        {trackingUrl && (
-          <button
-            type="button"
-            onClick={onTrackNow}
-            className="inline-flex justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
+    <Card role="status" aria-live="polite" className="overflow-hidden">
+      <CardContent className="pt-8 pb-8 sm:px-8">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--semantic-success-bg)] border border-[var(--semantic-success-border)] text-[var(--semantic-success-text)]">
+          <svg
+            className="h-6 w-6"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2.2}
+            aria-hidden="true"
           >
-            Track Complaint Status
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={onSubmitAnother}
-          className="inline-flex justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
-        >
-          Submit another complaint
-        </button>
-      </div>
-    </section>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+
+        <div className="mt-4 text-center">
+          <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+            Complaint Received
+          </h2>
+          <p className="mx-auto mt-2 max-w-lg text-[14px] leading-relaxed text-[var(--text-secondary)]">
+            Thank you for reaching out. Peniel Serviced Apartments has recorded your complaint for
+            Management review and team assignment, and a confirmation with your tracking details is
+            on its way to your email.
+          </p>
+        </div>
+
+        <div className="mt-6 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/80 p-5 text-center">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+            Complaint Reference Number
+          </p>
+          <p
+            data-testid="complaint-reference"
+            className="mt-1.5 tabular-nums-mono text-lg font-semibold tracking-wide text-[var(--text-primary)] sm:text-xl"
+          >
+            {reference}
+          </p>
+
+          <div className="mt-3.5 flex flex-col items-center gap-1.5">
+            <Button variant="secondary" size="sm" onClick={handleCopy}>
+              {copyStatus === "Reference copied to clipboard." ? "Copied" : "Copy reference"}
+            </Button>
+            <span aria-live="polite" className="min-h-4 text-xs text-[var(--text-secondary)]">
+              {copyStatus}
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+          {showTrackAction && (
+            <Button variant="amber" size="lg" onClick={onTrackNow}>
+              Track Complaint Status
+            </Button>
+          )}
+          <Button variant="secondary" size="lg" onClick={onSubmitAnother}>
+            Submit another complaint
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

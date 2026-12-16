@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchComplaintCategories, fetchStaffMe } from "./api/complaints.js";
 import { ComplaintForm } from "./components/ComplaintForm.jsx";
 import { ConfirmationCard } from "./components/ConfirmationCard.jsx";
+import { GuestPortalHeader } from "./components/GuestPortalHeader.jsx";
 import { GuestTrackingPage } from "./pages/GuestTrackingPage.jsx";
 import { StaffLoginPage } from "./pages/StaffLoginPage.jsx";
 import { StaffDashboardPage } from "./pages/StaffDashboardPage.jsx";
@@ -43,6 +44,8 @@ export default function App() {
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState("");
   const [submissionResult, setSubmissionResult] = useState(null);
+  // In-memory-only tracking token handoff: never written to URL, history state, or Web Storage
+  const [inMemoryTrackingToken, setInMemoryTrackingToken] = useState("");
 
   const [staffToken, setStaffToken] = useState(getStoredToken);
   const [staffUser, setStaffUser] = useState(null);
@@ -57,7 +60,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onPopState = () => setRoute(getRouteFromLocation());
+    const onPopState = () => {
+      const next = getRouteFromLocation();
+      if (!next.path.startsWith("/track")) {
+        setInMemoryTrackingToken("");
+      }
+      setRoute(next);
+    };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
@@ -149,53 +158,77 @@ export default function App() {
     route.path === "/staff/feedback" || route.path === "/staff/feedback/";
   const isStaffFeedbackRoute = isStaffFeedbackListRoute || Boolean(selectedFeedbackId);
 
+  const activeGuestRoute = isTrackingRoute ? "track" : "submit";
+
+  function handleNavigateHome() {
+    setSubmissionResult(null);
+    setInMemoryTrackingToken("");
+    navigate("/");
+  }
+
+  function handleNavigateTrack() {
+    setInMemoryTrackingToken("");
+    navigate("/track");
+  }
+
+  function handleNavigateStaff() {
+    setInMemoryTrackingToken("");
+    navigate(staffUser ? "/staff" : "/staff/login");
+  }
+
   return (
-    <div className="min-h-screen bg-stone-50 px-4 py-8 sm:px-6 sm:py-12">
-      <div className="mx-auto w-full max-w-3xl">
-        <nav className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 text-sm">
-          <button
-            type="button"
-            onClick={() => {
-              setSubmissionResult(null);
-              navigate("/");
-            }}
-            className="font-semibold text-slate-900"
-          >
-            Peniel Serviced Apartments
-          </button>
-          <div className="flex items-center gap-4">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {!isStaffRoute && (
+        <GuestPortalHeader
+          activeRoute={activeGuestRoute}
+          hasStaffSession={Boolean(staffUser)}
+          onNavigateHome={handleNavigateHome}
+          onNavigateTrack={handleNavigateTrack}
+          onNavigateStaff={handleNavigateStaff}
+        />
+      )}
+
+      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
+        {isStaffRoute && (
+          <nav className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 text-sm">
             <button
               type="button"
-              onClick={() => {
-                setSubmissionResult(null);
-                navigate("/");
-              }}
-              className={`font-medium ${!isTrackingRoute && !isStaffRoute ? "text-slate-900 underline" : "text-slate-600 hover:text-slate-900"}`}
+              onClick={handleNavigateHome}
+              className="font-semibold text-slate-900"
             >
-              Submit Complaint
+              Peniel Serviced Apartments
             </button>
-            <button
-              type="button"
-              onClick={() => navigate("/track")}
-              className={`font-medium ${isTrackingRoute ? "text-slate-900 underline" : "text-slate-600 hover:text-slate-900"}`}
-            >
-              Track Complaint
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(staffUser ? "/staff" : "/staff/login")}
-              className={`font-medium ${isStaffRoute ? "text-slate-900 underline" : "text-slate-600 hover:text-slate-900"}`}
-            >
-              Staff Portal
-            </button>
-          </div>
-        </nav>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={handleNavigateHome}
+                className="font-medium text-slate-600 hover:text-slate-900"
+              >
+                Submit Complaint
+              </button>
+              <button
+                type="button"
+                onClick={handleNavigateTrack}
+                className="font-medium text-slate-600 hover:text-slate-900"
+              >
+                Track Complaint
+              </button>
+              <button
+                type="button"
+                onClick={handleNavigateStaff}
+                className="font-medium text-slate-900 underline"
+              >
+                Staff Portal
+              </button>
+            </div>
+          </nav>
+        )}
 
         <header className="mb-8 text-center">
-          <p className="text-xs font-semibold tracking-[0.2em] text-amber-700 uppercase">
+          <p className="text-[11px] font-semibold tracking-[0.16em] text-[var(--accent-amber-ink)] uppercase">
             Peniel Serviced Apartments
           </p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[30px]">
             {isTrackingRoute
               ? "Complaint Status & Tracking"
               : isStaffFeedbackRoute
@@ -208,7 +241,7 @@ export default function App() {
 
         <main>
           {isTrackingRoute ? (
-            <GuestTrackingPage initialToken={route.tokenParam} />
+            <GuestTrackingPage initialToken={inMemoryTrackingToken || route.tokenParam} />
           ) : isStaffRoute ? (
             staffAuthLoading ? (
               <section
@@ -293,10 +326,15 @@ export default function App() {
             <ConfirmationCard
               reference={submissionResult.reference}
               trackingUrl={submissionResult.trackingUrl}
-              onTrackNow={() =>
-                navigate("/track", `?token=${encodeURIComponent(submissionResult.trackingToken)}`)
-              }
-              onSubmitAnother={() => setSubmissionResult(null)}
+              canTrack={Boolean(submissionResult.trackingToken)}
+              onTrackNow={() => {
+                setInMemoryTrackingToken(submissionResult.trackingToken || "");
+                navigate("/track");
+              }}
+              onSubmitAnother={() => {
+                setSubmissionResult(null);
+                setInMemoryTrackingToken("");
+              }}
             />
           ) : (
             <ComplaintForm
@@ -309,7 +347,7 @@ export default function App() {
           )}
         </main>
 
-        <footer className="mt-8 text-center text-xs text-slate-500">
+        <footer className="mt-10 text-center text-xs text-[var(--text-muted)]">
           &copy; {new Date().getFullYear()} Peniel Serviced Apartments
         </footer>
       </div>
