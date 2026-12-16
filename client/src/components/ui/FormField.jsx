@@ -1,10 +1,10 @@
 import { useId } from "react";
 
 const BASE_CONTROL_CLASSES =
-  "w-full rounded-[10px] bg-[var(--bg-elevated)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-base sm:text-[15px] leading-snug border transition-[border-color,box-shadow] duration-150 ease-[var(--ease-out)] disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-muted)] disabled:cursor-not-allowed";
+  "w-full rounded-[10px] bg-[var(--bg-elevated)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-base sm:text-[15px] leading-snug border transition-[border-color,box-shadow] duration-150 ease-[var(--ease-out)] read-only:bg-[var(--bg-subtle)]/65 read-only:text-[var(--text-secondary)] read-only:border-[var(--border-hairline)] read-only:cursor-default disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-muted)] disabled:border-[var(--border-hairline)] disabled:cursor-not-allowed";
 
 const NORMAL_BORDER =
-  "border-[var(--border-strong)] hover:border-[#b9b5ab] focus:border-[var(--accent-amber-ink)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-amber)]/20";
+  "border-[var(--border-control)] hover:border-[var(--border-control-hover)] focus:border-[var(--accent-amber-ink)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-amber)]/20";
 
 const ERROR_BORDER =
   "border-[var(--semantic-error-solid)] focus:border-[var(--semantic-error-solid)] focus:outline-none focus:ring-3 focus:ring-[var(--semantic-error-solid)]/20";
@@ -12,6 +12,7 @@ const ERROR_BORDER =
 function FieldWrapper({ id, label, required, hint, error, children }) {
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
+  const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined;
 
   return (
     <div className="space-y-1.5">
@@ -28,16 +29,17 @@ function FieldWrapper({ id, label, required, hint, error, children }) {
           )}
         </label>
       )}
-      {children({ hintId, errorId })}
-      {error ? (
+      {children({ describedBy })}
+      {error && (
         <p id={errorId} role="alert" className="text-xs font-medium text-[var(--semantic-error-text)]">
           {error}
         </p>
-      ) : hint ? (
+      )}
+      {hint && (
         <p id={hintId} className="text-xs text-[var(--text-muted)]">
           {hint}
         </p>
-      ) : null}
+      )}
     </div>
   );
 }
@@ -57,13 +59,13 @@ export function Input({
 
   return (
     <FieldWrapper id={id} label={label} required={required} hint={hint} error={error}>
-      {({ hintId, errorId }) => (
+      {({ describedBy }) => (
         <input
           ref={ref}
           id={id}
           required={required}
           aria-invalid={error ? "true" : undefined}
-          aria-describedby={errorId || hintId}
+          aria-describedby={describedBy}
           className={[
             BASE_CONTROL_CLASSES,
             "min-h-[42px] px-3.5 py-2",
@@ -95,14 +97,14 @@ export function Textarea({
 
   return (
     <FieldWrapper id={id} label={label} required={required} hint={hint} error={error}>
-      {({ hintId, errorId }) => (
+      {({ describedBy }) => (
         <textarea
           ref={ref}
           id={id}
           rows={rows}
           required={required}
           aria-invalid={error ? "true" : undefined}
-          aria-describedby={errorId || hintId}
+          aria-describedby={describedBy}
           className={[
             BASE_CONTROL_CLASSES,
             "px-3.5 py-2.5 resize-y",
@@ -134,14 +136,14 @@ export function Select({
 
   return (
     <FieldWrapper id={id} label={label} required={required} hint={hint} error={error}>
-      {({ hintId, errorId }) => (
+      {({ describedBy }) => (
         <div className="relative">
           <select
             ref={ref}
             id={id}
             required={required}
             aria-invalid={error ? "true" : undefined}
-            aria-describedby={errorId || hintId}
+            aria-describedby={describedBy}
             className={[
               BASE_CONTROL_CLASSES,
               "min-h-[42px] appearance-none pl-3.5 pr-9 py-2",

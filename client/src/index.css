@@ -10,6 +10,8 @@
   --color-ink-muted: #666b67;
   --color-hairline: #e6e4de;
   --color-border-strong: #d1cec6;
+  --color-border-control: #8e8a80;
+  --color-border-control-hover: #6f6b62;
 
   /* Hospitality Accents */
   --color-amber-accent: #b88a52;
@@ -36,6 +38,8 @@
   --text-muted: #666b67;
   --border-hairline: #e6e4de;
   --border-strong: #d1cec6;
+  --border-control: #8e8a80;
+  --border-control-hover: #6f6b62;
 
   /* Brand Accents */
   --accent-amber: #b88a52;

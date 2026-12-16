@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   Alert,
@@ -22,39 +23,58 @@ import {
   Toast,
 } from "../components/ui/index.js";
 
-describe("Phase 9A — Peniel Design System UI Primitives", () => {
+describe("Phase 9A & 9A-FIX — Peniel Design System UI Primitives", () => {
   afterEach(() => {
     cleanup();
+    document.body.style.overflow = "";
   });
 
-  it("renders Button variants, disables and marks aria-busy when loading", async () => {
+  it("renders Button variants, respects reduced-motion on spinner, prevents accidental form submit, and blocks clicks while loading", async () => {
     const user = userEvent.setup();
+    const onSubmit = vi.fn((e) => e.preventDefault());
     const onClick = vi.fn();
 
     const { rerender } = render(
-      <Button variant="amber" onClick={onClick}>
-        Submit Complaint
-      </Button>
+      <form onSubmit={onSubmit}>
+        <Button variant="amber" onClick={onClick}>
+          Secondary Action
+        </Button>
+      </form>
     );
-    const btn = screen.getByRole("button", { name: "Submit Complaint" });
-    expect(btn).not.toBeDisabled();
+
+    const btn = screen.getByRole("button", { name: "Secondary Action" });
+    expect(btn).toHaveAttribute("type", "button");
     await user.click(btn);
     expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onSubmit).not.toHaveBeenCalled();
 
     rerender(
-      <Button variant="amber" loading onClick={onClick}>
-        Submitting...
-      </Button>
+      <form onSubmit={onSubmit}>
+        <Button variant="amber" loading onClick={onClick}>
+          Submitting...
+        </Button>
+      </form>
     );
     const loadingBtn = screen.getByRole("button", { name: "Submitting..." });
     expect(loadingBtn).toBeDisabled();
     expect(loadingBtn).toHaveAttribute("aria-busy", "true");
+    const spinner = loadingBtn.querySelector("span[aria-hidden='true']");
+    expect(spinner.className).toContain("motion-reduce:animate-none");
   });
 
-  it("wires Input, Textarea, and Select labels, helper hints, and accessible error states", () => {
+  it("wires Input, Textarea, and Select with simultaneous hint + error in aria-describedby and distinct readOnly vs disabled states", async () => {
+    const user = userEvent.setup();
+
     render(
       <div>
-        <Input label="Guest Name" required error="Full name is required." />
+        <Input
+          label="Guest Name"
+          required
+          hint="Enter your full legal name."
+          error="Full name is required."
+        />
+        <Input label="Reference" readOnly defaultValue="PEN-20261216-ABC123" />
+        <Input label="Locked Email" disabled defaultValue="locked@example.com" />
         <Textarea label="Description" hint="Include room details if relevant." />
         <Select label="Block" required defaultValue="ELIM">
           <option value="ELIM">Elim</option>
@@ -63,13 +83,27 @@ describe("Phase 9A — Peniel Design System UI Primitives", () => {
       </div>
     );
 
+    // Simultaneous error + hint both rendered and referenced in aria-describedby
     const nameInput = screen.getByLabelText(/Guest Name/i);
     expect(nameInput).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByRole("alert")).toHaveTextContent("Full name is required.");
+    const errorEl = screen.getByRole("alert");
+    const hintEl = screen.getByText("Enter your full legal name.");
+    expect(errorEl).toHaveTextContent("Full name is required.");
+    expect(hintEl).toBeInTheDocument();
+    expect(nameInput.getAttribute("aria-describedby")).toBe(`${errorEl.id} ${hintEl.id}`);
 
-    const desc = screen.getByLabelText("Description");
-    expect(desc).not.toHaveAttribute("aria-invalid");
-    expect(screen.getByText("Include room details if relevant.")).toBeInTheDocument();
+    // Read-only is focusable, visually distinct, and blocks typing without being disabled
+    const readOnlyInput = screen.getByLabelText("Reference");
+    expect(readOnlyInput).toHaveAttribute("readonly");
+    expect(readOnlyInput).not.toBeDisabled();
+    expect(readOnlyInput.className).toContain("read-only:");
+    await user.type(readOnlyInput, "XYZ");
+    expect(readOnlyInput).toHaveValue("PEN-20261216-ABC123");
+
+    // Disabled input is disabled separately from readOnly
+    const disabledInput = screen.getByLabelText("Locked Email");
+    expect(disabledInput).toBeDisabled();
+    expect(disabledInput.className).toContain("disabled:cursor-not-allowed");
 
     const blockSelect = screen.getByLabelText(/Block/i);
     expect(blockSelect).toHaveValue("ELIM");
@@ -99,45 +133,214 @@ describe("Phase 9A — Peniel Design System UI Primitives", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Saved automatically.");
   });
 
-  it("handles Modal, ConfirmDialog, and Drawer accessibility, Escape close, and confirm flow", async () => {
+  it("traps Tab and Shift+Tab focus inside Modal and Drawer, restores focus to the trigger, and renders via document.body portal", async () => {
+    const user = userEvent.setup();
+
+    function ModalHarness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div data-testid="app-container">
+          <button type="button">Background Before</button>
+          <Button onClick={() => setOpen(true)}>Open Modal</Button>
+          <Modal
+            open={open}
+            onClose={() => setOpen(false)}
+            title="Test Focus Trap"
+            footer={
+              <>
+                <Button variant="secondary" onClick={() => setOpen(false)}>
+                  Cancel
+                </Button>
+                <Button variant="primary">Save</Button>
+              </>
+            }
+          >
+            <Input label="Note" />
+          </Modal>
+        </div>
+      );
+    }
+
+    render(<ModalHarness />);
+    const trigger = screen.getByRole("button", { name: "Open Modal" });
+    await user.click(trigger);
+
+    const dialog = screen.getByRole("dialog", { name: "Test Focus Trap" });
+    // Portaled to document.body outside app-container
+    expect(screen.getByTestId("app-container").contains(dialog)).toBe(false);
+    expect(document.body.contains(dialog)).toBe(true);
+    expect(document.activeElement).toBe(dialog);
+
+    // Tab forward through Close -> Note -> Cancel -> Save -> wraps back to Close
+    const closeBtn = screen.getByRole("button", { name: "Close dialog" });
+    const noteInput = screen.getByLabelText("Note");
+    const cancelBtn = screen.getByRole("button", { name: "Cancel" });
+    const saveBtn = screen.getByRole("button", { name: "Save" });
+
+    saveBtn.focus();
+    await user.tab();
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Shift+Tab from first focusable wraps back to Save (never escapes to Background Before)
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(saveBtn);
+
+    // Focus stays inside on normal tab from Note
+    noteInput.focus();
+    await user.tab();
+    expect(document.activeElement).toBe(cancelBtn);
+
+    // Escape closes and restores focus to exact triggering button
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("traps Tab and Shift+Tab focus inside Drawer and restores focus on close", async () => {
+    const user = userEvent.setup();
+
+    function DrawerHarness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <Button onClick={() => setOpen(true)}>Open Drawer</Button>
+          <Drawer
+            open={open}
+            onClose={() => setOpen(false)}
+            title="Details Drawer"
+            footer={<Button variant="primary">Done</Button>}
+          >
+            <p>Details body</p>
+          </Drawer>
+        </div>
+      );
+    }
+
+    render(<DrawerHarness />);
+    const trigger = screen.getByRole("button", { name: "Open Drawer" });
+    await user.click(trigger);
+
+    const closeBtn = screen.getByRole("button", { name: "Close drawer" });
+    const doneBtn = screen.getByRole("button", { name: "Done" });
+
+    doneBtn.focus();
+    await user.tab();
+    expect(document.activeElement).toBe(closeBtn);
+
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(doneBtn);
+
+    await user.click(closeBtn);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("does not steal focus when typing into an input inside a Modal with an inline onClose callback", async () => {
+    const user = userEvent.setup();
+
+    function InlineCallbackModal() {
+      const [open, setOpen] = useState(true);
+      const [text, setText] = useState("");
+      return (
+        <Modal open={open} onClose={() => setOpen(false)} title="Compose Message">
+          <Input
+            label="Subject"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </Modal>
+      );
+    }
+
+    render(<InlineCallbackModal />);
+    const subjectInput = screen.getByLabelText("Subject");
+    await user.click(subjectInput);
+    await user.type(subjectInput, "Hello Guest");
+
+    expect(subjectInput).toHaveValue("Hello Guest");
+    expect(document.activeElement).toBe(subjectInput);
+  });
+
+  it("supports backdrop dismissal, ignores clicks inside the panel, and blocks ConfirmDialog dismissal while loading", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    const onConfirm = vi.fn();
 
     const { rerender } = render(
+      <Modal open onClose={onClose} title="Backdrop Check">
+        <p>Inside content</p>
+      </Modal>
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Backdrop Check" });
+    // Clicking inside dialog panel does NOT close
+    fireEvent.mouseDown(screen.getByText("Inside content"));
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Clicking backdrop scrim DOES close
+    fireEvent.mouseDown(dialog.parentElement);
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // ConfirmDialog while loading ignores backdrop click AND Escape
+    const onLoadingClose = vi.fn();
+    const onConfirm = vi.fn();
+    rerender(
       <ConfirmDialog
         open
-        onClose={onClose}
+        loading
+        onClose={onLoadingClose}
         onConfirm={onConfirm}
-        title="Anonymise Guest PII"
-        description="This action is permanent and irreversible."
-        confirmLabel="Anonymise"
-        confirmVariant="danger"
+        title="Anonymise PII"
+        confirmLabel="Anonymising..."
       />
     );
 
-    expect(screen.getByRole("dialog", { name: "Anonymise Guest PII" })).toHaveAttribute(
-      "aria-modal",
-      "true"
-    );
-    await user.click(screen.getByRole("button", { name: "Anonymise" }));
-    expect(onConfirm).toHaveBeenCalledTimes(1);
-
+    const loadingDialog = screen.getByRole("dialog", { name: "Anonymise PII" });
+    fireEvent.mouseDown(loadingDialog.parentElement);
     await user.keyboard("{Escape}");
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onLoadingClose).not.toHaveBeenCalled();
+  });
 
-    const onDrawerClose = vi.fn();
-    rerender(
-      <Drawer open onClose={onDrawerClose} title="Notification Details">
-        <p>Sanitized error summary</p>
-      </Drawer>
-    );
-    expect(screen.getByRole("dialog", { name: "Notification Details" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Close drawer" }));
-    expect(onDrawerClose).toHaveBeenCalledTimes(1);
+  it("locks body scroll across multiple overlays, restores previous overflow cleanly, and closes only the topmost nested overlay on Escape", async () => {
+    const user = userEvent.setup();
+    document.body.style.overflow = "auto";
 
-    rerender(<Modal open={false} title="Hidden" />);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    function NestedOverlays() {
+      const [drawerOpen, setDrawerOpen] = useState(true);
+      const [confirmOpen, setConfirmOpen] = useState(true);
+      return (
+        <div>
+          <Drawer
+            open={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            title="Parent Drawer"
+          >
+            <p>Parent content</p>
+          </Drawer>
+          <ConfirmDialog
+            open={confirmOpen}
+            onClose={() => setConfirmOpen(false)}
+            onConfirm={() => setConfirmOpen(false)}
+            title="Nested Confirm"
+          />
+        </div>
+      );
+    }
+
+    render(<NestedOverlays />);
+    expect(document.body.style.overflow).toBe("hidden");
+    expect(screen.getByRole("dialog", { name: "Parent Drawer" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Nested Confirm" })).toBeInTheDocument();
+
+    // First Escape closes ONLY Nested Confirm; Parent Drawer stays open and body stays locked
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Nested Confirm" })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Parent Drawer" })).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("hidden");
+
+    // Second Escape closes Parent Drawer and restores exact previous body overflow ("auto")
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Parent Drawer" })).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("auto");
   });
 
   it("renders TableSkeleton, EmptyState, and dismissible Toast", async () => {

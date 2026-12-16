@@ -55,7 +55,7 @@ export default function Button({
       {loading && (
         <span
           aria-hidden="true"
-          className="inline-block h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
+          className="inline-block h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none rounded-full border-2 border-current border-t-transparent"
         />
       )}
       {children}

@@ -1,32 +1,126 @@
 import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import Button from "./Button.jsx";
+
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled]):not([type='hidden'])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "[tabindex]:not([tabindex='-1'])",
+].join(", ");
+
+const overlayStack = [];
+let savedBodyOverflow = null;
+
+function getFocusableElements(container) {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter((el) => {
+    if (el.hasAttribute("hidden")) return false;
+    if (el.getAttribute("aria-hidden") === "true") return false;
+    return true;
+  });
+}
+
+function handleOverlayKeyDown(event) {
+  if (overlayStack.length === 0) return;
+  const top = overlayStack[overlayStack.length - 1];
+
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    top.onCloseRef.current?.();
+    return;
+  }
+
+  if (event.key !== "Tab") return;
+
+  const panel = top.panelRef.current;
+  if (!panel) return;
+
+  const focusables = getFocusableElements(panel);
+  if (focusables.length === 0) {
+    event.preventDefault();
+    panel.focus();
+    return;
+  }
+
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+
+  if (!panel.contains(active)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+    return;
+  }
+
+  if (event.shiftKey) {
+    if (active === first || active === panel) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+function registerOverlay(entry) {
+  if (overlayStack.length === 0) {
+    savedBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", handleOverlayKeyDown);
+  }
+  overlayStack.push(entry);
+}
+
+function unregisterOverlay(entry) {
+  const index = overlayStack.indexOf(entry);
+  if (index !== -1) {
+    overlayStack.splice(index, 1);
+  }
+  if (overlayStack.length === 0) {
+    document.removeEventListener("keydown", handleOverlayKeyDown);
+    if (savedBodyOverflow !== null) {
+      document.body.style.overflow = savedBodyOverflow;
+      savedBodyOverflow = null;
+    }
+  }
+}
 
 function useDialogLifecycle(open, onClose) {
   const panelRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return undefined;
 
     const previouslyFocused = document.activeElement;
+    const entry = { panelRef, onCloseRef };
+    registerOverlay(entry);
     panelRef.current?.focus();
 
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        onClose?.();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      if (previouslyFocused && typeof previouslyFocused.focus === "function") {
+      unregisterOverlay(entry);
+      if (
+        previouslyFocused &&
+        previouslyFocused.isConnected &&
+        typeof previouslyFocused.focus === "function"
+      ) {
         previouslyFocused.focus();
       }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return panelRef;
+}
+
+function renderInPortal(node) {
+  if (typeof document === "undefined") return node;
+  return createPortal(node, document.body);
 }
 
 export function Modal({
@@ -44,7 +138,7 @@ export function Modal({
 
   if (!open) return null;
 
-  return (
+  return renderInPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 glass-scrim animate-peniel-fade"
       onMouseDown={(event) => {
@@ -151,7 +245,7 @@ export function Drawer({
 
   if (!open) return null;
 
-  return (
+  return renderInPortal(
     <div
       className="fixed inset-0 z-50 flex justify-end glass-scrim animate-peniel-fade"
       onMouseDown={(event) => {
