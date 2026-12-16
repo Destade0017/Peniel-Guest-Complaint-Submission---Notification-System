@@ -430,7 +430,7 @@ export default function App() {
         )}
 
         {!showStaffShell && (
-          <header className="mb-8 text-center">
+          <div className="mb-8 text-center">
             <p className="text-[11px] font-semibold tracking-[0.16em] text-[var(--accent-amber-ink)] uppercase">
               Peniel Serviced Apartments
             </p>
@@ -445,7 +445,7 @@ export default function App() {
                       ? "Staff Portal"
                       : "Guest Complaint Submission"}
             </h1>
-          </header>
+          </div>
         )}
 
         <main>

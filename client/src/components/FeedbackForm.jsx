@@ -90,6 +90,29 @@ export function FeedbackForm({ onSuccess }) {
         retryable: false,
         message: "Please correct the highlighted fields below.",
       });
+      const fieldOrder = [
+        ["kind", "feedback-kind-group"],
+        ["topic", "feedback-topic"],
+        ["message", "feedback-message"],
+        ["rating", "feedback-rating-group"],
+        ["guestName", "feedback-guest-name"],
+        ["email", "feedback-email"],
+        ["phone", "feedback-phone"],
+        ["roomNumber", "feedback-room"],
+        ["block", "feedback-block"],
+      ];
+      const firstInvalid = fieldOrder.find(([key]) => Boolean(validationErrors[key]));
+      const targetEl = firstInvalid ? document.getElementById(firstInvalid[1]) : null;
+      if (targetEl) {
+        if (typeof targetEl.scrollIntoView === "function") {
+          targetEl.scrollIntoView({ block: "nearest" });
+        }
+        const focusTarget =
+          typeof targetEl.focus === "function" && targetEl.tabIndex >= 0
+            ? targetEl
+            : targetEl.querySelector?.("button, input, select, textarea");
+        focusTarget?.focus?.({ preventScroll: true });
+      }
       return;
     }
 
@@ -168,23 +191,25 @@ export function FeedbackForm({ onSuccess }) {
       <CardContent className="pt-6">
         <form onSubmit={handleSubmit} noValidate className="space-y-7">
           {formError && (
-            <Alert
-              tone={formError.tone}
-              action={
-                formError.retryable ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={isSubmitting}
-                    onClick={() => submitValues(values)}
-                  >
-                    Retry
-                  </Button>
-                ) : null
-              }
-            >
-              {formError.message}
-            </Alert>
+            <div className="scroll-mt-24">
+              <Alert
+                tone={formError.tone}
+                action={
+                  formError.retryable ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={isSubmitting}
+                      onClick={() => submitValues(values)}
+                    >
+                      Retry
+                    </Button>
+                  ) : null
+                }
+              >
+                {formError.message}
+              </Alert>
+            </div>
           )}
 
           <fieldset className="space-y-5">
@@ -203,9 +228,10 @@ export function FeedbackForm({ onSuccess }) {
                 </span>
               </span>
               <div
+                id="feedback-kind-group"
                 role="radiogroup"
                 aria-labelledby="feedback-kind-label"
-                className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+                className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 scroll-mt-24"
               >
                 {FEEDBACK_KINDS.map((kindKey) => {
                   const selected = values.kind === kindKey;
@@ -218,7 +244,7 @@ export function FeedbackForm({ onSuccess }) {
                       disabled={isSubmitting}
                       onClick={() => handleKindSelect(kindKey)}
                       className={[
-                        "rounded-xl border px-3.5 py-3 text-left cursor-pointer transition-[background-color,border-color,box-shadow] duration-150 ease-[var(--ease-out)] disabled:opacity-60 disabled:cursor-not-allowed",
+                        "scroll-mt-24 rounded-xl border px-3.5 py-3 text-left cursor-pointer transition-[background-color,border-color,box-shadow] duration-150 ease-[var(--ease-out)] disabled:opacity-60 disabled:cursor-not-allowed",
                         selected
                           ? "border-[var(--accent-amber-ink)] bg-[var(--accent-amber-tint)] shadow-[var(--shadow-xs)]"
                           : "border-[var(--border-control)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)]/70",
@@ -250,6 +276,7 @@ export function FeedbackForm({ onSuccess }) {
               onChange={handleChange}
               disabled={isSubmitting}
               error={fieldErrors.topic}
+              className="scroll-mt-24"
             >
               <option value="">Select a topic</option>
               {FEEDBACK_TOPICS.map((topic) => (
@@ -272,6 +299,7 @@ export function FeedbackForm({ onSuccess }) {
               error={fieldErrors.message}
               hint={`${values.message.length} / 3000 characters`}
               placeholder="Share your thoughts, suggestion, or compliment..."
+              className="scroll-mt-24"
             />
 
             <div className="space-y-2">
@@ -296,9 +324,10 @@ export function FeedbackForm({ onSuccess }) {
               </div>
 
               <div
+                id="feedback-rating-group"
                 role="radiogroup"
                 aria-labelledby="feedback-rating-label"
-                className="flex flex-wrap items-center gap-2"
+                className="flex flex-wrap items-center gap-2 scroll-mt-24"
               >
                 {[1, 2, 3, 4, 5].map((star) => {
                   const selected = values.rating === star;

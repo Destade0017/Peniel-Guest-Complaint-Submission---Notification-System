@@ -674,7 +674,7 @@ export function StaffNotificationsPage({
           ))}
         </div>
       ) : stats ? (
-        <div
+        <section
           aria-label="Notification delivery statistics"
           className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
         >
@@ -728,7 +728,7 @@ export function StaffNotificationsPage({
               </p>
             </CardContent>
           </Card>
-        </div>
+        </section>
       ) : null}
 
       {/* Filters */}
