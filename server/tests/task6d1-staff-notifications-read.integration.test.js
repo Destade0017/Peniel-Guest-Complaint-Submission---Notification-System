@@ -354,12 +354,13 @@ describe("Task 6D-1 — Management Notification Read APIs", () => {
         recipient: "tunde.guest@example.com",
         attempts: 5,
         errorCode: "RESEND_503",
-        errorSummary: "Provider 503 service unavailable",
+        errorSummary: "Email provider experienced a temporary server error.",
         canManualRetry: true,
+        lastAttemptAt: null,
         complaintReference: complaint.reference,
       });
       expect(detail1.body.data.payload).toBeUndefined();
-      expect(detail1.body.data.lastAttemptAt).toBeTruthy();
+      expect(detail1.body.data.updatedAt).toBeTruthy();
       expect(JSON.stringify(detail1.body)).not.toContain("SUPER_SECRET_RAW_TRACKING_TOKEN");
 
       // Detail endpoint for n3 (INVALID_NOTIFICATION_CONTEXT -> canManualRetry: false)
@@ -410,6 +411,94 @@ describe("Task 6D-1 — Management Notification Read APIs", () => {
         .get(`/api/v1/staff/notifications/${crypto.randomUUID()}`)
         .set("Authorization", `Bearer ${mgmtToken}`);
       expect(missingRes.status).toBe(404);
+    });
+  });
+
+  describe("4. Hardened Error Sanitisation, lastAttemptAt Accuracy & canManualRetry Eligibility", () => {
+    it("redacts sensitive provider error strings, returns null for lastAttemptAt, and computes canManualRetry accurately across all statuses", async () => {
+      const { complaint } = await createComplaintAndFeedbackFixtures();
+      await prisma.notification.deleteMany({});
+
+      const sensitiveCases = [
+        {
+          code: "RESEND_401",
+          raw: "Invalid key re_live_1234567890abcdef in Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig",
+          forbidden: ["re_live_1234567890abcdef", "eyJhbGciOiJIUzI1NiJ9", "Authorization"],
+        },
+        {
+          code: "UNKNOWN_PROVIDER_ERR",
+          raw: "Failed for tunde.guest@example.com phone +2348011122233 at sendEmail (/app/src/email/resend.client.js:61:12)",
+          forbidden: ["tunde.guest@example.com", "+2348011122233", "resend.client.js"],
+        },
+        {
+          code: "UNKNOWN_TOKEN_ERR",
+          raw: "Bad link https://peniel.example/track/SECRET_TRACK_TOK hash 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          forbidden: ["SECRET_TRACK_TOK", "0123456789abcdef0123456789abcdef"],
+        },
+        {
+          code: "UNKNOWN_JSON_ERR",
+          raw: '{"error":"bad_request","password":"SuperSecretPassword!","apiKey":"re_secret_99999999"}',
+          forbidden: ["SuperSecretPassword!", "re_secret_99999999"],
+        },
+      ];
+
+      for (const tc of sensitiveCases) {
+        const notif = await prisma.notification.create({
+          data: {
+            complaintId: complaint.id,
+            type: "INTERNAL_COMPLAINT_SUBMITTED_MGMT",
+            toEmail: "gm@peniel.example",
+            ccEmails: [],
+            status: "FAILED",
+            attempts: 2,
+            lastErrorCode: tc.code,
+            lastErrorMessage: tc.raw,
+          },
+        });
+
+        const res = await request(app)
+          .get(`/api/v1/staff/notifications/${notif.id}`)
+          .set("Authorization", `Bearer ${mgmtToken}`);
+        expect(res.status).toBe(200);
+        expect(res.body.data.lastAttemptAt).toBeNull();
+        expect(res.body.data.errorSummary).toBeTruthy();
+        for (const secret of tc.forbidden) {
+          expect(res.body.data.errorSummary).not.toContain(secret);
+        }
+      }
+
+      // Eligibility matrix across PENDING, PROCESSING, SENT, FAILED(INVALID_NOTIFICATION_CONTEXT),
+      // FAILED(INVALID_RECIPIENT_SNAPSHOT), and FAILED(RESEND_503)
+      const matrix = [
+        { status: "PENDING", errorCode: null, expectedRetryable: false },
+        { status: "PROCESSING", errorCode: null, expectedRetryable: false },
+        { status: "SENT", errorCode: null, expectedRetryable: false },
+        { status: "FAILED", errorCode: "INVALID_NOTIFICATION_CONTEXT", expectedRetryable: false },
+        { status: "FAILED", errorCode: "INVALID_RECIPIENT_SNAPSHOT", expectedRetryable: false },
+        { status: "FAILED", errorCode: "RESEND_503", expectedRetryable: true },
+      ];
+
+      for (const row of matrix) {
+        const created = await prisma.notification.create({
+          data: {
+            complaintId: complaint.id,
+            type: "INTERNAL_COMPLAINT_SUBMITTED_MGMT",
+            toEmail: "gm@peniel.example",
+            ccEmails: [],
+            status: row.status,
+            attempts: row.status === "PENDING" ? 0 : 1,
+            lastErrorCode: row.errorCode,
+            sentAt: row.status === "SENT" ? new Date() : null,
+          },
+        });
+
+        const detailRes = await request(app)
+          .get(`/api/v1/staff/notifications/${created.id}`)
+          .set("Authorization", `Bearer ${mgmtToken}`);
+        expect(detailRes.status).toBe(200);
+        expect(detailRes.body.data.canManualRetry).toBe(row.expectedRetryable);
+        expect(detailRes.body.data.lastAttemptAt).toBeNull();
+      }
     });
   });
 });

@@ -371,6 +371,7 @@ model Notification {
   payload           Json?
   status            NotificationStatus @default(PENDING)
   attempts          Int                @default(0)
+  manualRetryCount  Int                @default(0)
   nextAttemptAt     DateTime?
   providerMessageId String?
   lastErrorCode     String?

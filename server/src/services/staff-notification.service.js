@@ -172,19 +172,70 @@ const notificationIdSchema = z
   .trim()
   .uuid("Notification ID must be a valid UUID.");
 
-function sanitizeErrorSummary(rawMessage) {
+const SAFE_ERROR_CODE_SUMMARIES = Object.freeze({
+  RESEND_NOT_CONFIGURED: "Email provider credentials are not configured.",
+  INVALID_RECIPIENT_SNAPSHOT: "Primary recipient email is missing or invalid.",
+  INVALID_NOTIFICATION_CONTEXT: "Notification context or template payload is invalid.",
+  RESEND_401: "Email provider rejected authentication credentials.",
+  RESEND_403: "Email provider rejected the request due to authorization or domain verification.",
+  RESEND_422: "Email provider rejected the message payload as unprocessable.",
+  RESEND_429: "Email provider rate limit exceeded; delivery can be retried.",
+  PROVIDER_ERROR: "Temporary email provider delivery failure.",
+});
+
+const SENSITIVE_ERROR_PATTERNS = [
+  /authorization\s*[:=]/i,
+  /\bbearer\s+\S+/i,
+  /\bre_[a-z0-9_]{8,}\b/i,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
+  /\b(?:api[_-]?key|password|passwd|secret|token|trackingtoken|trackingurl)\b\s*[:=]/i,
+  /\/track\/[A-Za-z0-9_-]{6,}/i,
+  /\b[a-f0-9]{32,}\b/i,
+  /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i,
+  /\+?\d[\d\s\-()]{7,}\d/,
+  /^\s*\{[\s\S]*\}\s*$/,
+  /\bat\s+[^\s]+\s*\([^)]*:\d+:\d+\)/i,
+];
+
+function sanitizeErrorSummary(errorCode, rawMessage) {
+  const normalizedCode = typeof errorCode === "string" ? errorCode.trim().toUpperCase() : "";
+
+  if (normalizedCode && Object.prototype.hasOwnProperty.call(SAFE_ERROR_CODE_SUMMARIES, normalizedCode)) {
+    return SAFE_ERROR_CODE_SUMMARIES[normalizedCode];
+  }
+  if (/^RESEND_5\d{2}$/.test(normalizedCode)) {
+    return "Email provider experienced a temporary server error.";
+  }
+
   if (typeof rawMessage !== "string") return null;
-  const cleaned = rawMessage
+
+  // Drop anything after a stack trace frame or newline before inspecting
+  const firstLine = rawMessage.split(/\r?\n/)[0] || "";
+  const cleaned = firstLine
     .replace(/[\u0000-\u001F\u007F]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+
   if (!cleaned) return null;
-  return cleaned.slice(0, 240);
+
+  // Fail closed to a generic summary if any credential, token, PII, JSON payload, or stack frame is detected
+  if (SENSITIVE_ERROR_PATTERNS.some((pattern) => pattern.test(rawMessage) || pattern.test(cleaned))) {
+    return "Email delivery failed (provider details redacted for security).";
+  }
+
+  return cleaned.slice(0, 160);
+}
+
+/**
+ * Informational eligibility projection only; does not replace server-side transactional
+ * validation during manual retry (Task 6D-2).
+ */
+function isManuallyRetryableProjection(status, errorCode) {
+  if (status !== "FAILED") return false;
+  return !INVALID_CONTEXT_ERROR_SET.has(errorCode);
 }
 
 function formatNotificationSummary(row) {
-  const isInvalidContextFailure =
-    row.status === "FAILED" && INVALID_CONTEXT_ERROR_SET.has(row.lastErrorCode);
   return {
     id: row.id,
     type: row.type,
@@ -193,12 +244,15 @@ function formatNotificationSummary(row) {
     ccCount: Array.isArray(row.ccEmails) ? row.ccEmails.length : 0,
     attempts: row.attempts,
     createdAt: row.createdAt,
-    lastAttemptAt: row.attempts > 0 ? row.updatedAt : null,
+    // Notification schema does not store a dedicated lastAttemptAt column; updatedAt can
+    // change on non-delivery updates (e.g. lease claims or administrative state changes),
+    // so we return null rather than mislabelling updatedAt as a delivery attempt timestamp.
+    lastAttemptAt: null,
     nextAttemptAt: row.nextAttemptAt,
     sentAt: row.sentAt,
     errorCode: row.lastErrorCode,
     isScheduledForRetry: row.status === "PENDING" && row.nextAttemptAt !== null,
-    canManualRetry: row.status === "FAILED" && !isInvalidContextFailure,
+    canManualRetry: isManuallyRetryableProjection(row.status, row.lastErrorCode),
     complaintId: row.complaintId,
     complaintReference: row.complaint?.reference ?? null,
     feedbackId: row.feedbackId,
@@ -210,7 +264,7 @@ function formatNotificationDetail(row) {
   return {
     ...formatNotificationSummary(row),
     ccRecipients: Array.isArray(row.ccEmails) ? row.ccEmails : [],
-    errorSummary: sanitizeErrorSummary(row.lastErrorMessage),
+    errorSummary: sanitizeErrorSummary(row.lastErrorCode, row.lastErrorMessage),
     providerMessageId: row.providerMessageId ?? null,
     updatedAt: row.updatedAt,
     complaintStatus: row.complaint?.status ?? null,
