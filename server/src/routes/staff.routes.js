@@ -36,6 +36,11 @@ import {
   resetAccountPassword,
   updateAccount,
 } from "../controllers/staff-account.controller.js";
+import {
+  getNotificationDetail,
+  getNotificationStats,
+  listNotifications,
+} from "../controllers/staff-notification.controller.js";
 import { requireAuth, requirePasswordChanged, requireRole } from "../middlewares/auth.js";
 
 const router = Router();
@@ -135,5 +140,9 @@ router.patch("/accounts/:id", requireRole("MANAGEMENT"), updateAccount);
 router.post("/accounts/:id/deactivate", requireRole("MANAGEMENT"), deactivateAccount);
 router.post("/accounts/:id/activate", requireRole("MANAGEMENT"), activateAccount);
 router.post("/accounts/:id/reset-password", requireRole("MANAGEMENT"), resetAccountPassword);
+
+router.get("/notifications/stats", requireRole("MANAGEMENT"), getNotificationStats);
+router.get("/notifications", requireRole("MANAGEMENT"), listNotifications);
+router.get("/notifications/:id", requireRole("MANAGEMENT"), getNotificationDetail);
 
 export default router;
