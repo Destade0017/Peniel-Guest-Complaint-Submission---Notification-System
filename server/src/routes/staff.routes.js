@@ -22,6 +22,15 @@ import {
   listFeedback,
   reopenFeedback,
 } from "../controllers/staff-feedback.controller.js";
+import {
+  activateAccount,
+  createAccount,
+  deactivateAccount,
+  getAccountDetail,
+  listAccounts,
+  resetAccountPassword,
+  updateAccount,
+} from "../controllers/staff-account.controller.js";
 import { requireAuth, requirePasswordChanged, requireRole } from "../middlewares/auth.js";
 
 const router = Router();
@@ -92,5 +101,13 @@ router.post(
   archiveFeedback
 );
 router.post("/feedback/:id/reopen", requireRole("MANAGEMENT"), reopenFeedback);
+
+router.get("/accounts", requireRole("MANAGEMENT"), listAccounts);
+router.get("/accounts/:id", requireRole("MANAGEMENT"), getAccountDetail);
+router.post("/accounts", requireRole("MANAGEMENT"), createAccount);
+router.patch("/accounts/:id", requireRole("MANAGEMENT"), updateAccount);
+router.post("/accounts/:id/deactivate", requireRole("MANAGEMENT"), deactivateAccount);
+router.post("/accounts/:id/activate", requireRole("MANAGEMENT"), activateAccount);
+router.post("/accounts/:id/reset-password", requireRole("MANAGEMENT"), resetAccountPassword);
 
 export default router;

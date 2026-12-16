@@ -330,7 +330,10 @@ describe("Phase 4A — Tracking Token Safety, Revocation, Regeneration & Log Red
     expect(rejRegen.body.data.trackingTokenExpiresAt).toBeTruthy();
 
     // Verify AuditEvents recorded with correct actions, requestIds, and ZERO raw tokens/hashes/URLs
-    const audits = await prisma.auditEvent.findMany({ orderBy: { createdAt: "asc" } });
+    const audits = await prisma.auditEvent.findMany({
+      where: { entityType: "COMPLAINT" },
+      orderBy: { createdAt: "asc" },
+    });
     expect(audits.map((a) => a.action)).toEqual([
       "COMPLAINT_SUBMITTED",
       "TRACKING_TOKEN_REVOKED",
