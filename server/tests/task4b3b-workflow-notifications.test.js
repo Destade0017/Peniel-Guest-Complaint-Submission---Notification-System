@@ -244,10 +244,10 @@ describe("Task 4B-3B — Workflow Email Templates & Security", () => {
   it("fails safely on unsupported notification types instead of falling back to generic template", () => {
     expect(() =>
       buildNotificationEmail({
-        type: "INTERNAL_COMPLAINT_ESCALATED",
+        type: "GUEST_TRACKING_RECOVERY",
         complaint: baseComplaint,
       })
-    ).toThrow(/Unsupported notification type: INTERNAL_COMPLAINT_ESCALATED/);
+    ).toThrow(/Unsupported notification type: GUEST_TRACKING_RECOVERY/);
 
     expect(() =>
       buildNotificationEmail({

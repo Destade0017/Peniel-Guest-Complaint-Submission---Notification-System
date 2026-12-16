@@ -963,6 +963,7 @@ export async function assignComplaintToDepartment(
       data: {
         departmentKey: department.key,
         status: "ASSIGNED",
+        awaitingGuestCommunication: true,
         version: { increment: 1 },
       },
     });
@@ -1261,6 +1262,7 @@ export async function rejectSubmittedComplaint(
         rejectionReason: reason,
         rejectedAt: now,
         trackingTokenExpiresAt: terminalExpiresAt,
+        awaitingGuestCommunication: true,
         version: { increment: 1 },
       },
     });
@@ -1423,6 +1425,7 @@ export async function startComplaintWork(
       },
       data: {
         status: "IN_PROGRESS",
+        awaitingGuestCommunication: true,
         version: { increment: 1 },
       },
     });
@@ -1534,6 +1537,7 @@ export async function submitComplaintResolution(
       },
       data: {
         status: "RESOLUTION_SUBMITTED",
+        awaitingGuestCommunication: true,
         version: { increment: 1 },
       },
     });
@@ -1703,6 +1707,7 @@ export async function approveComplaintResolution(
         resolvedAt: now,
         closedAt: now,
         trackingTokenExpiresAt: terminalExpiresAt,
+        awaitingGuestCommunication: true,
         version: { increment: 1 },
       },
     });
@@ -1904,4 +1909,301 @@ export async function returnComplaintResolution(
   }
 
   return formatFullStaffComplaintDetail(updated);
+}
+
+const GUEST_COMMUNICATION_SELECT = Object.freeze({
+  id: true,
+  complaintId: true,
+  sentByRole: true,
+  sentByLabel: true,
+  toEmail: true,
+  subject: true,
+  bodyText: true,
+  clientRequestId: true,
+  notificationId: true,
+  createdAt: true,
+});
+
+const queueGuestCommunicationSchema = z
+  .object({
+    subject: z
+      .string({ error: "Subject is required." })
+      .trim()
+      .min(3, "Subject must be at least 3 characters.")
+      .max(160, "Subject must be 160 characters or fewer."),
+    bodyText: z
+      .string({ error: "Message body is required." })
+      .trim()
+      .min(5, "Message body must be at least 5 characters.")
+      .max(5000, "Message body must be 5000 characters or fewer."),
+    clientRequestId: z
+      .string({ error: "clientRequestId is required." })
+      .trim()
+      .min(4, "clientRequestId must be at least 4 characters.")
+      .max(120, "clientRequestId must be 120 characters or fewer."),
+  })
+  .strict();
+
+function assertGuestCommunicationRole(user) {
+  if (
+    !user ||
+    user.isActive === false ||
+    (user.role !== "MANAGEMENT" && user.role !== "FRONT_DESK")
+  ) {
+    throw new AppError("Only Management and Front Desk can manage guest communications.", 403);
+  }
+}
+
+function isDuplicateClientRequestError(error) {
+  if (error?.code !== "P2002") return false;
+  const driverFields = error?.meta?.driverAdapterError?.cause?.constraint?.fields;
+  if (Array.isArray(driverFields) && driverFields.includes("clientRequestId")) return true;
+  if (Array.isArray(error?.meta?.target) && error.meta.target.includes("clientRequestId")) {
+    return true;
+  }
+  return String(error?.message || "").includes("clientRequestId");
+}
+
+export async function queueGuestCommunication(
+  user,
+  complaintId,
+  rawBody,
+  {
+    requestId,
+    auditRecorder = recordAuditEvent,
+    notificationCreator,
+    triggerWorker = triggerWorkerCycle,
+  } = {}
+) {
+  assertGuestCommunicationRole(user);
+
+  const parsed = queueGuestCommunicationSchema.safeParse(rawBody ?? {});
+  if (!parsed.success) {
+    const errors = {};
+    for (const issue of parsed.error.issues) {
+      const field = issue.path[0] ? String(issue.path[0]) : "body";
+      if (!errors[field]) errors[field] = issue.message;
+    }
+    throw new AppError("Please correct the highlighted fields.", 400, errors);
+  }
+
+  const { subject, bodyText, clientRequestId } = parsed.data;
+
+  let txResult;
+  try {
+    txResult = await prisma.$transaction(async (tx) => {
+      const lockedRows = await tx.$queryRaw`
+        SELECT "id" FROM "Complaint" WHERE "id" = ${complaintId} FOR UPDATE
+      `;
+      if (!Array.isArray(lockedRows) || lockedRows.length === 0) {
+        throw new AppError("Complaint not found.", 404);
+      }
+
+      const existingComm = await tx.guestCommunication.findUnique({
+        where: {
+          sentByAccountId_clientRequestId: {
+            sentByAccountId: user.id,
+            clientRequestId,
+          },
+        },
+        select: GUEST_COMMUNICATION_SELECT,
+      });
+
+      if (existingComm) {
+        if (existingComm.complaintId !== complaintId) {
+          throw new AppError(
+            "This clientRequestId has already been used for another complaint.",
+            409
+          );
+        }
+        return { communication: existingComm, duplicate: true };
+      }
+
+      const complaint = await tx.complaint.findUnique({
+        where: { id: complaintId },
+        select: {
+          id: true,
+          reference: true,
+          email: true,
+          status: true,
+          awaitingGuestCommunication: true,
+          version: true,
+        },
+      });
+      if (!complaint) {
+        throw new AppError("Complaint not found.", 404);
+      }
+
+      const recipientEmail = typeof complaint.email === "string" ? complaint.email.trim() : "";
+      if (!recipientEmail) {
+        throw new AppError(
+          "Guest email is unavailable because this complaint has been anonymised.",
+          409
+        );
+      }
+
+      const createNotif =
+        typeof notificationCreator === "function"
+          ? notificationCreator
+          : (client, data) => client.notification.create({ data });
+
+      const notification = await createNotif(tx, {
+        complaintId: complaint.id,
+        type: "GUEST_CUSTOM_MESSAGE",
+        toEmail: recipientEmail,
+        ccEmails: [],
+        payload: {
+          subject,
+          bodyText,
+        },
+        status: "PENDING",
+      });
+
+      const communication = await tx.guestCommunication.create({
+        data: {
+          complaintId: complaint.id,
+          sentByAccountId: user.id,
+          sentByRole: user.role,
+          sentByLabel: user.displayName,
+          toEmail: recipientEmail,
+          subject,
+          bodyText,
+          clientRequestId,
+          notificationId: notification.id,
+        },
+        select: GUEST_COMMUNICATION_SELECT,
+      });
+
+      const now = new Date();
+      const updated = await tx.complaint.updateMany({
+        where: {
+          id: complaint.id,
+          version: complaint.version,
+        },
+        data: {
+          awaitingGuestCommunication: false,
+          lastGuestCommunicationAt: now,
+          version: { increment: 1 },
+        },
+      });
+      if (updated.count !== 1) {
+        throw new AppError("Complaint was modified concurrently. Please retry.", 409);
+      }
+
+      await auditRecorder(tx, {
+        actor: buildStaffActor(user),
+        action: AUDIT_ACTIONS.GUEST_EMAIL_QUEUED,
+        entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+        entityId: complaint.id,
+        metadata: {
+          reference: complaint.reference,
+          communicationId: communication.id,
+          notificationId: notification.id,
+          clearedAwaitingFlag: Boolean(complaint.awaitingGuestCommunication),
+        },
+        requestId,
+      });
+
+      return { communication, duplicate: false };
+    });
+  } catch (error) {
+    if (isDuplicateClientRequestError(error)) {
+      const existingComm = await prisma.guestCommunication.findUnique({
+        where: {
+          sentByAccountId_clientRequestId: {
+            sentByAccountId: user.id,
+            clientRequestId,
+          },
+        },
+        select: GUEST_COMMUNICATION_SELECT,
+      });
+      if (existingComm && existingComm.complaintId === complaintId) {
+        return { communication: existingComm, duplicate: true };
+      }
+      throw new AppError(
+        "This clientRequestId has already been used for another complaint.",
+        409
+      );
+    }
+    throw error;
+  }
+
+  if (!txResult.duplicate) {
+    try {
+      triggerWorker();
+    } catch {
+      // Notification remains safely persisted in outbox for worker polling
+    }
+  }
+
+  return txResult;
+}
+
+export async function dismissAwaitingGuestCommunication(
+  user,
+  complaintId,
+  { requestId, auditRecorder = recordAuditEvent } = {}
+) {
+  assertGuestCommunicationRole(user);
+
+  const result = await prisma.$transaction(async (tx) => {
+    const lockedRows = await tx.$queryRaw`
+      SELECT "id" FROM "Complaint" WHERE "id" = ${complaintId} FOR UPDATE
+    `;
+    if (!Array.isArray(lockedRows) || lockedRows.length === 0) {
+      throw new AppError("Complaint not found.", 404);
+    }
+
+    const existing = await tx.complaint.findUnique({
+      where: { id: complaintId },
+      select: {
+        id: true,
+        reference: true,
+        awaitingGuestCommunication: true,
+        version: true,
+      },
+    });
+    if (!existing) {
+      throw new AppError("Complaint not found.", 404);
+    }
+
+    if (!existing.awaitingGuestCommunication) {
+      throw new AppError("Awaiting guest communication flag is already cleared.", 409);
+    }
+
+    const nextVersion = existing.version + 1;
+    const updated = await tx.complaint.updateMany({
+      where: {
+        id: existing.id,
+        version: existing.version,
+        awaitingGuestCommunication: true,
+      },
+      data: {
+        awaitingGuestCommunication: false,
+        version: { increment: 1 },
+      },
+    });
+    if (updated.count !== 1) {
+      throw new AppError("Complaint was modified concurrently. Please retry.", 409);
+    }
+
+    await auditRecorder(tx, {
+      actor: buildStaffActor(user),
+      action: AUDIT_ACTIONS.COMPLAINT_AWAITING_COMM_DISMISSED,
+      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
+      entityId: existing.id,
+      metadata: {
+        reference: existing.reference,
+        version: nextVersion,
+      },
+      requestId,
+    });
+
+    return tx.complaint.findUnique({
+      where: { id: existing.id },
+      select: FULL_STAFF_DETAIL_SELECT,
+    });
+  });
+
+  return formatFullStaffComplaintDetail(result);
 }

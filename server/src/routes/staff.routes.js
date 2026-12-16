@@ -3,7 +3,9 @@ import {
   approveResolution,
   assignComplaint,
   changeStatus,
+  createGuestCommunication,
   createProgressUpdate,
+  dismissAwaitingCommunication,
   getComplaintDetail,
   listComplaints,
   reassignComplaint,
@@ -73,6 +75,16 @@ router.post(
   "/complaints/:id/tracking-token/regenerate",
   requireRole("MANAGEMENT", "FRONT_DESK"),
   regenerateTrackingToken
+);
+router.post(
+  "/complaints/:id/guest-communications",
+  requireRole("MANAGEMENT", "FRONT_DESK"),
+  createGuestCommunication
+);
+router.post(
+  "/complaints/:id/dismiss-awaiting-communication",
+  requireRole("MANAGEMENT", "FRONT_DESK"),
+  dismissAwaitingCommunication
 );
 
 router.get(

@@ -2,8 +2,10 @@ import {
   addComplaintProgressUpdate,
   approveComplaintResolution,
   assignComplaintToDepartment,
+  dismissAwaitingGuestCommunication,
   getStaffComplaintById,
   listStaffComplaints,
+  queueGuestCommunication,
   reassignComplaintToDepartment,
   regenerateComplaintTrackingToken,
   rejectSubmittedComplaint,
@@ -96,6 +98,23 @@ export async function approveResolution(req, res) {
 
 export async function returnResolution(req, res) {
   const data = await returnComplaintResolution(req.user, req.params.id, req.body, {
+    requestId: req.id,
+  });
+  res.status(200).json({ data });
+}
+
+export async function createGuestCommunication(req, res) {
+  const result = await queueGuestCommunication(req.user, req.params.id, req.body, {
+    requestId: req.id,
+  });
+  res.status(result.duplicate ? 200 : 201).json({
+    data: result.communication,
+    duplicate: result.duplicate,
+  });
+}
+
+export async function dismissAwaitingCommunication(req, res) {
+  const data = await dismissAwaitingGuestCommunication(req.user, req.params.id, {
     requestId: req.id,
   });
   res.status(200).json({ data });

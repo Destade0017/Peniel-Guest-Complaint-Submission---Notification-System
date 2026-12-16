@@ -503,6 +503,108 @@ export function buildNotificationEmail(notification, { timeZone = env.EMAIL_TIME
       return { subject, html, text: textLines.join("\n") };
     }
 
+    case "GUEST_CUSTOM_MESSAGE": {
+      const customSubject = String(payload?.subject || "").trim();
+      const bodyText = String(payload?.bodyText || "").trim();
+      if (!customSubject || !bodyText) {
+        throw new Error("GUEST_CUSTOM_MESSAGE requires payload.subject and payload.bodyText.");
+      }
+
+      const subject = customSubject.includes(complaint.reference)
+        ? customSubject
+        : `[${complaint.reference}] ${customSubject}`;
+      const guestGreeting = complaint.guestName ? `Dear ${complaint.guestName},` : "Dear Guest,";
+      const htmlBody = escapeHtml(bodyText).replace(/\n/g, "<br />");
+
+      const text = [
+        guestGreeting,
+        "",
+        `Regarding your complaint reference ${complaint.reference}:`,
+        "",
+        bodyText,
+        "",
+        "Warm regards,",
+        "Peniel Serviced Apartments Guest Relations",
+      ].join("\n");
+
+      const html = `<!doctype html>
+<html>
+  <body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.6;">
+    <div style="max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
+      <div style="background: #111827; color: #ffffff; padding: 18px 24px;">
+        <h2 style="margin: 0; font-size: 18px;">Peniel Serviced Apartments</h2>
+        <p style="margin: 4px 0 0; font-size: 13px; color: #d1d5db;">Reference: ${escapeHtml(complaint.reference)}</p>
+      </div>
+      <div style="padding: 24px;">
+        <p style="margin-top: 0;">${escapeHtml(guestGreeting)}</p>
+        <div style="margin: 16px 0; padding: 14px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px;">
+          <p style="margin: 0;">${htmlBody}</p>
+        </div>
+        <p style="margin-bottom: 0; font-size: 13px; color: #4b5563;">
+          Warm regards,<br />
+          Peniel Serviced Apartments Guest Relations
+        </p>
+      </div>
+    </div>
+  </body>
+</html>`;
+
+      return { subject, html, text };
+    }
+
+    case "INTERNAL_COMPLAINT_ESCALATED": {
+      const escalationReason = String(payload?.escalationReason || "").trim();
+      if (!escalationReason) {
+        throw new Error("INTERNAL_COMPLAINT_ESCALATED requires payload.escalationReason.");
+      }
+
+      const audience = payload?.audience === "DEPARTMENT" ? "DEPARTMENT" : "MANAGEMENT";
+      const escalatedByLabel = String(payload?.escalatedByLabel || "Management").trim();
+      const departmentName = String(
+        payload?.departmentName || complaint.departmentKey || "Unassigned"
+      ).trim();
+      const categoryLabel = getCategoryLabel(complaint.category);
+      const subject = `[Escalation] [${complaint.reference}] ${complaint.subject}`;
+
+      const textLines = [
+        `Complaint Escalation Notice (${audience === "DEPARTMENT" ? "Department Action Required" : "Management Copy"})`,
+        `Reference: ${complaint.reference}`,
+        `Status: ${complaint.status}`,
+        `Department: ${departmentName}`,
+        `Category: ${categoryLabel}`,
+        `Guest: ${complaint.guestName || "Guest"}`,
+        `Room / Block: ${complaint.roomNumber || "N/A"}${complaint.block ? ` (${complaint.block})` : ""}`,
+        `Escalated By: ${escalatedByLabel}`,
+        "",
+        "Escalation Reason:",
+        escalationReason,
+      ];
+
+      const htmlReason = escapeHtml(escalationReason).replace(/\n/g, "<br />");
+      const html = `<!doctype html>
+<html>
+  <body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+    <div style="max-width: 640px; margin: 0 auto; border: 1px solid #fecaca; border-radius: 8px; overflow: hidden;">
+      <div style="background: #991b1b; color: #ffffff; padding: 18px 24px;">
+        <h2 style="margin: 0; font-size: 18px;">Complaint Escalation — ${escapeHtml(complaint.reference)}</h2>
+        <p style="margin: 4px 0 0; font-size: 13px; color: #fee2e2;">Department: ${escapeHtml(departmentName)} &bull; Status: ${escapeHtml(complaint.status)}</p>
+      </div>
+      <div style="padding: 20px 24px;">
+        <p style="margin: 0 0 8px;"><strong>Category:</strong> ${escapeHtml(categoryLabel)}</p>
+        <p style="margin: 0 0 8px;"><strong>Guest:</strong> ${escapeHtml(complaint.guestName || "Guest")} &bull; <strong>Room:</strong> ${escapeHtml(complaint.roomNumber || "N/A")}${complaint.block ? ` (${escapeHtml(complaint.block)})` : ""}</p>
+        <p style="margin: 0 0 12px;"><strong>Escalated By:</strong> ${escapeHtml(escalatedByLabel)}</p>
+        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 12px;">
+          <p style="margin: 0 0 6px; font-weight: 600;">Escalation Reason</p>
+          <p style="margin: 0;">${htmlReason}</p>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>`;
+
+      return { subject, html, text: textLines.join("\n") };
+    }
+
     case "INTERNAL_COMPLAINT_SUBMITTED_MGMT":
     case "INTERNAL_NEW_COMPLAINT":
       return buildComplaintEmail(complaint, { timeZone });
