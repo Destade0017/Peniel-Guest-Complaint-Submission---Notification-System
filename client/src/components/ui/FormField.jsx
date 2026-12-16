@@ -1,0 +1,173 @@
+import { useId } from "react";
+
+const BASE_CONTROL_CLASSES =
+  "w-full rounded-[10px] bg-[var(--bg-elevated)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-base sm:text-[15px] leading-snug border transition-[border-color,box-shadow] duration-150 ease-[var(--ease-out)] disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-muted)] disabled:cursor-not-allowed";
+
+const NORMAL_BORDER =
+  "border-[var(--border-strong)] hover:border-[#b9b5ab] focus:border-[var(--accent-amber-ink)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-amber)]/20";
+
+const ERROR_BORDER =
+  "border-[var(--semantic-error-solid)] focus:border-[var(--semantic-error-solid)] focus:outline-none focus:ring-3 focus:ring-[var(--semantic-error-solid)]/20";
+
+function FieldWrapper({ id, label, required, hint, error, children }) {
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+
+  return (
+    <div className="space-y-1.5">
+      {label && (
+        <label
+          htmlFor={id}
+          className="block text-[13px] font-medium text-[var(--text-primary)]"
+        >
+          {label}
+          {required && (
+            <span className="ml-1 text-[var(--accent-amber-ink)]" aria-hidden="true">
+              *
+            </span>
+          )}
+        </label>
+      )}
+      {children({ hintId, errorId })}
+      {error ? (
+        <p id={errorId} role="alert" className="text-xs font-medium text-[var(--semantic-error-text)]">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={hintId} className="text-xs text-[var(--text-muted)]">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function Input({
+  id: providedId,
+  label,
+  required = false,
+  hint,
+  error,
+  className = "",
+  ref,
+  ...props
+}) {
+  const generatedId = useId();
+  const id = providedId || generatedId;
+
+  return (
+    <FieldWrapper id={id} label={label} required={required} hint={hint} error={error}>
+      {({ hintId, errorId }) => (
+        <input
+          ref={ref}
+          id={id}
+          required={required}
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby={errorId || hintId}
+          className={[
+            BASE_CONTROL_CLASSES,
+            "min-h-[42px] px-3.5 py-2",
+            error ? ERROR_BORDER : NORMAL_BORDER,
+            className,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          {...props}
+        />
+      )}
+    </FieldWrapper>
+  );
+}
+
+export function Textarea({
+  id: providedId,
+  label,
+  required = false,
+  hint,
+  error,
+  rows = 4,
+  className = "",
+  ref,
+  ...props
+}) {
+  const generatedId = useId();
+  const id = providedId || generatedId;
+
+  return (
+    <FieldWrapper id={id} label={label} required={required} hint={hint} error={error}>
+      {({ hintId, errorId }) => (
+        <textarea
+          ref={ref}
+          id={id}
+          rows={rows}
+          required={required}
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby={errorId || hintId}
+          className={[
+            BASE_CONTROL_CLASSES,
+            "px-3.5 py-2.5 resize-y",
+            error ? ERROR_BORDER : NORMAL_BORDER,
+            className,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          {...props}
+        />
+      )}
+    </FieldWrapper>
+  );
+}
+
+export function Select({
+  id: providedId,
+  label,
+  required = false,
+  hint,
+  error,
+  className = "",
+  children,
+  ref,
+  ...props
+}) {
+  const generatedId = useId();
+  const id = providedId || generatedId;
+
+  return (
+    <FieldWrapper id={id} label={label} required={required} hint={hint} error={error}>
+      {({ hintId, errorId }) => (
+        <div className="relative">
+          <select
+            ref={ref}
+            id={id}
+            required={required}
+            aria-invalid={error ? "true" : undefined}
+            aria-describedby={errorId || hintId}
+            className={[
+              BASE_CONTROL_CLASSES,
+              "min-h-[42px] appearance-none pl-3.5 pr-9 py-2",
+              error ? ERROR_BORDER : NORMAL_BORDER,
+              className,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            {...props}
+          >
+            {children}
+          </select>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+          >
+            <path
+              fillRule="evenodd"
+              d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
+              clipRule="evenodd"
+            />
+          </svg>
+        </div>
+      )}
+    </FieldWrapper>
+  );
+}

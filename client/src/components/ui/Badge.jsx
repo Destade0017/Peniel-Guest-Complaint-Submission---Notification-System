@@ -1,0 +1,60 @@
+const TONE_CLASSES = {
+  success: {
+    pill: "bg-[var(--semantic-success-bg)] text-[var(--semantic-success-text)] border-[var(--semantic-success-border)]",
+    dot: "bg-[var(--semantic-success-solid)]",
+  },
+  warning: {
+    pill: "bg-[var(--semantic-warning-bg)] text-[var(--semantic-warning-text)] border-[var(--semantic-warning-border)]",
+    dot: "bg-[var(--semantic-warning-solid)]",
+  },
+  error: {
+    pill: "bg-[var(--semantic-error-bg)] text-[var(--semantic-error-text)] border-[var(--semantic-error-border)]",
+    dot: "bg-[var(--semantic-error-solid)]",
+  },
+  info: {
+    pill: "bg-[var(--semantic-info-bg)] text-[var(--semantic-info-text)] border-[var(--semantic-info-border)]",
+    dot: "bg-[var(--semantic-info-solid)]",
+  },
+  pending: {
+    pill: "bg-[var(--semantic-pending-bg)] text-[var(--semantic-pending-text)] border-[var(--semantic-pending-border)]",
+    dot: "bg-[var(--semantic-pending-solid)]",
+  },
+  neutral: {
+    pill: "bg-[var(--semantic-neutral-bg)] text-[var(--semantic-neutral-text)] border-[var(--semantic-neutral-border)]",
+    dot: "bg-[var(--semantic-neutral-solid)]",
+  },
+  amber: {
+    pill: "bg-[var(--accent-amber-tint)] text-[var(--accent-amber-hover)] border-[#e8d2b2]",
+    dot: "bg-[var(--accent-amber)]",
+  },
+  sage: {
+    pill: "bg-[var(--accent-sage-tint)] text-[var(--accent-sage-ink)] border-[#cbd8cf]",
+    dot: "bg-[var(--accent-sage)]",
+  },
+};
+
+export default function Badge({
+  tone = "neutral",
+  dot = true,
+  className = "",
+  children,
+  ...props
+}) {
+  const styles = TONE_CLASSES[tone] || TONE_CLASSES.neutral;
+
+  return (
+    <span
+      className={[
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium leading-5 whitespace-nowrap",
+        styles.pill,
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      {...props}
+    >
+      {dot && <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${styles.dot}`} />}
+      {children}
+    </span>
+  );
+}
