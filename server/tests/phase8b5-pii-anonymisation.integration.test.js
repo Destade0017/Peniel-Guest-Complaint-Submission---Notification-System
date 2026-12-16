@@ -9,7 +9,11 @@ import {
   ANONYMISED_EMAIL_PLACEHOLDER,
   deliverNotification,
 } from "../src/services/notification.service.js";
-import { processNextNotification } from "../src/workers/notification.worker.js";
+import {
+  processNextNotification,
+  resetNotificationWorkerState,
+  stopNotificationWorker,
+} from "../src/workers/notification.worker.js";
 import { anonymiseComplaintPii } from "../src/services/staff-complaint.service.js";
 import { cleanTestDatabase } from "./helpers/test-db-cleanup.js";
 
@@ -28,6 +32,8 @@ describe("Phase 8B-5 — Controlled Guest PII Anonymisation (Q-13)", () => {
   let facilityToken;
 
   beforeEach(async () => {
+    await stopNotificationWorker({ timeoutMs: 2000 });
+    resetNotificationWorkerState();
     await cleanTestDatabase(prisma);
     await seedDepartments({
       extraLegacyKeys: ["MAINTENANCE", "RESERVATIONS", "FINANCE", "FACILITIES"],
@@ -47,8 +53,17 @@ describe("Phase 8B-5 — Controlled Guest PII Anonymisation (Q-13)", () => {
     });
 
     mgmt = await prisma.staffAccount.findUnique({ where: { email: "management@peniel.example" } });
-    frontDesk = await prisma.staffAccount.findUnique({
+    frontDesk = await prisma.staffAccount.upsert({
       where: { email: "frontdesk@peniel.example" },
+      update: { passwordHash, isActive: true, role: "FRONT_DESK", departmentKey: null },
+      create: {
+        email: "frontdesk@peniel.example",
+        passwordHash,
+        role: "FRONT_DESK",
+        departmentKey: null,
+        displayName: "Front Desk",
+        isActive: true,
+      },
     });
 
     mgmtToken = await loginAs("management@peniel.example");
@@ -57,6 +72,8 @@ describe("Phase 8B-5 — Controlled Guest PII Anonymisation (Q-13)", () => {
   });
 
   afterAll(async () => {
+    await stopNotificationWorker({ timeoutMs: 2000 });
+    resetNotificationWorkerState();
     await cleanTestDatabase(prisma);
     await prisma.$disconnect();
   });
@@ -168,18 +185,40 @@ describe("Phase 8B-5 — Controlled Guest PII Anonymisation (Q-13)", () => {
       const other = await submitComplaint("2");
 
       await closeComplaintWithFullHistory(target.complaint.id);
+      await stopNotificationWorker({ timeoutMs: 2000 });
       await ageTerminalTimestamp(target.complaint.id, "CLOSED", 12);
 
-      // Attach unrelated payload field + guest PII field to target's pending GUEST_CONFIRMATION
+      // Ensure target's guest notifications and internal notifications are deterministically PENDING
+      // before anonymisation (background worker from setup calls is stopped above).
       await prisma.notification.update({
         where: { id: target.guestNotif.id },
         data: {
+          status: "PENDING",
+          lastErrorCode: null,
+          lastErrorMessage: null,
           payload: {
             trackingUrl: target.trackingUrl,
             guestName: target.payload.guestName,
             email: target.payload.email,
             preservedOperationalTag: "keep-me",
           },
+        },
+      });
+      await prisma.notification.updateMany({
+        where: { complaintId: target.complaint.id, type: "GUEST_CUSTOM_MESSAGE" },
+        data: { status: "PENDING", lastErrorCode: null, lastErrorMessage: null },
+      });
+      await prisma.notification.update({
+        where: { id: target.mgmtNotif.id },
+        data: { status: "PENDING", lastErrorCode: null, lastErrorMessage: null },
+      });
+      await prisma.notification.update({
+        where: { id: other.guestNotif.id },
+        data: {
+          status: "PENDING",
+          lastErrorCode: null,
+          lastErrorMessage: null,
+          payload: { trackingUrl: other.trackingUrl },
         },
       });
 
@@ -317,19 +356,19 @@ describe("Phase 8B-5 — Controlled Guest PII Anonymisation (Q-13)", () => {
       const [mgmtList, mgmtDetail, fdList, fdDetail, deptList, deptDetail, notifList, notifDetail] =
         await Promise.all([
           request(app)
-            .get(`/api/v1/staff/complaints?search=${target.complaint.reference}`)
+            .get(`/api/v1/staff/complaints?status=CLOSED`)
             .set("Authorization", `Bearer ${mgmtToken}`),
           request(app)
             .get(`/api/v1/staff/complaints/${target.complaint.id}`)
             .set("Authorization", `Bearer ${mgmtToken}`),
           request(app)
-            .get(`/api/v1/staff/complaints?search=${target.complaint.reference}`)
+            .get(`/api/v1/staff/complaints?status=CLOSED`)
             .set("Authorization", `Bearer ${frontDeskToken}`),
           request(app)
             .get(`/api/v1/staff/complaints/${target.complaint.id}`)
             .set("Authorization", `Bearer ${frontDeskToken}`),
           request(app)
-            .get(`/api/v1/staff/complaints?search=${target.complaint.reference}`)
+            .get(`/api/v1/staff/complaints?status=CLOSED`)
             .set("Authorization", `Bearer ${facilityToken}`),
           request(app)
             .get(`/api/v1/staff/complaints/${target.complaint.id}`)
@@ -536,7 +575,18 @@ describe("Phase 8B-5 — Controlled Guest PII Anonymisation (Q-13)", () => {
       // 13. Audit failure rollback
       const rbTarget = await submitComplaint("7");
       await closeComplaintWithFullHistory(rbTarget.complaint.id);
+      await stopNotificationWorker({ timeoutMs: 2000 });
       await ageTerminalTimestamp(rbTarget.complaint.id, "CLOSED", 12);
+
+      await prisma.notification.update({
+        where: { id: rbTarget.guestNotif.id },
+        data: {
+          status: "PENDING",
+          lastErrorCode: null,
+          lastErrorMessage: null,
+          payload: { trackingUrl: rbTarget.trackingUrl },
+        },
+      });
 
       await expect(
         anonymiseComplaintPii(mgmt, rbTarget.complaint.id, {
