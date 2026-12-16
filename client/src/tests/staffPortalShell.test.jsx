@@ -144,9 +144,9 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     );
 
     const accountsBtn = within(nav).getByRole("button", { name: "Accounts" });
-    const notificationsBtn = within(nav).getByRole("button", { name: /Notifications/i });
+    const notificationsBtn = within(nav).getByRole("button", { name: "Notifications" });
     expect(accountsBtn).not.toBeDisabled();
-    expect(notificationsBtn).toBeDisabled();
+    expect(notificationsBtn).not.toBeDisabled();
 
     rerender(
       <StaffPortalHeader

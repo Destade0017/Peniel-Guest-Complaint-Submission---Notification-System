@@ -13,6 +13,7 @@ export function StaffPortalHeader({
   onNavigateComplaints,
   onNavigateFeedback,
   onNavigateAccounts,
+  onNavigateNotifications,
   onNavigateChangePassword,
   onNavigateGuestPortal,
   onLogout,
@@ -124,15 +125,16 @@ export function StaffPortalHeader({
 
               <button
                 type="button"
-                disabled
-                aria-disabled="true"
-                title="Notification operations coming soon"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[13px] font-medium text-[var(--text-muted)] cursor-not-allowed opacity-75"
+                aria-current={activeSection === "notifications" ? "page" : undefined}
+                onClick={onNavigateNotifications}
+                className={[
+                  "min-h-9 rounded-[10px] px-3 py-1.5 text-[13px] font-medium cursor-pointer transition-[background-color,color] duration-150 ease-[var(--ease-out)]",
+                  activeSection === "notifications"
+                    ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)] ring-1 ring-[var(--border-hairline)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
+                ].join(" ")}
               >
-                <span>Notifications</span>
-                <span className="rounded-full bg-[var(--bg-subtle)] border border-[var(--border-hairline)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] leading-none">
-                  Soon
-                </span>
+                Notifications
               </button>
             </>
           )}

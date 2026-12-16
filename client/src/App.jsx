@@ -13,6 +13,7 @@ import { StaffComplaintDetailPage } from "./pages/StaffComplaintDetailPage.jsx";
 import { StaffFeedbackListPage } from "./pages/StaffFeedbackListPage.jsx";
 import { StaffFeedbackDetailPage } from "./pages/StaffFeedbackDetailPage.jsx";
 import { StaffAccountsPage } from "./pages/StaffAccountsPage.jsx";
+import { StaffNotificationsPage } from "./pages/StaffNotificationsPage.jsx";
 import { Card, CardContent, Skeleton } from "./components/ui/index.js";
 
 const STAFF_TOKEN_KEY = "peniel_staff_token";
@@ -175,7 +176,9 @@ export default function App() {
     const preservePath =
       route.path.startsWith("/staff/feedback") ||
       route.path.startsWith("/staff/complaints/") ||
-      (user?.role === "MANAGEMENT" && route.path.startsWith("/staff/accounts"))
+      (user?.role === "MANAGEMENT" &&
+        (route.path.startsWith("/staff/accounts") ||
+          route.path.startsWith("/staff/notifications")))
         ? route.path
         : "/staff";
     navigate(preservePath);
@@ -299,6 +302,15 @@ export default function App() {
     route.path === "/staff/accounts" || route.path === "/staff/accounts/";
   const isStaffAccountsRoute = isStaffAccountsListRoute || Boolean(selectedAccountId);
 
+  const notificationDetailMatch = route.path.match(/^\/staff\/notifications\/([^/]+)\/?$/);
+  const selectedNotificationId = notificationDetailMatch
+    ? safeDecodePathSegment(notificationDetailMatch[1])
+    : "";
+  const isStaffNotificationsListRoute =
+    route.path === "/staff/notifications" || route.path === "/staff/notifications/";
+  const isStaffNotificationsRoute =
+    isStaffNotificationsListRoute || Boolean(selectedNotificationId);
+
   const isMandatoryPasswordGate = Boolean(
     isStaffRoute && staffUser && staffUser.mustChangePassword
   );
@@ -314,9 +326,11 @@ export default function App() {
     ? "feedback"
     : isStaffAccountsRoute
       ? "accounts"
-      : isStaffChangePasswordRoute
-        ? "account"
-        : "complaints";
+      : isStaffNotificationsRoute
+        ? "notifications"
+        : isStaffChangePasswordRoute
+          ? "account"
+          : "complaints";
 
   function handleNavigateHome() {
     setSubmissionResult(null);
@@ -352,6 +366,10 @@ export default function App() {
     navigate("/staff/accounts");
   }
 
+  function handleNavigateStaffNotifications() {
+    navigate("/staff/notifications");
+  }
+
   function handleNavigateStaffChangePassword() {
     if (isSafeStaffDestination(route.path)) {
       previousStaffPathRef.current = route.path;
@@ -381,6 +399,7 @@ export default function App() {
           onNavigateComplaints={handleNavigateStaffComplaints}
           onNavigateFeedback={handleNavigateStaffFeedback}
           onNavigateAccounts={handleNavigateStaffAccounts}
+          onNavigateNotifications={handleNavigateStaffNotifications}
           onNavigateChangePassword={handleNavigateStaffChangePassword}
           onNavigateGuestPortal={handleNavigateHome}
           onLogout={() => handleStaffLogout()}
@@ -467,6 +486,23 @@ export default function App() {
                       : "/staff";
                     navigate(safeReturn);
                   }}
+                  onLogout={handleStaffLogout}
+                />
+              ) : isStaffNotificationsRoute ? (
+                <StaffNotificationsPage
+                  token={staffToken}
+                  user={staffUser}
+                  selectedNotificationId={selectedNotificationId}
+                  onSelectNotification={(id) =>
+                    navigate(`/staff/notifications/${encodeURIComponent(id)}`)
+                  }
+                  onBackToDirectory={() => navigate("/staff/notifications")}
+                  onOpenComplaint={(id) =>
+                    navigate(`/staff/complaints/${encodeURIComponent(id)}`)
+                  }
+                  onOpenFeedback={(id) =>
+                    navigate(`/staff/feedback/${encodeURIComponent(id)}`)
+                  }
                   onLogout={handleStaffLogout}
                 />
               ) : isStaffAccountsRoute ? (
