@@ -10,6 +10,8 @@ export async function me(req, res) {
 }
 
 export async function changePassword(req, res) {
-  const result = await changeStaffPassword(req.user.id, req.body);
+  const result = await changeStaffPassword(req.user.id, req.body, {
+    requestId: req.id,
+  });
   res.status(200).json(result);
 }

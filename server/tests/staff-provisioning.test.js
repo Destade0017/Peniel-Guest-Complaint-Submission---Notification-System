@@ -3,6 +3,7 @@ import request from "supertest";
 import app from "../src/app.js";
 import prisma from "../src/db/prisma.js";
 import { seedStaffAccounts } from "../prisma/seed-staff.js";
+import { cleanTestDatabase } from "./helpers/test-db-cleanup.js";
 
 const PROD_ENV = {
   NODE_ENV: "production",
@@ -18,11 +19,11 @@ const PROD_ENV = {
 
 describe("Staff account provisioning & password security", () => {
   beforeEach(async () => {
-    await prisma.staffAccount.deleteMany();
+    await cleanTestDatabase(prisma);
   });
 
   afterAll(async () => {
-    await prisma.staffAccount.deleteMany();
+    await cleanTestDatabase(prisma);
     await prisma.$disconnect();
   });
 

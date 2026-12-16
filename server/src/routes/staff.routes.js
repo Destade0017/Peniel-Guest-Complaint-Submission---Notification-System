@@ -22,11 +22,12 @@ import {
   listFeedback,
   reopenFeedback,
 } from "../controllers/staff-feedback.controller.js";
-import { requireAuth, requireRole } from "../middlewares/auth.js";
+import { requireAuth, requirePasswordChanged, requireRole } from "../middlewares/auth.js";
 
 const router = Router();
 
 router.use(requireAuth);
+router.use(requirePasswordChanged);
 
 router.get(
   "/complaints",

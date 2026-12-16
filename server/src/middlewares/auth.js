@@ -25,6 +25,8 @@ export async function requireAuth(req, res, next) {
         departmentKey: true,
         displayName: true,
         isActive: true,
+        tokenVersion: true,
+        mustChangePassword: true,
         department: {
           select: {
             key: true,
@@ -36,7 +38,13 @@ export async function requireAuth(req, res, next) {
       },
     });
 
-    if (!account || !account.isActive) {
+    if (
+      !account ||
+      !account.isActive ||
+      typeof decoded.tokenVersion !== "number" ||
+      !Number.isInteger(decoded.tokenVersion) ||
+      decoded.tokenVersion !== account.tokenVersion
+    ) {
       return next(new AppError("Invalid or expired session.", 401));
     }
 
@@ -44,11 +52,21 @@ export async function requireAuth(req, res, next) {
       return next(new AppError("Invalid or expired session.", 401));
     }
 
-    req.user = account;
+    const { tokenVersion: _ignoredTokenVersion, ...safeAccount } = account;
+    req.user = safeAccount;
     return next();
   } catch {
     return next(new AppError("Invalid or expired session.", 401));
   }
+}
+
+export function requirePasswordChanged(req, res, next) {
+  if (req.user?.mustChangePassword) {
+    return next(
+      new AppError("Password change required before accessing this resource.", 403)
+    );
+  }
+  return next();
 }
 
 export function requireRole(...roles) {
