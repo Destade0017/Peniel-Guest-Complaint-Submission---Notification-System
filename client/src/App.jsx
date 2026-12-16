@@ -7,6 +7,7 @@ import { StaffLoginPage } from "./pages/StaffLoginPage.jsx";
 import { StaffDashboardPage } from "./pages/StaffDashboardPage.jsx";
 import { StaffComplaintDetailPage } from "./pages/StaffComplaintDetailPage.jsx";
 import { StaffFeedbackListPage } from "./pages/StaffFeedbackListPage.jsx";
+import { StaffFeedbackDetailPage } from "./pages/StaffFeedbackDetailPage.jsx";
 
 const STAFF_TOKEN_KEY = "peniel_staff_token";
 
@@ -255,18 +256,13 @@ export default function App() {
                 </nav>
 
                 {selectedFeedbackId ? (
-                  <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-                    <button
-                      type="button"
-                      onClick={() => navigate("/staff/feedback")}
-                      className="text-sm font-medium text-slate-700 hover:text-slate-900"
-                    >
-                      &larr; Back to Feedback
-                    </button>
-                    <p className="mt-4 text-sm text-slate-600">
-                      Feedback detail view is scheduled for the next update.
-                    </p>
-                  </section>
+                  <StaffFeedbackDetailPage
+                    token={staffToken}
+                    user={staffUser}
+                    feedbackId={selectedFeedbackId}
+                    onBack={() => navigate("/staff/feedback")}
+                    onLogout={handleStaffLogout}
+                  />
                 ) : isStaffFeedbackListRoute ? (
                   <StaffFeedbackListPage
                     token={staffToken}
