@@ -20,6 +20,14 @@ const FEEDBACK_STATUSES = Object.freeze([
 
 const FULL_READ_ROLES = Object.freeze(new Set(["MANAGEMENT", "FRONT_DESK"]));
 
+const NORMAL_NEXT_STATUS = Object.freeze({
+  NEW: "REVIEWED",
+  REVIEWED: "ACTION_REQUIRED",
+  ACTION_REQUIRED: "COMPLETED",
+});
+
+const FRONT_DESK_ARCHIVABLE_STATUSES = Object.freeze(new Set(["REVIEWED", "COMPLETED"]));
+
 const FULL_STAFF_FEEDBACK_SUMMARY_SELECT = Object.freeze({
   id: true,
   reference: true,
@@ -117,6 +125,118 @@ const addFeedbackNoteSchema = z.object({
     .min(3, "Internal note must be at least 3 characters.")
     .max(1500, "Internal note must be 1500 characters or fewer."),
 });
+
+const optionalTransitionNoteSchema = z.preprocess(
+  (val) => {
+    if (val === undefined || val === null) return null;
+    if (typeof val === "string") {
+      const trimmed = val.trim();
+      return trimmed === "" ? null : trimmed;
+    }
+    return val;
+  },
+  z
+    .string({ error: "Note must be a string." })
+    .min(3, "Note must be at least 3 characters when provided.")
+    .max(1500, "Note must be 1500 characters or fewer.")
+    .nullable()
+);
+
+const advanceFeedbackStatusSchema = z.object({
+  status: z.enum(FEEDBACK_STATUSES, { error: "Invalid feedback status." }),
+  note: optionalTransitionNoteSchema.optional().default(null),
+});
+
+const optionalNoteBodySchema = z.object({
+  note: optionalTransitionNoteSchema.optional().default(null),
+});
+
+function formatZodIssues(zodError, fallbackField = "body") {
+  const errors = {};
+  for (const issue of zodError.issues) {
+    const field = issue.path[0] ? String(issue.path[0]) : fallbackField;
+    if (!errors[field]) errors[field] = issue.message;
+  }
+  return errors;
+}
+
+function assertStatusTransitionRole(user, operation) {
+  if (!user || user.isActive === false) {
+    throw new AppError("You do not have permission to update feedback status.", 403);
+  }
+  if (operation === "REOPEN") {
+    if (user.role !== "MANAGEMENT") {
+      throw new AppError("Only Management can reopen archived feedback.", 403);
+    }
+    return;
+  }
+  if (!FULL_READ_ROLES.has(user.role)) {
+    throw new AppError("You do not have permission to update feedback status.", 403);
+  }
+}
+
+function resolveFeedbackTransition({ role, operation, currentStatus, targetStatus }) {
+  if (operation === "ADVANCE") {
+    if (targetStatus === "ARCHIVED") {
+      throw new AppError("Use the dedicated archive endpoint to archive feedback.", 400, {
+        status: "Use POST /api/v1/staff/feedback/:id/archive to archive feedback.",
+      });
+    }
+    if (targetStatus === "NEW") {
+      throw new AppError("Use the dedicated reopen endpoint to reopen archived feedback.", 400, {
+        status: "Use POST /api/v1/staff/feedback/:id/reopen to reopen archived feedback.",
+      });
+    }
+    const expectedNext = NORMAL_NEXT_STATUS[currentStatus];
+    if (!expectedNext || targetStatus !== expectedNext) {
+      throw new AppError(
+        `Cannot transition feedback from ${currentStatus} to ${targetStatus}.`,
+        409
+      );
+    }
+    return {
+      nextStatus: targetStatus,
+      activityAction: "STATUS_CHANGED",
+      auditAction: AUDIT_ACTIONS.FEEDBACK_STATUS_CHANGED,
+    };
+  }
+
+  if (operation === "ARCHIVE") {
+    if (currentStatus === "ARCHIVED") {
+      throw new AppError("Feedback is already archived.", 409);
+    }
+    if (role === "FRONT_DESK" && !FRONT_DESK_ARCHIVABLE_STATUSES.has(currentStatus)) {
+      throw new AppError(
+        "Front Desk can only archive feedback in REVIEWED or COMPLETED status.",
+        403
+      );
+    }
+    if (role !== "MANAGEMENT" && role !== "FRONT_DESK") {
+      throw new AppError("You do not have permission to archive feedback.", 403);
+    }
+    return {
+      nextStatus: "ARCHIVED",
+      activityAction: "ARCHIVED",
+      auditAction: AUDIT_ACTIONS.FEEDBACK_ARCHIVED,
+    };
+  }
+
+  if (operation === "REOPEN") {
+    if (role !== "MANAGEMENT") {
+      throw new AppError("Only Management can reopen archived feedback.", 403);
+    }
+    if (currentStatus !== "ARCHIVED") {
+      throw new AppError("Only archived feedback can be reopened.", 409);
+    }
+    return {
+      nextStatus: "NEW",
+      activityAction: "REOPENED",
+      auditAction: AUDIT_ACTIONS.FEEDBACK_REOPENED,
+    };
+  }
+
+  throw new AppError("Unsupported feedback transition operation.", 400);
+}
 
 function assertStaffFeedbackRole(user) {
   if (!user || user.isActive === false) {
@@ -330,4 +450,208 @@ export async function addStaffFeedbackNote(
   });
 
   return activity;
+}
+
+async function executeFeedbackStatusTransition(
+  user,
+  feedbackId,
+  { operation, targetStatus = null, note = null, requestId, auditRecorder = recordAuditEvent }
+) {
+  assertStatusTransitionRole(user, operation);
+
+  const { feedback, reference, fromStatus, toStatus, activityAction } = await prisma.$transaction(
+    async (tx) => {
+      const lockedRows = await tx.$queryRaw`
+        SELECT "id" FROM "Feedback" WHERE "id" = ${feedbackId} FOR UPDATE
+      `;
+      if (!Array.isArray(lockedRows) || lockedRows.length === 0) {
+        throw new AppError("Feedback not found.", 404);
+      }
+
+      const existing = await tx.feedback.findUnique({
+        where: { id: feedbackId },
+        select: {
+          id: true,
+          reference: true,
+          status: true,
+          version: true,
+        },
+      });
+      if (!existing) {
+        throw new AppError("Feedback not found.", 404);
+      }
+
+      const transition = resolveFeedbackTransition({
+        role: user.role,
+        operation,
+        currentStatus: existing.status,
+        targetStatus,
+      });
+
+      const updated = await tx.feedback.updateMany({
+        where: {
+          id: existing.id,
+          version: existing.version,
+          status: existing.status,
+        },
+        data: {
+          status: transition.nextStatus,
+          version: { increment: 1 },
+        },
+      });
+
+      if (updated.count !== 1) {
+        throw new AppError("Feedback was modified concurrently. Please retry.", 409);
+      }
+
+      const createdActivity = await tx.feedbackActivity.create({
+        data: {
+          feedbackId: existing.id,
+          actorAccountId: user.id,
+          actorRole: user.role,
+          actorLabel: user.displayName,
+          action: transition.activityAction,
+          fromStatus: existing.status,
+          toStatus: transition.nextStatus,
+          note,
+        },
+        select: { id: true },
+      });
+
+      const nextVersion = existing.version + 1;
+      await auditRecorder(tx, {
+        actor: buildStaffActor(user),
+        action: transition.auditAction,
+        entityType: AUDIT_ENTITY_TYPES.FEEDBACK,
+        entityId: existing.id,
+        metadata: {
+          reference: existing.reference,
+          activityId: createdActivity.id,
+          fromStatus: existing.status,
+          toStatus: transition.nextStatus,
+          version: nextVersion,
+        },
+        requestId,
+      });
+
+      const refreshed = await tx.feedback.findUnique({
+        where: { id: existing.id },
+        select: {
+          ...FULL_STAFF_FEEDBACK_SUMMARY_SELECT,
+          version: true,
+          activities: {
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            select: FEEDBACK_ACTIVITY_SELECT,
+          },
+        },
+      });
+
+      return {
+        feedback: refreshed,
+        reference: existing.reference,
+        fromStatus: existing.status,
+        toStatus: transition.nextStatus,
+        activityAction: transition.activityAction,
+      };
+    }
+  );
+
+  logger.info("feedback_status_transitioned", {
+    requestId,
+    reference,
+    actorRole: user.role,
+    action: activityAction,
+    fromStatus,
+    toStatus,
+  });
+
+  return feedback;
+}
+
+export async function updateStaffFeedbackStatus(
+  user,
+  feedbackId,
+  rawBody,
+  { requestId, auditRecorder = recordAuditEvent } = {}
+) {
+  assertStatusTransitionRole(user, "ADVANCE");
+
+  const parsed = advanceFeedbackStatusSchema.safeParse(rawBody ?? {});
+  if (!parsed.success) {
+    throw new AppError(
+      "Please correct the highlighted fields.",
+      400,
+      formatZodIssues(parsed.error, "status")
+    );
+  }
+
+  const { status, note } = parsed.data;
+  if (status === "ARCHIVED") {
+    throw new AppError("Use the dedicated archive endpoint to archive feedback.", 400, {
+      status: "Use POST /api/v1/staff/feedback/:id/archive to archive feedback.",
+    });
+  }
+  if (status === "NEW") {
+    throw new AppError("Use the dedicated reopen endpoint to reopen archived feedback.", 400, {
+      status: "Use POST /api/v1/staff/feedback/:id/reopen to reopen archived feedback.",
+    });
+  }
+
+  return executeFeedbackStatusTransition(user, feedbackId, {
+    operation: "ADVANCE",
+    targetStatus: status,
+    note,
+    requestId,
+    auditRecorder,
+  });
+}
+
+export async function archiveStaffFeedback(
+  user,
+  feedbackId,
+  rawBody,
+  { requestId, auditRecorder = recordAuditEvent } = {}
+) {
+  assertStatusTransitionRole(user, "ARCHIVE");
+
+  const parsed = optionalNoteBodySchema.safeParse(rawBody ?? {});
+  if (!parsed.success) {
+    throw new AppError(
+      "Please correct the highlighted fields.",
+      400,
+      formatZodIssues(parsed.error, "note")
+    );
+  }
+
+  return executeFeedbackStatusTransition(user, feedbackId, {
+    operation: "ARCHIVE",
+    note: parsed.data.note,
+    requestId,
+    auditRecorder,
+  });
+}
+
+export async function reopenStaffFeedback(
+  user,
+  feedbackId,
+  rawBody,
+  { requestId, auditRecorder = recordAuditEvent } = {}
+) {
+  assertStatusTransitionRole(user, "REOPEN");
+
+  const parsed = optionalNoteBodySchema.safeParse(rawBody ?? {});
+  if (!parsed.success) {
+    throw new AppError(
+      "Please correct the highlighted fields.",
+      400,
+      formatZodIssues(parsed.error, "note")
+    );
+  }
+
+  return executeFeedbackStatusTransition(user, feedbackId, {
+    operation: "REOPEN",
+    note: parsed.data.note,
+    requestId,
+    auditRecorder,
+  });
 }

@@ -15,9 +15,12 @@ import {
   submitResolution,
 } from "../controllers/staff-complaint.controller.js";
 import {
+  archiveFeedback,
+  changeFeedbackStatus,
   createFeedbackNote,
   getFeedbackDetail,
   listFeedback,
+  reopenFeedback,
 } from "../controllers/staff-feedback.controller.js";
 import { requireAuth, requireRole } from "../middlewares/auth.js";
 
@@ -77,5 +80,16 @@ router.post(
   requireRole("DEPARTMENT", "FRONT_DESK", "MANAGEMENT"),
   createFeedbackNote
 );
+router.patch(
+  "/feedback/:id/status",
+  requireRole("MANAGEMENT", "FRONT_DESK"),
+  changeFeedbackStatus
+);
+router.post(
+  "/feedback/:id/archive",
+  requireRole("MANAGEMENT", "FRONT_DESK"),
+  archiveFeedback
+);
+router.post("/feedback/:id/reopen", requireRole("MANAGEMENT"), reopenFeedback);
 
 export default router;
