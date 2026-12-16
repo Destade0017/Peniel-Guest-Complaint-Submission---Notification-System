@@ -7,6 +7,7 @@ import {
 } from "../config/complaint-routing.js";
 import { AppError } from "../utils/app-error.js";
 import { triggerWorkerCycle } from "../workers/notification.worker.js";
+import { scrubTrackingUrlFromPayload } from "./notification.service.js";
 import { logger } from "../utils/logger.js";
 import {
   buildTrackingUrl,
@@ -696,6 +697,31 @@ function assertTrackingTokenManager(user) {
   throw new AppError("You do not have permission to manage tracking tokens.", 403);
 }
 
+/**
+ * Scrub plaintext `trackingUrl` from all GUEST_CONFIRMATION notifications linked to a complaint
+ * inside the caller's transaction while preserving all unrelated payload properties.
+ */
+async function scrubGuestConfirmationTrackingUrlsForComplaint(tx, complaintId) {
+  const rows = await tx.$queryRaw`
+    SELECT "id", "payload"
+    FROM "Notification"
+    WHERE "complaintId" = ${complaintId}
+      AND "type" = 'GUEST_CONFIRMATION'::"NotificationType"
+      AND "payload" IS NOT NULL
+    FOR UPDATE
+  `;
+
+  for (const row of rows) {
+    const scrubbed = scrubTrackingUrlFromPayload(row.payload);
+    if (scrubbed !== undefined) {
+      await tx.notification.update({
+        where: { id: row.id },
+        data: { payload: scrubbed },
+      });
+    }
+  }
+}
+
 export async function revokeComplaintTrackingToken(user, complaintId, { requestId } = {}) {
   assertTrackingTokenManager(user);
 
@@ -715,6 +741,8 @@ export async function revokeComplaintTrackingToken(user, complaintId, { requestI
         trackingTokenRevokedAt: true,
       },
     });
+
+    await scrubGuestConfirmationTrackingUrlsForComplaint(tx, existing.id);
 
     await recordAuditEvent(tx, {
       actor: buildStaffActor(user),
@@ -771,6 +799,8 @@ export async function regenerateComplaintTrackingToken(user, complaintId, { requ
         trackingTokenExpiresAt: true,
       },
     });
+
+    await scrubGuestConfirmationTrackingUrlsForComplaint(tx, existing.id);
 
     await recordAuditEvent(tx, {
       actor: buildStaffActor(user),

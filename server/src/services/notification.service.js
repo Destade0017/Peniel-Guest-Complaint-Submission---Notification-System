@@ -43,6 +43,22 @@ export function buildNotificationIdempotencyKey(notification) {
 }
 
 /**
+ * Remove plaintext `trackingUrl` from a Notification.payload JSON object while
+ * preserving all unrelated payload properties. Returns `undefined` when no scrub is needed.
+ */
+export function scrubTrackingUrlFromPayload(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return undefined;
+  }
+  if (!Object.prototype.hasOwnProperty.call(payload, "trackingUrl")) {
+    return undefined;
+  }
+  const rest = { ...payload };
+  delete rest.trackingUrl;
+  return rest;
+}
+
+/**
  * Fence delivery state updates to the exact claimed PROCESSING snapshot
  * (id, status: PROCESSING, attempts, manualRetryCount) so a stale/slow worker
  * can never overwrite a newer reclaim, completion, or manual retry generation.
@@ -95,6 +111,13 @@ export async function deliverNotification(
     notification.feedback?.reference ||
     notification.id;
   const { to, cc } = normalizeRecipientSnapshot(notification.toEmail, notification.ccEmails);
+  const terminalPayloadPatch =
+    notification.type === "GUEST_CONFIRMATION"
+      ? (() => {
+          const scrubbed = scrubTrackingUrlFromPayload(notification.payload);
+          return scrubbed !== undefined ? { payload: scrubbed } : {};
+        })()
+      : {};
 
   if (!to) {
     const updated = await applyFencedDeliveryUpdate(
@@ -104,6 +127,7 @@ export async function deliverNotification(
         nextAttemptAt: null,
         lastErrorCode: "INVALID_RECIPIENT_SNAPSHOT",
         lastErrorMessage: "Primary recipient email is missing.",
+        ...terminalPayloadPatch,
       },
       { reference, targetStatus: "FAILED" }
     );
@@ -128,6 +152,7 @@ export async function deliverNotification(
         nextAttemptAt: null,
         lastErrorCode: "INVALID_NOTIFICATION_CONTEXT",
         lastErrorMessage: String(err?.message || "Notification context is missing.").slice(0, 240),
+        ...terminalPayloadPatch,
       },
       { reference, targetStatus: "FAILED" }
     );
@@ -163,6 +188,7 @@ export async function deliverNotification(
         nextAttemptAt: null,
         lastErrorCode: null,
         lastErrorMessage: null,
+        ...terminalPayloadPatch,
       },
       { reference, targetStatus: "SENT" }
     );
@@ -211,6 +237,7 @@ export async function deliverNotification(
       nextAttemptAt: null,
       lastErrorCode: result.errorCode || "PROVIDER_ERROR",
       lastErrorMessage: result.errorMessage || "Email delivery failed permanently.",
+      ...terminalPayloadPatch,
     },
     { reference, targetStatus: "FAILED" }
   );

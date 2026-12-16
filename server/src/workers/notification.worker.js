@@ -1,6 +1,9 @@
 import prisma from "../db/prisma.js";
 import { env } from "../config/env.js";
-import { deliverNotification } from "../services/notification.service.js";
+import {
+  deliverNotification,
+  scrubTrackingUrlFromPayload,
+} from "../services/notification.service.js";
 import { logger } from "../utils/logger.js";
 
 const MAX_EXHAUSTED_LEASE_CLEANUPS_PER_CLAIM = 20;
@@ -18,7 +21,7 @@ export async function claimNextNotification({
   for (let i = 0; i < MAX_EXHAUSTED_LEASE_CLEANUPS_PER_CLAIM; i += 1) {
     const outcome = await prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw`
-        SELECT "id", "status", "attempts", "manualRetryCount"
+        SELECT "id", "type", "status", "attempts", "manualRetryCount", "payload"
         FROM "Notification"
         WHERE (
           "status" = 'PENDING'::"NotificationStatus"
@@ -41,6 +44,10 @@ export async function claimNextNotification({
       // Bounded stale-lease recovery: if a PROCESSING lease expired and its attempt budget
       // is already exhausted, mark FAILED (WORKER_LEASE_EXPIRED) instead of looping forever.
       if (row.status === "PROCESSING" && Number(row.attempts) >= maxAttempts) {
+        const scrubbedPayload =
+          row.type === "GUEST_CONFIRMATION"
+            ? scrubTrackingUrlFromPayload(row.payload)
+            : undefined;
         await tx.notification.update({
           where: { id: row.id },
           data: {
@@ -48,6 +55,7 @@ export async function claimNextNotification({
             nextAttemptAt: null,
             lastErrorCode: "WORKER_LEASE_EXPIRED",
             lastErrorMessage: "Notification processing lease expired after exhausting permitted attempts.",
+            ...(scrubbedPayload !== undefined ? { payload: scrubbedPayload } : {}),
           },
         });
         return {
