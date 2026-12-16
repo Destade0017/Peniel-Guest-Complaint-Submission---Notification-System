@@ -17,6 +17,13 @@ function authHeaders(token) {
   return { Authorization: `Bearer ${token}` };
 }
 
+export async function submitGuestFeedback(payload) {
+  return requestJson("/api/v1/feedback", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function fetchStaffFeedback(token, filters = {}) {
   const params = new URLSearchParams();
   for (const key of ALLOWED_LIST_FILTERS) {
