@@ -10,6 +10,7 @@ import {
   triggerWorkerCycle,
 } from "./workers/notification.worker.js";
 import { logger } from "./utils/logger.js";
+import { createGracefulShutdown } from "./utils/graceful-shutdown.js";
 
 registerNotificationTrigger(() => triggerWorkerCycle());
 registerFeedbackNotificationTrigger(() => triggerWorkerCycle());
@@ -22,17 +23,15 @@ const server = app.listen(env.PORT, () => {
   startNotificationWorker();
 });
 
-async function shutdown(signal) {
-  logger.info("server_shutting_down", { signal });
-  stopNotificationWorker();
-  server.close(async () => {
-    try {
-      await prisma.$disconnect();
-    } finally {
-      process.exit(0);
-    }
-  });
-}
+const shutdown = createGracefulShutdown({
+  httpServer: server,
+  stopWorker: stopNotificationWorker,
+  disconnectDb: () => prisma.$disconnect(),
+});
 
-process.on("SIGINT", () => shutdown("SIGINT"));
-process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => {
+  void shutdown("SIGINT");
+});
+process.on("SIGTERM", () => {
+  void shutdown("SIGTERM");
+});

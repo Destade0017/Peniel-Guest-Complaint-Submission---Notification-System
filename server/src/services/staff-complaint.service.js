@@ -789,16 +789,34 @@ async function scrubGuestConfirmationTrackingUrlsForComplaint(tx, complaintId) {
   }
 }
 
-export async function revokeComplaintTrackingToken(user, complaintId, { requestId } = {}) {
+export async function revokeComplaintTrackingToken(
+  user,
+  complaintId,
+  { requestId, auditRecorder = recordAuditEvent } = {}
+) {
   assertTrackingTokenManager(user);
 
-  const existing = await prisma.complaint.findUnique({ where: { id: complaintId } });
-  if (!existing) {
-    throw new AppError("Complaint not found.", 404);
-  }
-
-  const now = new Date();
   const updated = await prisma.$transaction(async (tx) => {
+    // Lock Complaint FIRST (Complaint -> Notification lock order matches all other mutations)
+    const locked = await tx.$queryRaw`
+      SELECT "id"
+      FROM "Complaint"
+      WHERE "id" = ${complaintId}
+      FOR UPDATE
+    `;
+    if (!Array.isArray(locked) || locked.length === 0) {
+      throw new AppError("Complaint not found.", 404);
+    }
+
+    const existing = await tx.complaint.findUnique({
+      where: { id: complaintId },
+      select: { id: true, reference: true, status: true },
+    });
+    if (!existing) {
+      throw new AppError("Complaint not found.", 404);
+    }
+
+    const now = new Date();
     const complaint = await tx.complaint.update({
       where: { id: existing.id },
       data: { trackingTokenRevokedAt: now },
@@ -811,7 +829,7 @@ export async function revokeComplaintTrackingToken(user, complaintId, { requestI
 
     await scrubGuestConfirmationTrackingUrlsForComplaint(tx, existing.id);
 
-    await recordAuditEvent(tx, {
+    await auditRecorder(tx, {
       actor: buildStaffActor(user),
       action: AUDIT_ACTIONS.TRACKING_TOKEN_REVOKED,
       entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
@@ -840,19 +858,37 @@ export async function revokeComplaintTrackingToken(user, complaintId, { requestI
   };
 }
 
-export async function regenerateComplaintTrackingToken(user, complaintId, { requestId } = {}) {
+export async function regenerateComplaintTrackingToken(
+  user,
+  complaintId,
+  { requestId, auditRecorder = recordAuditEvent } = {}
+) {
   assertTrackingTokenManager(user);
 
-  const existing = await prisma.complaint.findUnique({ where: { id: complaintId } });
-  if (!existing) {
-    throw new AppError("Complaint not found.", 404);
-  }
+  const { complaint: updated, token } = await prisma.$transaction(async (tx) => {
+    // Lock Complaint FIRST so terminal-status expiry calculation uses authoritative locked state
+    const locked = await tx.$queryRaw`
+      SELECT "id"
+      FROM "Complaint"
+      WHERE "id" = ${complaintId}
+      FOR UPDATE
+    `;
+    if (!Array.isArray(locked) || locked.length === 0) {
+      throw new AppError("Complaint not found.", 404);
+    }
 
-  const now = new Date();
-  const terminal = isTerminalComplaintStatus(existing.status);
-  const { token, tokenHash, expiresAt } = generateTrackingToken({ terminal, now });
+    const existing = await tx.complaint.findUnique({
+      where: { id: complaintId },
+      select: { id: true, reference: true, status: true },
+    });
+    if (!existing) {
+      throw new AppError("Complaint not found.", 404);
+    }
 
-  const updated = await prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const terminal = isTerminalComplaintStatus(existing.status);
+    const { token: rawToken, tokenHash, expiresAt } = generateTrackingToken({ terminal, now });
+
     const complaint = await tx.complaint.update({
       where: { id: existing.id },
       data: {
@@ -869,7 +905,7 @@ export async function regenerateComplaintTrackingToken(user, complaintId, { requ
 
     await scrubGuestConfirmationTrackingUrlsForComplaint(tx, existing.id);
 
-    await recordAuditEvent(tx, {
+    await auditRecorder(tx, {
       actor: buildStaffActor(user),
       action: AUDIT_ACTIONS.TRACKING_TOKEN_REGENERATED,
       entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
@@ -883,7 +919,7 @@ export async function regenerateComplaintTrackingToken(user, complaintId, { requ
       requestId,
     });
 
-    return complaint;
+    return { complaint, token: rawToken };
   });
 
   logger.info("complaint_tracking_token_regenerated", {
