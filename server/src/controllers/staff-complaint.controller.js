@@ -20,8 +20,8 @@ import {
 } from "../services/staff-complaint.service.js";
 
 export async function listComplaints(req, res) {
-  const data = await listStaffComplaints(req.user, req.query);
-  res.status(200).json({ data });
+  const { items, pagination } = await listStaffComplaints(req.user, req.query);
+  res.status(200).json({ data: items, pagination });
 }
 
 export async function getComplaintDetail(req, res) {

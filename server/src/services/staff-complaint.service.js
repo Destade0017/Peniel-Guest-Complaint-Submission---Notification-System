@@ -418,36 +418,103 @@ function formatDepartmentComplaintDetail(complaint, assignmentState) {
   };
 }
 
+const strictPositiveIntQuery = (defaultVal, maxVal, fieldLabel) =>
+  z.preprocess(
+    (val) => {
+      if (val === undefined || val === null || val === "") return defaultVal;
+      if (typeof val === "number") return val;
+      if (typeof val === "string" && /^\d+$/.test(val.trim())) {
+        return Number(val.trim());
+      }
+      return val;
+    },
+    z
+      .number({ error: `${fieldLabel} must be a positive integer.` })
+      .int(`${fieldLabel} must be a whole number.`)
+      .min(1, `${fieldLabel} must be at least 1.`)
+      .max(maxVal, `${fieldLabel} must be ${maxVal} or fewer.`)
+  );
+
+const ALLOWED_STATUS_LIST = Object.freeze([...ALLOWED_STATUS_FILTERS]);
+
+const listStaffComplaintsQuerySchema = z
+  .object({
+    page: strictPositiveIntQuery(1, 10000, "page"),
+    pageSize: strictPositiveIntQuery(20, 100, "pageSize"),
+    status: z
+      .preprocess(
+        (val) => (val === "" ? undefined : typeof val === "string" ? val.trim().toUpperCase() : val),
+        z.enum(ALLOWED_STATUS_LIST, {
+          error: "Invalid complaint status filter.",
+        })
+      )
+      .optional(),
+    departmentKey: z
+      .preprocess(
+        (val) => (val === "" ? undefined : typeof val === "string" ? val.trim().toUpperCase() : val),
+        z
+          .string({ error: "Invalid departmentKey filter." })
+          .min(1, "Invalid departmentKey filter.")
+          .max(64, "Invalid departmentKey filter.")
+      )
+      .optional(),
+  })
+  .strict();
+
 export async function listStaffComplaints(user, query = {}) {
   const scope = assertComplaintReadRole(user);
+
+  const parsed = listStaffComplaintsQuerySchema.safeParse(query ?? {});
+  if (!parsed.success) {
+    const errors = {};
+    for (const issue of parsed.error.issues) {
+      const field = issue.path[0] ? String(issue.path[0]) : "query";
+      if (!errors[field]) errors[field] = issue.message;
+    }
+    throw new AppError("Invalid complaint list filter parameters.", 400, errors);
+  }
+
+  const { page, pageSize, status, departmentKey } = parsed.data;
   const where = {};
 
   if (scope === "DEPARTMENT") {
     where.departmentKey = user.departmentKey;
-  } else if (query.departmentKey) {
-    where.departmentKey = String(query.departmentKey).toUpperCase();
+  } else if (departmentKey) {
+    where.departmentKey = departmentKey;
   }
 
-  if (query.status && ALLOWED_STATUS_FILTERS.has(query.status)) {
-    where.status = query.status;
+  if (status) {
+    where.status = status;
   }
 
-  if (scope === "DEPARTMENT") {
-    const complaints = await prisma.complaint.findMany({
+  const skip = (page - 1) * pageSize;
+  const orderBy = [{ createdAt: "desc" }, { id: "desc" }];
+
+  const [complaints, total] = await prisma.$transaction([
+    prisma.complaint.findMany({
       where,
-      select: DEPARTMENT_SUMMARY_SELECT,
-      orderBy: { createdAt: "desc" },
-    });
-    return complaints.map(formatDepartmentComplaintSummary);
-  }
+      select: scope === "DEPARTMENT" ? DEPARTMENT_SUMMARY_SELECT : FULL_STAFF_SUMMARY_SELECT,
+      orderBy,
+      skip,
+      take: pageSize,
+    }),
+    prisma.complaint.count({ where }),
+  ]);
 
-  const complaints = await prisma.complaint.findMany({
-    where,
-    select: FULL_STAFF_SUMMARY_SELECT,
-    orderBy: { createdAt: "desc" },
-  });
+  const items =
+    scope === "DEPARTMENT"
+      ? complaints.map(formatDepartmentComplaintSummary)
+      : complaints.map(formatFullStaffComplaintSummary);
 
-  return complaints.map(formatFullStaffComplaintSummary);
+  return {
+    items,
+    pagination: {
+      page,
+      pageSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    },
+  };
 }
 
 export async function getStaffComplaintById(user, complaintId) {
