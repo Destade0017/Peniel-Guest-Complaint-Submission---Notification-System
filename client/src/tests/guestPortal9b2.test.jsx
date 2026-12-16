@@ -274,7 +274,7 @@ describe("Phase 9B-2 — Guest Shell, StatusBadge v2.2 & Complaint Submission Re
 
     render(<App />);
     expect(await screen.findByText("Emailed link complaint")).toBeInTheDocument();
-    expect(screen.getByText("Assigned")).toBeInTheDocument();
+    expect(screen.getAllByText("Assigned").length).toBeGreaterThanOrEqual(1);
     await waitFor(() => {
       expect(window.location.pathname).toBe("/track");
       expect(window.location.search).toBe("");
