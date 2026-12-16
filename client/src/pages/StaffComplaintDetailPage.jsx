@@ -4,10 +4,12 @@ import {
   addStaffProgressUpdate,
   approveStaffComplaintResolution,
   assignStaffComplaint,
+  dismissStaffAwaitingCommunication,
   fetchStaffComplaintDetail,
   reassignStaffComplaint,
   rejectStaffComplaint,
   returnStaffComplaintResolution,
+  sendStaffGuestCommunication,
   startStaffComplaintWork,
   submitStaffComplaintResolution,
   updateStaffComplaintStatus,
@@ -15,6 +17,7 @@ import {
 import { ComplaintDetailHeader } from "../components/complaints/ComplaintDetailHeader.jsx";
 import { ComplaintOverviewCard } from "../components/complaints/ComplaintOverviewCard.jsx";
 import { ComplaintWorkflowActions } from "../components/complaints/ComplaintWorkflowActions.jsx";
+import { ComplaintGuestCommunicationPanel } from "../components/complaints/ComplaintGuestCommunicationPanel.jsx";
 import { ComplaintTimelinePanel } from "../components/complaints/ComplaintTimelinePanel.jsx";
 import { Alert, Button, Card, CardContent, Skeleton } from "../components/ui/index.js";
 
@@ -31,6 +34,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   const [refreshWarning, setRefreshWarning] = useState("");
   const [actionFieldErrors, setActionFieldErrors] = useState({});
   const [noteFieldErrors, setNoteFieldErrors] = useState({});
+  const [commFieldErrors, setCommFieldErrors] = useState({});
 
   const currentComplaintIdRef = useRef(complaintId);
   currentComplaintIdRef.current = complaintId;
@@ -77,6 +81,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     setRefreshWarning("");
     setActionFieldErrors({});
     setNoteFieldErrors({});
+    setCommFieldErrors({});
     setIsConflictError(false);
     loadComplaint();
   }, [loadComplaint]);
@@ -98,17 +103,21 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     setIsConflictError(false);
     setActionFieldErrors({});
     setNoteFieldErrors({});
+    setCommFieldErrors({});
 
     try {
       const result = await fn();
       if (!isCurrent()) return { ok: false };
+
+      const resolvedSuccessMessage =
+        typeof successMessage === "function" ? successMessage(result) : successMessage;
 
       if (refetchAfter) {
         try {
           const refreshed = await fetchStaffComplaintDetail(token, targetComplaintId);
           if (!isCurrent()) return { ok: false };
           setComplaint(refreshed);
-          if (successMessage) setActionSuccess(successMessage);
+          if (resolvedSuccessMessage) setActionSuccess(resolvedSuccessMessage);
         } catch (refetchErr) {
           if (!isCurrent()) return { ok: false };
           if (refetchErr instanceof ApiError && refetchErr.status === 401) {
@@ -127,7 +136,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
         if (!isCurrent()) return { ok: false };
         setComplaint(refreshed);
       }
-      if (successMessage) setActionSuccess(successMessage);
+      if (resolvedSuccessMessage) setActionSuccess(resolvedSuccessMessage);
       return { ok: true };
     } catch (err) {
       if (!isCurrent()) return { ok: false };
@@ -142,6 +151,8 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
         if (err.status === 400 && err.errors && typeof err.errors === "object") {
           if (target === "note") {
             setNoteFieldErrors(err.errors);
+          } else if (target === "guest-comm") {
+            setCommFieldErrors(err.errors);
           } else {
             setActionFieldErrors(err.errors);
           }
@@ -317,6 +328,39 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           )
         }
       />
+
+      {(user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") && (
+        <ComplaintGuestCommunicationPanel
+          key={`guest-comm-${complaint.id}`}
+          complaint={complaint}
+          userRole={user?.role}
+          busyAction={busyAction}
+          commFieldErrors={commFieldErrors}
+          onSendGuestCommunication={(payload) =>
+            runMutation(
+              "send-guest-comm",
+              () => sendStaffGuestCommunication(token, complaintId, payload),
+              {
+                successMessage: (result) =>
+                  result?.duplicate
+                    ? "Guest communication was already queued for this request."
+                    : "Guest communication queued for email delivery.",
+                target: "guest-comm",
+                refetchAfter: true,
+              }
+            )
+          }
+          onDismissAwaitingCommunication={() =>
+            runMutation(
+              "dismiss-awaiting",
+              () => dismissStaffAwaitingCommunication(token, complaintId),
+              {
+                successMessage: "Awaiting guest communication reminder dismissed.",
+              }
+            )
+          }
+        />
+      )}
 
       <ComplaintTimelinePanel
         key={`timeline-${complaint.id}`}

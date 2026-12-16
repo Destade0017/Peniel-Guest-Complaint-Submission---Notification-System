@@ -238,3 +238,33 @@ export async function returnStaffComplaintResolution(token, id, { reviewNote } =
   );
   return body.data;
 }
+
+export async function sendStaffGuestCommunication(
+  token,
+  id,
+  { subject, bodyText, clientRequestId } = {}
+) {
+  const body = await requestJson(
+    `/api/v1/staff/complaints/${encodeURIComponent(id)}/guest-communications`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ subject, bodyText, clientRequestId }),
+    }
+  );
+  return {
+    communication: body.data,
+    duplicate: Boolean(body.duplicate),
+  };
+}
+
+export async function dismissStaffAwaitingCommunication(token, id) {
+  const body = await requestJson(
+    `/api/v1/staff/complaints/${encodeURIComponent(id)}/dismiss-awaiting-communication`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
+  return body.data;
+}
