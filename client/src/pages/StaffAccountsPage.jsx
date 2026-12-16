@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/complaints.js";
 import {
+  activateStaffAccount,
   createStaffAccount,
+  deactivateStaffAccount,
   fetchStaffAccountDetail,
   fetchStaffAccounts,
+  resetStaffAccountPassword,
+  updateStaffAccount,
 } from "../api/staffAccounts.js";
+import { StaffAccountAdminActions } from "../components/staff/StaffAccountAdminActions.jsx";
 import {
   CANONICAL_DEPARTMENT_OPTIONS,
   formatDepartmentLabel,
@@ -125,6 +130,10 @@ export function StaffAccountsPage({
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [detailStatus, setDetailStatus] = useState(null);
+  const [detailBusyAction, setDetailBusyAction] = useState("");
+  const [detailActionError, setDetailActionError] = useState("");
+  const [detailActionSuccess, setDetailActionSuccess] = useState("");
+  const [detailFieldErrors, setDetailFieldErrors] = useState({});
 
   // Create modal state
   const [createOpen, setCreateOpen] = useState(false);
@@ -141,6 +150,10 @@ export function StaffAccountsPage({
   const listReqIdRef = useRef(0);
   const listLoadingRef = useRef(false);
   const detailReqIdRef = useRef(0);
+  const currentAccountIdRef = useRef(selectedAccountId);
+  currentAccountIdRef.current = selectedAccountId;
+  const detailMutationGenRef = useRef(0);
+  const detailBusyRef = useRef("");
   const creatingRef = useRef(false);
 
   const loadDirectory = useCallback(async () => {
@@ -207,12 +220,67 @@ export function StaffAccountsPage({
 
   useEffect(() => {
     if (!isManagement) return;
+    // Reset detail mutation state & invalidate stale in-flight mutations on account switch
+    detailMutationGenRef.current += 1;
+    detailBusyRef.current = "";
+    setDetailBusyAction("");
+    setDetailActionError("");
+    setDetailActionSuccess("");
+    setDetailFieldErrors({});
+
     if (selectedAccountId) {
       loadDetail();
     } else {
       loadDirectory();
     }
   }, [isManagement, selectedAccountId, loadDirectory, loadDetail]);
+
+  async function runAccountMutation(actionKey, fn, { successMessage } = {}) {
+    if (detailBusyRef.current || !selectedAccountId) return { ok: false };
+
+    const targetAccountId = selectedAccountId;
+    const myGen = detailMutationGenRef.current + 1;
+    detailMutationGenRef.current = myGen;
+    const isCurrent = () =>
+      currentAccountIdRef.current === targetAccountId &&
+      detailMutationGenRef.current === myGen;
+
+    detailBusyRef.current = actionKey;
+    setDetailBusyAction(actionKey);
+    setDetailActionError("");
+    setDetailActionSuccess("");
+    setDetailFieldErrors({});
+
+    try {
+      const updated = await fn();
+      if (!isCurrent()) return { ok: false };
+      if (updated && typeof updated === "object" && updated.id) {
+        setAccountDetail(updated);
+      }
+      if (successMessage) setDetailActionSuccess(successMessage);
+      return { ok: true, data: updated };
+    } catch (err) {
+      if (!isCurrent()) return { ok: false };
+      if (err instanceof ApiError) {
+        if (err.status === 401) {
+          onLogout?.("Your session has expired. Please sign in again.");
+          return { ok: false };
+        }
+        if (err.status === 400 && err.errors && typeof err.errors === "object") {
+          setDetailFieldErrors(err.errors);
+        }
+        setDetailActionError(err.message || "Could not complete this action.");
+      } else {
+        setDetailActionError("We could not reach the server. Please try again.");
+      }
+      return { ok: false };
+    } finally {
+      if (isCurrent()) {
+        detailBusyRef.current = "";
+        setDetailBusyAction("");
+      }
+    }
+  }
 
   if (!isManagement) {
     return (
@@ -377,6 +445,25 @@ export function StaffAccountsPage({
           </Button>
         </div>
 
+        {detailActionSuccess && (
+          <Alert
+            tone="success"
+            action={
+              <Button variant="ghost" size="sm" onClick={() => setDetailActionSuccess("")}>
+                Dismiss
+              </Button>
+            }
+          >
+            {detailActionSuccess}
+          </Alert>
+        )}
+
+        {detailActionError && (
+          <Alert tone="error" title="Account action could not be completed">
+            {detailActionError}
+          </Alert>
+        )}
+
         <Card>
           <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -464,6 +551,45 @@ export function StaffAccountsPage({
             </Alert>
           </CardContent>
         </Card>
+
+        <StaffAccountAdminActions
+          key={`account-admin-${accountDetail.id}`}
+          account={accountDetail}
+          currentUserId={user?.id}
+          busyAction={detailBusyAction}
+          fieldErrors={detailFieldErrors}
+          onUpdateDisplayName={(payload) =>
+            runAccountMutation(
+              "update",
+              () => updateStaffAccount(token, selectedAccountId, payload),
+              { successMessage: "Staff account display name updated." }
+            )
+          }
+          onDeactivate={() =>
+            runAccountMutation(
+              "deactivate",
+              () => deactivateStaffAccount(token, selectedAccountId),
+              { successMessage: "Staff account deactivated and active sessions revoked." }
+            )
+          }
+          onActivate={() =>
+            runAccountMutation(
+              "activate",
+              () => activateStaffAccount(token, selectedAccountId),
+              { successMessage: "Staff account activated." }
+            )
+          }
+          onResetPassword={(payload) =>
+            runAccountMutation(
+              "reset-password",
+              () => resetStaffAccountPassword(token, selectedAccountId, payload),
+              {
+                successMessage:
+                  "Temporary password updated. Active sessions revoked and password change required on next sign-in.",
+              }
+            )
+          }
+        />
       </section>
     );
   }

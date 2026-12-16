@@ -76,3 +76,40 @@ export async function createStaffAccount(
   });
   return body.data;
 }
+
+export async function updateStaffAccount(token, id, { displayName } = {}) {
+  const body = await requestJson(`/api/v1/staff/accounts/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ displayName }),
+  });
+  return body.data;
+}
+
+export async function deactivateStaffAccount(token, id) {
+  const body = await requestJson(`/api/v1/staff/accounts/${encodeURIComponent(id)}/deactivate`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return body.data;
+}
+
+export async function activateStaffAccount(token, id) {
+  const body = await requestJson(`/api/v1/staff/accounts/${encodeURIComponent(id)}/activate`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return body.data;
+}
+
+export async function resetStaffAccountPassword(token, id, { temporaryPassword } = {}) {
+  const body = await requestJson(
+    `/api/v1/staff/accounts/${encodeURIComponent(id)}/reset-password`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ temporaryPassword }),
+    }
+  );
+  return body.data;
+}

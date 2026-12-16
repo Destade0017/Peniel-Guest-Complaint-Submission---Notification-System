@@ -369,4 +369,261 @@ describe("Phase 9C-5A — Management Staff Account Directory & Account Creation"
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1));
     expect(onLogout).toHaveBeenCalledWith("Your session has expired. Please sign in again.");
   });
+
+  it("Phase 9C-5B: edits displayName (role/dept immutable), deactivates & activates with confirmation, and resets password without persisting temporary password", async () => {
+    const user = userEvent.setup();
+    const initial = SAMPLE_ACCOUNTS[1];
+    const renamed = { ...initial, displayName: "Housekeeping Operations" };
+    const deactivated = {
+      ...renamed,
+      isActive: false,
+      deactivatedAt: "2026-12-16T14:00:00.000Z",
+    };
+    const reactivated = { ...renamed, isActive: true, deactivatedAt: null };
+    const passwordReset = { ...reactivated, mustChangePassword: true };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse({ data: initial }))
+      .mockResolvedValueOnce(mockJsonResponse({ data: renamed }))
+      .mockResolvedValueOnce(mockJsonResponse({ data: deactivated }))
+      .mockResolvedValueOnce(mockJsonResponse({ data: reactivated }))
+      .mockResolvedValueOnce(mockJsonResponse({ data: passwordReset }));
+
+    render(
+      <StaffAccountsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedAccountId="acc-2"
+        onSelectAccount={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const displayInput = await screen.findByLabelText(/Display Name/i);
+    // Role and department have no editable inputs on detail page
+    expect(screen.queryByLabelText(/Account Role/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Assigned Department/i)).not.toBeInTheDocument();
+
+    // 1. Edit displayName (PATCH /api/v1/staff/accounts/acc-2)
+    await user.clear(displayInput);
+    await user.type(displayInput, "Housekeeping Operations");
+    await user.click(screen.getByRole("button", { name: "Save Display Name" }));
+
+    expect(
+      await screen.findByText("Staff account display name updated.")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Housekeeping Operations" })
+    ).toBeInTheDocument();
+    expect(fetchSpy.mock.calls[1][1].method).toBe("PATCH");
+    expect(JSON.parse(fetchSpy.mock.calls[1][1].body)).toEqual({
+      displayName: "Housekeeping Operations",
+    });
+
+    // 2. Deactivate with confirmation (POST /deactivate, no body)
+    await user.click(screen.getByRole("button", { name: "Deactivate Account" }));
+    const deactDialog = await screen.findByRole("dialog");
+    await user.click(within(deactDialog).getByRole("button", { name: "Confirm Deactivation" }));
+    expect(
+      await screen.findByText("Staff account deactivated and active sessions revoked.")
+    ).toBeInTheDocument();
+    expect(String(fetchSpy.mock.calls[2][0])).toContain("/api/v1/staff/accounts/acc-2/deactivate");
+    expect(fetchSpy.mock.calls[2][1].body).toBeUndefined();
+
+    // 3. Activate with confirmation (POST /activate, no body)
+    await user.click(screen.getByRole("button", { name: "Activate Account" }));
+    const actDialog = await screen.findByRole("dialog");
+    await user.click(within(actDialog).getByRole("button", { name: "Confirm Activation" }));
+    expect(await screen.findByText("Staff account activated.")).toBeInTheDocument();
+    expect(String(fetchSpy.mock.calls[3][0])).toContain("/api/v1/staff/accounts/acc-2/activate");
+    expect(fetchSpy.mock.calls[3][1].body).toBeUndefined();
+
+    // 4. Reset password with confirmation modal (POST /reset-password)
+    const resetTempPw = "ResetTempPass2026!";
+    await user.click(screen.getByRole("button", { name: "Reset Account Password" }));
+    const resetDialog = await screen.findByRole("dialog");
+    expect(resetDialog).toHaveTextContent(/immediately signs out all active sessions/i);
+    expect(resetDialog).toHaveTextContent(/choose a new password on next sign-in/i);
+
+    await user.type(within(resetDialog).getByLabelText(/^New Temporary Password/i), resetTempPw);
+    await user.type(
+      within(resetDialog).getByLabelText(/Confirm New Temporary Password/i),
+      resetTempPw
+    );
+    await user.click(within(resetDialog).getByRole("button", { name: "Confirm Password Reset" }));
+
+    expect(
+      await screen.findByText(/Temporary password updated\. Active sessions revoked/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(String(fetchSpy.mock.calls[4][0])).toContain(
+      "/api/v1/staff/accounts/acc-2/reset-password"
+    );
+    expect(JSON.parse(fetchSpy.mock.calls[4][1].body)).toEqual({
+      temporaryPassword: resetTempPw,
+    });
+
+    // Temp password never persisted to storage, URL, or history
+    expect(JSON.stringify(memoryStorage._snapshot())).not.toContain(resetTempPw);
+    expect(JSON.stringify(window.sessionStorage ?? {}) || "").not.toContain(resetTempPw);
+    expect(window.location.href).not.toContain(resetTempPw);
+    expect(JSON.stringify(window.history.state ?? {}) || "").not.toContain(resetTempPw);
+
+    // Re-opening reset modal shows cleared fields
+    await user.click(screen.getByRole("button", { name: "Reset Account Password" }));
+    const reopened = await screen.findByRole("dialog");
+    expect(within(reopened).getByLabelText(/^New Temporary Password/i)).toHaveValue("");
+  });
+
+  it("Phase 9C-5B: blocks self-deactivation, handles last-Management 409/403/404/401, prevents duplicate submits, and protects against account-switch races", async () => {
+    const user = userEvent.setup();
+    const selfAccount = { ...SAMPLE_ACCOUNTS[0], id: MGMT_USER.id };
+    const otherMgmt = {
+      ...SAMPLE_ACCOUNTS[0],
+      id: "acc-mgmt-2",
+      email: "management2@peniel.example",
+      displayName: "Management Two",
+    };
+    const accountB = {
+      ...SAMPLE_ACCOUNTS[1],
+      id: "acc-B",
+      displayName: "Account B",
+    };
+
+    // 1. Self-deactivation disabled on own account
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: selfAccount }));
+    const { unmount } = render(
+      <StaffAccountsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedAccountId={MGMT_USER.id}
+        onSelectAccount={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    expect(
+      await screen.findByText(/Self-deactivation is not permitted/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Deactivate Account" })).toBeDisabled();
+    unmount();
+
+    // 2. Last active Management 409, 403, 404, 401, duplicate-submit guard, and account-switch race
+    vi.restoreAllMocks();
+    const onLogout = vi.fn();
+    let deactCalls = 0;
+    let resolvePendingDeact;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/acc-mgmt-2/deactivate") && init?.method === "POST") {
+        deactCalls += 1;
+        if (deactCalls === 1) {
+          return Promise.resolve(
+            mockJsonResponse(
+              { message: "Cannot deactivate the last active Management account." },
+              409
+            )
+          );
+        }
+        if (deactCalls === 2) {
+          return Promise.resolve(mockJsonResponse({ message: "Forbidden." }, 403));
+        }
+        if (deactCalls === 3) {
+          return Promise.resolve(mockJsonResponse({ message: "Staff account not found." }, 404));
+        }
+        if (deactCalls === 4) {
+          return new Promise((resolve) => {
+            resolvePendingDeact = resolve;
+          });
+        }
+        return Promise.resolve(mockJsonResponse({ message: "Session expired." }, 401));
+      }
+      if (url.endsWith("/acc-B/deactivate") && init?.method === "POST") {
+        return Promise.resolve(mockJsonResponse({ message: "Session expired." }, 401));
+      }
+      if (url.endsWith("/acc-mgmt-2")) return Promise.resolve(mockJsonResponse({ data: otherMgmt }));
+      if (url.endsWith("/acc-B")) return Promise.resolve(mockJsonResponse({ data: accountB }));
+      return Promise.resolve(mockJsonResponse({ data: {} }));
+    });
+
+    const { rerender } = render(
+      <StaffAccountsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedAccountId="acc-mgmt-2"
+        onSelectAccount={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={onLogout}
+      />
+    );
+
+    await screen.findByRole("heading", { name: "Management Two" });
+
+    // 409 last Management protection
+    await user.click(screen.getByRole("button", { name: "Deactivate Account" }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm Deactivation" })
+    );
+    expect(
+      await screen.findByText("Cannot deactivate the last active Management account.")
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Staff account deactivated/i)
+    ).not.toBeInTheDocument();
+
+    // 403 inline without logout
+    await user.click(screen.getByRole("button", { name: "Deactivate Account" }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm Deactivation" })
+    );
+    expect(await screen.findByText("Forbidden.")).toBeInTheDocument();
+    expect(onLogout).not.toHaveBeenCalled();
+
+    // 404 inline without logout
+    await user.click(screen.getByRole("button", { name: "Deactivate Account" }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm Deactivation" })
+    );
+    expect(await screen.findByText("Staff account not found.")).toBeInTheDocument();
+
+    // Duplicate click prevented while pending + account-switch race protection
+    await user.click(screen.getByRole("button", { name: "Deactivate Account" }));
+    const raceDialog = await screen.findByRole("dialog");
+    const confirmBtn = within(raceDialog).getByRole("button", { name: "Confirm Deactivation" });
+    await user.click(confirmBtn);
+    await user.click(confirmBtn);
+    expect(deactCalls).toBe(4);
+
+    // Switch to Account B while acc-mgmt-2 deactivation is in flight
+    rerender(
+      <StaffAccountsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedAccountId="acc-B"
+        onSelectAccount={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={onLogout}
+      />
+    );
+
+    expect(await screen.findByRole("heading", { name: "Account B" })).toBeInTheDocument();
+
+    // Resolve stale acc-mgmt-2 deactivation -> must NOT overwrite Account B
+    resolvePendingDeact(mockJsonResponse({ data: { ...otherMgmt, isActive: false } }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByRole("heading", { name: "Account B" })).toBeInTheDocument();
+    expect(screen.queryByText(/Staff account deactivated/i)).not.toBeInTheDocument();
+
+    // 401 on Account B triggers centralized logout
+    await user.click(screen.getByRole("button", { name: "Deactivate Account" }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm Deactivation" })
+    );
+    await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1));
+  });
 });
