@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchComplaintCategories, fetchStaffMe } from "./api/complaints.js";
 import { ComplaintForm } from "./components/ComplaintForm.jsx";
 import { ConfirmationCard } from "./components/ConfirmationCard.jsx";
@@ -6,6 +6,7 @@ import { GuestTrackingPage } from "./pages/GuestTrackingPage.jsx";
 import { StaffLoginPage } from "./pages/StaffLoginPage.jsx";
 import { StaffDashboardPage } from "./pages/StaffDashboardPage.jsx";
 import { StaffComplaintDetailPage } from "./pages/StaffComplaintDetailPage.jsx";
+import { StaffFeedbackListPage } from "./pages/StaffFeedbackListPage.jsx";
 
 const STAFF_TOKEN_KEY = "peniel_staff_token";
 
@@ -44,7 +45,9 @@ export default function App() {
 
   const [staffToken, setStaffToken] = useState(getStoredToken);
   const [staffUser, setStaffUser] = useState(null);
+  const [staffAuthLoading, setStaffAuthLoading] = useState(() => Boolean(getStoredToken()));
   const [selectedComplaintId, setSelectedComplaintId] = useState("");
+  const verifiedTokenRef = useRef("");
 
   const navigate = useCallback((path, search = "") => {
     const nextUrl = `${path}${search}`;
@@ -76,37 +79,74 @@ export default function App() {
   }, [loadCategories]);
 
   useEffect(() => {
+    let cancelled = false;
+
     if (!staffToken) {
+      verifiedTokenRef.current = "";
       setStaffUser(null);
+      setStaffAuthLoading(false);
       return;
     }
+
+    if (verifiedTokenRef.current === staffToken) {
+      setStaffAuthLoading(false);
+      return;
+    }
+
+    setStaffAuthLoading(true);
     fetchStaffMe(staffToken)
-      .then((user) => setStaffUser(user))
+      .then((user) => {
+        if (cancelled) return;
+        verifiedTokenRef.current = staffToken;
+        setStaffUser(user);
+      })
       .catch(() => {
+        if (cancelled) return;
+        verifiedTokenRef.current = "";
         setStoredToken("");
         setStaffToken("");
         setStaffUser(null);
+      })
+      .finally(() => {
+        if (!cancelled) setStaffAuthLoading(false);
       });
+
+    return () => {
+      cancelled = true;
+    };
   }, [staffToken]);
 
   function handleStaffLogin({ token, user }) {
+    verifiedTokenRef.current = token;
     setStoredToken(token);
     setStaffToken(token);
     setStaffUser(user);
+    setStaffAuthLoading(false);
     setSelectedComplaintId("");
-    navigate("/staff");
+    const preservePath =
+      route.path.startsWith("/staff/feedback") ? route.path : "/staff";
+    navigate(preservePath);
   }
 
-  function handleStaffLogout() {
+  const handleStaffLogout = useCallback(() => {
+    verifiedTokenRef.current = "";
     setStoredToken("");
     setStaffToken("");
     setStaffUser(null);
+    setStaffAuthLoading(false);
     setSelectedComplaintId("");
     navigate("/staff/login");
-  }
+  }, [navigate]);
 
   const isTrackingRoute = route.path.startsWith("/track");
   const isStaffRoute = route.path.startsWith("/staff");
+  const feedbackDetailMatch = route.path.match(/^\/staff\/feedback\/([^/]+)\/?$/);
+  const selectedFeedbackId = feedbackDetailMatch
+    ? decodeURIComponent(feedbackDetailMatch[1])
+    : "";
+  const isStaffFeedbackListRoute =
+    route.path === "/staff/feedback" || route.path === "/staff/feedback/";
+  const isStaffFeedbackRoute = isStaffFeedbackListRoute || Boolean(selectedFeedbackId);
 
   return (
     <div className="min-h-screen bg-stone-50 px-4 py-8 sm:px-6 sm:py-12">
@@ -157,9 +197,11 @@ export default function App() {
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             {isTrackingRoute
               ? "Complaint Status & Tracking"
-              : isStaffRoute
-                ? "Staff Complaint Management"
-                : "Guest Complaint Submission"}
+              : isStaffFeedbackRoute
+                ? "Staff Feedback Management"
+                : isStaffRoute
+                  ? "Staff Complaint Management"
+                  : "Guest Complaint Submission"}
           </h1>
         </header>
 
@@ -167,22 +209,87 @@ export default function App() {
           {isTrackingRoute ? (
             <GuestTrackingPage initialToken={route.tokenParam} />
           ) : isStaffRoute ? (
-            staffUser ? (
-              selectedComplaintId ? (
-                <StaffComplaintDetailPage
-                  token={staffToken}
-                  user={staffUser}
-                  complaintId={selectedComplaintId}
-                  onBack={() => setSelectedComplaintId("")}
-                />
-              ) : (
-                <StaffDashboardPage
-                  token={staffToken}
-                  user={staffUser}
-                  onSelectComplaint={(id) => setSelectedComplaintId(id)}
-                  onLogout={handleStaffLogout}
-                />
-              )
+            staffAuthLoading ? (
+              <section
+                aria-live="polite"
+                className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600 shadow-sm"
+              >
+                Verifying session...
+              </section>
+            ) : staffUser ? (
+              <div className="space-y-4">
+                <nav
+                  aria-label="Staff portal sections"
+                  className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm"
+                >
+                  <button
+                    type="button"
+                    aria-current={!isStaffFeedbackRoute ? "page" : undefined}
+                    onClick={() => {
+                      setSelectedComplaintId("");
+                      navigate("/staff");
+                    }}
+                    className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+                      !isStaffFeedbackRoute
+                        ? "bg-slate-900 text-white"
+                        : "text-slate-700 hover:bg-stone-100"
+                    }`}
+                  >
+                    Complaints
+                  </button>
+                  <button
+                    type="button"
+                    aria-current={isStaffFeedbackRoute ? "page" : undefined}
+                    onClick={() => {
+                      setSelectedComplaintId("");
+                      navigate("/staff/feedback");
+                    }}
+                    className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+                      isStaffFeedbackRoute
+                        ? "bg-slate-900 text-white"
+                        : "text-slate-700 hover:bg-stone-100"
+                    }`}
+                  >
+                    Feedback
+                  </button>
+                </nav>
+
+                {selectedFeedbackId ? (
+                  <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                    <button
+                      type="button"
+                      onClick={() => navigate("/staff/feedback")}
+                      className="text-sm font-medium text-slate-700 hover:text-slate-900"
+                    >
+                      &larr; Back to Feedback
+                    </button>
+                    <p className="mt-4 text-sm text-slate-600">
+                      Feedback detail view is scheduled for the next update.
+                    </p>
+                  </section>
+                ) : isStaffFeedbackListRoute ? (
+                  <StaffFeedbackListPage
+                    token={staffToken}
+                    user={staffUser}
+                    onSelectFeedback={(id) => navigate(`/staff/feedback/${encodeURIComponent(id)}`)}
+                    onLogout={handleStaffLogout}
+                  />
+                ) : selectedComplaintId ? (
+                  <StaffComplaintDetailPage
+                    token={staffToken}
+                    user={staffUser}
+                    complaintId={selectedComplaintId}
+                    onBack={() => setSelectedComplaintId("")}
+                  />
+                ) : (
+                  <StaffDashboardPage
+                    token={staffToken}
+                    user={staffUser}
+                    onSelectComplaint={(id) => setSelectedComplaintId(id)}
+                    onLogout={handleStaffLogout}
+                  />
+                )}
+              </div>
             ) : (
               <StaffLoginPage onLoginSuccess={handleStaffLogin} />
             )
