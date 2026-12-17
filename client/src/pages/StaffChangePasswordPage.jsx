@@ -10,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
   Input,
-} from "../components/ui/index.js";
+} from "@shared/components/ui/index.js";
 
 function validateNewPassword(newPassword, currentPassword) {
   if (!newPassword) return "New password is required.";

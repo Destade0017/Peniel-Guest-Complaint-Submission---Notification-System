@@ -248,7 +248,10 @@ describe("Phase 9F-1 — F-2 Guest Complaint submit button contrast", () => {
     expect(submitButton.className).not.toContain("bg-[var(--accent-amber-ink)]");
 
     // Verify the actual CSS token hex value meets WCAG AA (>= 4.5:1) against white text
-    const cssText = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
+    const cssText = readFileSync(
+      resolve(process.cwd(), "../frontend/shared/src/styles/tokens.css"),
+      "utf8"
+    );
     const match = cssText.match(/--text-primary:\s*(#[0-9a-fA-F]{6})\s*;/);
     expect(match).not.toBeNull();
     const bgHex = match[1];

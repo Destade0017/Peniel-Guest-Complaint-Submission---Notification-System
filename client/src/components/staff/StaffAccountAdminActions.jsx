@@ -10,7 +10,7 @@ import {
   ConfirmDialog,
   Input,
   Modal,
-} from "../ui/index.js";
+} from "@shared/components/ui/index.js";
 
 function validateTemporaryPassword(password) {
   if (!password) return "Temporary password is required.";

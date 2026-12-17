@@ -14,7 +14,7 @@ import { StaffFeedbackListPage } from "./pages/StaffFeedbackListPage.jsx";
 import { StaffFeedbackDetailPage } from "./pages/StaffFeedbackDetailPage.jsx";
 import { StaffAccountsPage } from "./pages/StaffAccountsPage.jsx";
 import { StaffNotificationsPage } from "./pages/StaffNotificationsPage.jsx";
-import { Card, CardContent, Skeleton } from "./components/ui/index.js";
+import { Card, CardContent, Skeleton } from "@shared/components/ui/index.js";
 
 const STAFF_TOKEN_KEY = "peniel_staff_token";
 

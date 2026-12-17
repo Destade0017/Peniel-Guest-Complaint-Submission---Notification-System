@@ -24,7 +24,7 @@ import {
   CardTitle,
   Skeleton,
   Textarea,
-} from "../components/ui/index.js";
+} from "@shared/components/ui/index.js";
 
 const BLOCK_LABELS = Object.freeze({
   ELIM: "Elim",

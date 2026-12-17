@@ -21,7 +21,7 @@ import {
   Select,
   Skeleton,
   TableSkeleton,
-} from "../components/ui/index.js";
+} from "@shared/components/ui/index.js";
 
 export const NOTIFICATION_STATUS_OPTIONS = Object.freeze([
   { value: "PENDING", label: "Pending" },

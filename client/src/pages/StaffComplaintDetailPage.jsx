@@ -28,7 +28,7 @@ import { ComplaintEscalationPanel } from "../components/complaints/ComplaintEsca
 import { ComplaintTrackingControls } from "../components/complaints/ComplaintTrackingControls.jsx";
 import { ComplaintAnonymisationPanel } from "../components/complaints/ComplaintAnonymisationPanel.jsx";
 import { ComplaintTimelinePanel } from "../components/complaints/ComplaintTimelinePanel.jsx";
-import { Alert, Button, Card, CardContent, Skeleton } from "../components/ui/index.js";
+import { Alert, Button, Card, CardContent, Skeleton } from "@shared/components/ui/index.js";
 
 export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onLogout }) {
   const [complaint, setComplaint] = useState(null);

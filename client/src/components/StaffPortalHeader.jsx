@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Badge } from "./ui/index.js";
+import { Badge } from "@shared/components/ui/index.js";
 
 const ROLE_DISPLAY = Object.freeze({
   MANAGEMENT: { label: "Management", tone: "amber" },

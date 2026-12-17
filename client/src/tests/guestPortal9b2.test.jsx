@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../App.jsx";
-import { StatusBadge } from "../components/StatusBadge.jsx";
+import { StatusBadge } from "@shared/components/StatusBadge.jsx";
 import { ConfirmationCard } from "../components/ConfirmationCard.jsx";
 
 const MOCK_CATEGORIES = [

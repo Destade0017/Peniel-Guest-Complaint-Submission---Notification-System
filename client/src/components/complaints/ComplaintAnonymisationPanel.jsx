@@ -9,7 +9,7 @@ import {
   CardHeader,
   CardTitle,
   Modal,
-} from "../ui/index.js";
+} from "@shared/components/ui/index.js";
 
 export function addCalendarMonthsUtc(date, months) {
   const year = date.getUTCFullYear();

@@ -124,7 +124,10 @@ describe("Phase 9F-2 — F-4 Guest Feedback Validation Scroll Offset", () => {
     expect(scrollSpy).toHaveBeenCalledWith({ block: "nearest" });
     expect(document.activeElement).toBe(topicSelect);
 
-    const cssText = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
+    const cssText = readFileSync(
+      resolve(process.cwd(), "../frontend/shared/src/styles/tokens.css"),
+      "utf8"
+    );
     expect(cssText).toMatch(/scroll-padding-top:\s*6rem/);
   });
 });

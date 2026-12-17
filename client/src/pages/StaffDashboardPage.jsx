@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, fetchStaffComplaints } from "../api/complaints.js";
-import { StatusBadge } from "../components/StatusBadge.jsx";
+import { StatusBadge } from "@shared/components/StatusBadge.jsx";
 import {
   Alert,
   Badge,
@@ -10,7 +10,7 @@ import {
   EmptyState,
   Select,
   TableSkeleton,
-} from "../components/ui/index.js";
+} from "@shared/components/ui/index.js";
 
 export const COMPLAINT_STATUS_OPTIONS = Object.freeze([
   { value: "SUBMITTED", label: "Submitted" },

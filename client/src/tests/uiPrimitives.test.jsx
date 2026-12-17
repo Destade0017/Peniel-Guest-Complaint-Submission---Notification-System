@@ -21,7 +21,7 @@ import {
   TableSkeleton,
   Textarea,
   Toast,
-} from "../components/ui/index.js";
+} from "@shared/components/ui/index.js";
 
 describe("Phase 9A & 9A-FIX — Peniel Design System UI Primitives", () => {
   afterEach(() => {

@@ -1,4 +1,4 @@
-import { Alert, Card, CardContent, CardHeader, CardTitle } from "../ui/index.js";
+import { Alert, Card, CardContent, CardHeader, CardTitle } from "@shared/components/ui/index.js";
 import { formatDepartmentLabel } from "../../pages/StaffDashboardPage.jsx";
 
 const BLOCK_LABELS = Object.freeze({

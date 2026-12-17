@@ -10,7 +10,7 @@ import {
   CardTitle,
   ConfirmDialog,
   Textarea,
-} from "../ui/index.js";
+} from "@shared/components/ui/index.js";
 
 function generateAttentionRequestId() {
   if (typeof globalThis.crypto?.randomUUID === "function") {

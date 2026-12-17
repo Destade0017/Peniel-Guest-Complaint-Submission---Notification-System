@@ -12,7 +12,7 @@ import {
   Input,
   Select,
   Textarea,
-} from "./ui/index.js";
+} from "@shared/components/ui/index.js";
 
 const INITIAL_VALUES = {
   guestName: "",

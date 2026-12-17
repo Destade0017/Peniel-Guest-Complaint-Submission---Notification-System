@@ -9,7 +9,7 @@ import {
   CardHeader,
   CardTitle,
   ConfirmDialog,
-} from "../ui/index.js";
+} from "@shared/components/ui/index.js";
 
 function formatDateTime(iso) {
   if (!iso) return "—";

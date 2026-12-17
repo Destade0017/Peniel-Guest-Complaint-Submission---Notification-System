@@ -1,5 +1,5 @@
 import { FEEDBACK_STATUS_LABELS } from "../utils/feedbackConfig.js";
-import { Badge } from "./ui/index.js";
+import { Badge } from "@shared/components/ui/index.js";
 
 const STATUS_TONES = Object.freeze({
   NEW: "amber",

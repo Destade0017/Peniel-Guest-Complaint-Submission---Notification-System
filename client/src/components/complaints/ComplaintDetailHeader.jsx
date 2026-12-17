@@ -1,5 +1,5 @@
-import { StatusBadge } from "../StatusBadge.jsx";
-import { Badge, Button } from "../ui/index.js";
+import { StatusBadge } from "@shared/components/StatusBadge.jsx";
+import { Badge, Button } from "@shared/components/ui/index.js";
 import { formatDepartmentLabel } from "../../pages/StaffDashboardPage.jsx";
 
 export function ComplaintDetailHeader({ complaint, userRole, onBack }) {

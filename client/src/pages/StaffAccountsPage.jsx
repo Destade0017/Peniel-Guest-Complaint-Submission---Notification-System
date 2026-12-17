@@ -29,7 +29,7 @@ import {
   Select,
   Skeleton,
   TableSkeleton,
-} from "../components/ui/index.js";
+} from "@shared/components/ui/index.js";
 
 const ROLE_OPTIONS = Object.freeze([
   { value: "MANAGEMENT", label: "Management" },

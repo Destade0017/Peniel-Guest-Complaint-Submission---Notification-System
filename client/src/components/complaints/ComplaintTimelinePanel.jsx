@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatDepartmentLabel } from "../../pages/StaffDashboardPage.jsx";
-import { StatusBadge } from "../StatusBadge.jsx";
+import { StatusBadge } from "@shared/components/StatusBadge.jsx";
 import {
   Badge,
   Button,
@@ -11,7 +11,7 @@ import {
   CardTitle,
   Select,
   Textarea,
-} from "../ui/index.js";
+} from "@shared/components/ui/index.js";
 
 const UPDATE_KIND_OPTIONS = Object.freeze([
   { value: "NOTE", label: "Note" },

@@ -15,7 +15,7 @@ import {
   ConfirmDialog,
   Select,
   Textarea,
-} from "../ui/index.js";
+} from "@shared/components/ui/index.js";
 
 const CANONICAL_KEYS = new Set(CANONICAL_DEPARTMENT_OPTIONS.map((d) => d.value));
 

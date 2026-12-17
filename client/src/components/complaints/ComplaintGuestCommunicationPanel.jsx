@@ -11,7 +11,7 @@ import {
   ConfirmDialog,
   Input,
   Textarea,
-} from "../ui/index.js";
+} from "@shared/components/ui/index.js";
 
 function generateClientRequestId() {
   if (typeof globalThis.crypto?.randomUUID === "function") {

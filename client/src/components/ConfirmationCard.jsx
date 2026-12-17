@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Card, CardContent } from "./ui/index.js";
+import { Button, Card, CardContent } from "@shared/components/ui/index.js";
 
 export function ConfirmationCard({
   reference,
