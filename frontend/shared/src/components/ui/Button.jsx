@@ -1,16 +1,16 @@
 const VARIANT_CLASSES = {
   amber:
-    "bg-[var(--accent-amber-ink)] text-white border border-transparent hover:bg-[var(--accent-amber-hover)] shadow-[var(--shadow-xs)]",
+    "bg-[var(--brand-brass-ink)] text-[var(--text-on-brand)] border border-transparent hover:bg-[var(--brand-brass-hover)] shadow-[var(--shadow-xs)]",
   primary:
-    "bg-[var(--text-primary)] text-white border border-transparent hover:bg-[#333835] shadow-[var(--shadow-xs)]",
+    "bg-[var(--brand-pine)] text-[var(--text-on-brand)] border border-transparent hover:bg-[var(--brand-pine-hover)] active:bg-[var(--brand-pine-active)] shadow-[var(--shadow-xs)]",
   secondary:
-    "bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] shadow-[var(--shadow-xs)]",
+    "bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-control)] hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-subtle)] shadow-[var(--shadow-xs)]",
   ghost:
     "bg-transparent text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
   danger:
-    "bg-[var(--semantic-error-solid)] text-white border border-transparent hover:bg-[#8c2d2d] shadow-[var(--shadow-xs)]",
+    "bg-[var(--semantic-error-solid)] text-[var(--text-on-brand)] border border-transparent hover:bg-[var(--semantic-error-solid-hover)] shadow-[var(--shadow-xs)]",
   dangerSoft:
-    "bg-[var(--semantic-error-bg)] text-[var(--semantic-error-text)] border border-[var(--semantic-error-border)] hover:bg-[#f6dfdf]",
+    "bg-[var(--semantic-error-bg)] text-[var(--semantic-error-text)] border border-[var(--semantic-error-border)] hover:bg-[var(--semantic-error-soft-hover)]",
 };
 
 const SIZE_CLASSES = {
@@ -42,8 +42,8 @@ export default function Button({
       aria-busy={loading || undefined}
       className={[
         "inline-flex items-center justify-center font-medium select-none cursor-pointer",
-        "transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[var(--ease-out)]",
-        "active:scale-[0.98] disabled:opacity-55 disabled:cursor-not-allowed disabled:active:scale-100",
+        "transition-[background-color,border-color,color,transform,opacity] duration-[var(--duration-fast)] ease-[var(--ease-out)]",
+        "active:scale-[0.985] disabled:opacity-65 disabled:cursor-not-allowed disabled:active:scale-100",
         variantCls,
         sizeCls,
         className,

@@ -2,7 +2,7 @@ export function Skeleton({ className = "h-4 w-full" }) {
   return (
     <div
       aria-hidden="true"
-      className={`rounded-lg bg-[#e9e7e1] animate-peniel-skeleton ${className}`}
+      className={`rounded-lg bg-[var(--bg-skeleton)] animate-peniel-skeleton ${className}`}
     />
   );
 }

@@ -1,10 +1,10 @@
 import { useId } from "react";
 
 const BASE_CONTROL_CLASSES =
-  "w-full rounded-[10px] bg-[var(--bg-elevated)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-base sm:text-[15px] leading-snug border transition-[border-color,box-shadow] duration-150 ease-[var(--ease-out)] read-only:bg-[var(--bg-subtle)]/65 read-only:text-[var(--text-secondary)] read-only:border-[var(--border-hairline)] read-only:cursor-default disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-muted)] disabled:border-[var(--border-hairline)] disabled:cursor-not-allowed";
+  "w-full rounded-[10px] bg-[var(--bg-elevated)] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] text-base sm:text-[15px] leading-snug border transition-[border-color,box-shadow,background-color] duration-[var(--duration-fast)] ease-[var(--ease-out)] read-only:bg-[var(--bg-subtle)]/65 read-only:text-[var(--text-secondary)] read-only:border-[var(--border-hairline)] read-only:cursor-default disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-disabled)] disabled:border-[var(--border-hairline)] disabled:cursor-not-allowed";
 
 const NORMAL_BORDER =
-  "border-[var(--border-control)] hover:border-[var(--border-control-hover)] focus:border-[var(--accent-amber-ink)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-amber)]/20";
+  "border-[var(--border-control)] hover:border-[var(--border-control-hover)] focus:border-[var(--border-focus)] focus:outline-none focus:ring-3 focus:ring-[var(--brand-pine)]/18";
 
 const ERROR_BORDER =
   "border-[var(--semantic-error-solid)] focus:border-[var(--semantic-error-solid)] focus:outline-none focus:ring-3 focus:ring-[var(--semantic-error-solid)]/20";

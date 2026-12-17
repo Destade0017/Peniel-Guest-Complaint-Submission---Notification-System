@@ -100,7 +100,7 @@ describe("Phase 10B-3 — Independent Guest Portal Isolation & Compliance", () =
     expect(screen.getAllByRole("banner")).toHaveLength(1);
   });
 
-  it("preserves WCAG AA charcoal contrast on Submit Complaint button (F-2)", () => {
+  it("preserves WCAG AA Deep Peniel Pine contrast on Submit Complaint button (F-2)", () => {
     render(
       <ComplaintForm
         categories={[{ key: "HOUSEKEEPING", label: "Housekeeping" }]}
@@ -109,16 +109,18 @@ describe("Phase 10B-3 — Independent Guest Portal Isolation & Compliance", () =
       />
     );
     const btn = screen.getByRole("button", { name: "Submit Complaint" });
-    expect(btn.className).toContain("bg-[var(--text-primary)]");
-    expect(btn.className).toContain("text-white");
+    expect(btn.className).toContain("bg-[var(--brand-pine)]");
+    expect(btn.className).toContain("text-[var(--text-on-brand)]");
 
     const cssText = readFileSync(
       resolve(process.cwd(), "../shared/src/styles/tokens.css"),
       "utf8"
     );
-    const match = cssText.match(/--text-primary:\s*(#[0-9a-fA-F]{6})\s*;/);
-    expect(match).not.toBeNull();
-    expect(wcagContrastRatio("#ffffff", match[1])).toBeGreaterThanOrEqual(4.5);
+    const bgMatch = cssText.match(/--brand-pine:\s*(#[0-9a-fA-F]{6})\s*;/);
+    const fgMatch = cssText.match(/--text-on-brand:\s*(#[0-9a-fA-F]{6})\s*;/);
+    expect(bgMatch).not.toBeNull();
+    expect(fgMatch).not.toBeNull();
+    expect(wcagContrastRatio(fgMatch[1], bgMatch[1])).toBeGreaterThanOrEqual(4.5);
   });
 
   it("preserves sticky-header scroll offset and focus on Guest Feedback validation (F-4)", async () => {

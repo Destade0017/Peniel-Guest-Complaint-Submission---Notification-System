@@ -24,12 +24,16 @@ const TONE_CLASSES = {
     dot: "bg-[var(--semantic-neutral-solid)]",
   },
   amber: {
-    pill: "bg-[var(--accent-amber-tint)] text-[var(--accent-amber-hover)] border-[#e8d2b2]",
-    dot: "bg-[var(--accent-amber)]",
+    pill: "bg-[var(--brand-brass-tint)] text-[var(--brand-brass-ink)] border-[var(--brand-brass-border)]",
+    dot: "bg-[var(--brand-brass)]",
   },
   sage: {
-    pill: "bg-[var(--accent-sage-tint)] text-[var(--accent-sage-ink)] border-[#cbd8cf]",
-    dot: "bg-[var(--accent-sage)]",
+    pill: "bg-[var(--brand-pine-tint)] text-[var(--brand-pine)] border-[var(--brand-pine-border)]",
+    dot: "bg-[var(--brand-pine)]",
+  },
+  pine: {
+    pill: "bg-[var(--brand-pine-tint)] text-[var(--brand-pine)] border-[var(--brand-pine-border)]",
+    dot: "bg-[var(--brand-pine)]",
   },
 };
 
