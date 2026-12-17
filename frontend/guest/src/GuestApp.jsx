@@ -111,7 +111,8 @@ export default function GuestApp() {
           ) : submissionResult ? (
             <ConfirmationCard
               reference={submissionResult.reference}
-              hasTrackingAccess={Boolean(submissionResult.trackingToken)}
+              trackingUrl={submissionResult.trackingUrl}
+              canTrack={Boolean(submissionResult.trackingToken)}
               onTrackNow={() => {
                 setInMemoryTrackingToken(submissionResult.trackingToken || "");
                 navigate("/track");

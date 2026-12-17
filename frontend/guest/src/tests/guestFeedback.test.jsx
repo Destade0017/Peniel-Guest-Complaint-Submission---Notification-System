@@ -56,10 +56,10 @@ describe("Phase 9B-4 — Public Guest Feedback Experience", () => {
     expect(typeof feedbackApi.submitGuestFeedback).toBe("function");
     expect(feedbackApi.fetchStaffFeedback).toBeUndefined();
     expect(feedbackApi.fetchStaffFeedbackDetail).toBeUndefined();
-    expect(typeof feedbackApi.addStaffFeedbackNote).toBe("function");
-    expect(typeof feedbackApi.updateStaffFeedbackStatus).toBe("function");
-    expect(typeof feedbackApi.archiveStaffFeedback).toBe("function");
-    expect(typeof feedbackApi.reopenStaffFeedback).toBe("function");
+    expect(feedbackApi.addStaffFeedbackNote).toBeUndefined();
+    expect(feedbackApi.updateStaffFeedbackStatus).toBeUndefined();
+    expect(feedbackApi.archiveStaffFeedback).toBeUndefined();
+    expect(feedbackApi.reopenStaffFeedback).toBeUndefined();
   });
 
   it("5, 7, 16, 17 & 18. submits anonymous feedback with rating: null, displays reference without unsupported tracking/email claims, and resets on Submit another", async () => {
