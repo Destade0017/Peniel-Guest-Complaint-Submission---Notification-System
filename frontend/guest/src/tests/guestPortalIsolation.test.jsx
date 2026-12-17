@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import GuestApp from "../GuestApp.jsx";
+import { BrandLogo } from "@shared/index.js";
 import { ComplaintForm } from "../components/ComplaintForm.jsx";
 import { FeedbackForm } from "../components/FeedbackForm.jsx";
 import * as guestComplaintsApi from "../api/guestComplaints.js";
@@ -132,5 +133,25 @@ describe("Phase 10B-3 — Independent Guest Portal Isolation & Compliance", () =
     await user.click(screen.getByRole("button", { name: "Submit Feedback" }));
     expect(scrollSpy).toHaveBeenCalledWith({ block: "nearest" });
     expect(document.activeElement).toBe(topicSelect);
+  });
+
+  it("renders the official BrandLogo in GuestPortalHeader with preserved aspect ratio and meaningful alt text", async () => {
+    render(<GuestApp />);
+    const logo = await screen.findByRole("img", { name: "Peniel Serviced Apartments" });
+    expect(logo).toBeInTheDocument();
+    expect(logo.getAttribute("src")).toContain("peniel-logo.png");
+    expect(logo.className).toContain("object-contain");
+    expect(logo.className).toContain("w-auto");
+  });
+
+  it("supports sm, md, and lg sizing on shared BrandLogo", () => {
+    const { rerender } = render(<BrandLogo size="sm" />);
+    expect(screen.getByRole("img", { name: "Peniel Serviced Apartments" }).className).toContain(
+      "h-8"
+    );
+    rerender(<BrandLogo size="lg" alt="Peniel Official Logo" />);
+    const lgLogo = screen.getByRole("img", { name: "Peniel Official Logo" });
+    expect(lgLogo.className).toContain("h-14");
+    expect(lgLogo.className).toContain("object-contain");
   });
 });

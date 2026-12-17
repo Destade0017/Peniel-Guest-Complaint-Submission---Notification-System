@@ -1,3 +1,5 @@
+import { BrandLogo } from "@shared/components/BrandLogo.jsx";
+
 export function GuestPortalHeader({
   activeRoute = "submit",
   onNavigateHome,
@@ -10,14 +12,9 @@ export function GuestPortalHeader({
         <button
           type="button"
           onClick={onNavigateHome}
-          className="flex items-center gap-2.5 text-left cursor-pointer rounded-lg py-1 focus-visible:outline-2"
+          className="flex items-center gap-2.5 text-left cursor-pointer rounded-lg py-0.5 focus-visible:outline-2"
         >
-          <span
-            aria-hidden="true"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--text-primary)] text-[13px] font-semibold tracking-tight text-[var(--bg-canvas)] shadow-[var(--shadow-xs)]"
-          >
-            P
-          </span>
+          <BrandLogo size="md" alt="Peniel Serviced Apartments" />
           <span className="leading-tight">
             <span className="block text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
               Peniel Serviced Apartments
