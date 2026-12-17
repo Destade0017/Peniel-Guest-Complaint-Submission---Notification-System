@@ -2,6 +2,7 @@
   "name": "peniel-complaints-workspace",
   "private": true,
   "scripts": {
+    "dev": "sh -c 'trap \"kill 0\" INT TERM; npm run dev:server & npm run dev:guest & npm run dev:staff & wait'",
     "dev:server": "npm --prefix server run dev",
     "dev:guest": "npm --prefix frontend/guest run dev",
     "dev:staff": "npm --prefix frontend/staff run dev",
