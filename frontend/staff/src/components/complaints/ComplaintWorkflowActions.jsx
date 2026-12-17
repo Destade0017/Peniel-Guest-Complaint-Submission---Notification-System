@@ -1,0 +1,633 @@
+import { useEffect, useState } from "react";
+import {
+  CANONICAL_DEPARTMENT_OPTIONS,
+  formatDepartmentLabel,
+} from "../../pages/StaffDashboardPage.jsx";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  ConfirmDialog,
+  Select,
+  Textarea,
+} from "@shared/components/ui/index.js";
+
+const CANONICAL_KEYS = new Set(CANONICAL_DEPARTMENT_OPTIONS.map((d) => d.value));
+
+export function ComplaintWorkflowActions({
+  complaint,
+  userRole,
+  busyAction,
+  actionFieldErrors = {},
+  onAssign,
+  onReassign,
+  onReject,
+  onStartWork,
+  onSubmitResolution,
+  onApproveResolution,
+  onReturnResolution,
+  onCloseLegacyResolved,
+}) {
+  const isBusy = Boolean(busyAction);
+  const status = complaint.status;
+
+  // Management — Assign
+  const suggestedDefault = CANONICAL_KEYS.has(complaint.suggestedDepartmentKey)
+    ? complaint.suggestedDepartmentKey
+    : "";
+  const [assignDept, setAssignDept] = useState(suggestedDefault);
+  const [assignNote, setAssignNote] = useState("");
+  const [assignErrors, setAssignErrors] = useState({});
+
+  // Management — Reassign
+  const [reassignDept, setReassignDept] = useState("");
+  const [reassignReason, setReassignReason] = useState("");
+  const [reassignErrors, setReassignErrors] = useState({});
+
+  // Management — Reject
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejectErrors, setRejectErrors] = useState({});
+  const [rejectConfirmOpen, setRejectConfirmOpen] = useState(false);
+
+  // Management — Approve / Return Resolution
+  const [reviewNote, setReviewNote] = useState("");
+  const [reviewErrors, setReviewErrors] = useState({});
+  const [approveConfirmOpen, setApproveConfirmOpen] = useState(false);
+
+  // Management — Legacy RESOLVED -> CLOSED
+  const [legacyCloseNote, setLegacyCloseNote] = useState("");
+  const [legacyCloseConfirmOpen, setLegacyCloseConfirmOpen] = useState(false);
+
+  // Department — Submit Resolution
+  const [resolutionSummary, setResolutionSummary] = useState("");
+  const [resolutionErrors, setResolutionErrors] = useState({});
+
+  useEffect(() => {
+    setAssignDept(suggestedDefault);
+  }, [complaint.id, suggestedDefault]);
+
+  // ─── MANAGEMENT ──────────────────────────────────────────────────────────
+  if (userRole === "MANAGEMENT") {
+    if (status === "SUBMITTED") {
+      async function handleAssignSubmit(e) {
+        e.preventDefault();
+        if (isBusy) return;
+        const errs = {};
+        if (!assignDept) errs.departmentKey = "Select a target department.";
+        if (assignNote.trim().length > 1000) {
+          errs.note = "Assignment note must be 1000 characters or fewer.";
+        }
+        if (Object.keys(errs).length > 0) {
+          setAssignErrors(errs);
+          return;
+        }
+        setAssignErrors({});
+        const res = await onAssign({
+          departmentKey: assignDept,
+          note: assignNote.trim() || undefined,
+        });
+        if (res?.ok) {
+          setAssignNote("");
+        }
+      }
+
+      function handleRejectRequest(e) {
+        e.preventDefault();
+        if (isBusy) return;
+        const trimmed = rejectReason.trim();
+        if (!trimmed) {
+          setRejectErrors({ reason: "Rejection reason is required." });
+          return;
+        }
+        if (trimmed.length > 1000) {
+          setRejectErrors({ reason: "Rejection reason must be 1000 characters or fewer." });
+          return;
+        }
+        setRejectErrors({});
+        setRejectConfirmOpen(true);
+      }
+
+      async function confirmReject() {
+        const res = await onReject({ reason: rejectReason.trim() });
+        setRejectConfirmOpen(false);
+        if (res?.ok) {
+          setRejectReason("");
+        }
+      }
+
+      return (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+              <CardTitle>Assign to Department</CardTitle>
+              <CardDescription>
+                Approve departmental assignment and notify the assigned operational team.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-5">
+              <form onSubmit={handleAssignSubmit} noValidate className="space-y-4">
+                <Select
+                  id="assign-department"
+                  label="Target Department"
+                  required
+                  value={assignDept}
+                  disabled={isBusy}
+                  error={assignErrors.departmentKey || actionFieldErrors.departmentKey}
+                  onChange={(e) => {
+                    setAssignDept(e.target.value);
+                    setAssignErrors((prev) => ({ ...prev, departmentKey: undefined }));
+                  }}
+                >
+                  <option value="">Select department...</option>
+                  {CANONICAL_DEPARTMENT_OPTIONS.map((d) => (
+                    <option key={d.value} value={d.value}>
+                      {d.label}
+                    </option>
+                  ))}
+                </Select>
+
+                <Textarea
+                  id="assign-note"
+                  label="Assignment Note (Optional)"
+                  rows={2}
+                  value={assignNote}
+                  disabled={isBusy}
+                  error={assignErrors.note || actionFieldErrors.note}
+                  placeholder="Optional internal guidance for the assigned department..."
+                  onChange={(e) => {
+                    setAssignNote(e.target.value);
+                    setAssignErrors((prev) => ({ ...prev, note: undefined }));
+                  }}
+                />
+
+                <Button
+                  type="submit"
+                  variant="amber"
+                  loading={busyAction === "assign"}
+                  disabled={isBusy}
+                >
+                  Assign Complaint
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+              <CardTitle>Reject Complaint</CardTitle>
+              <CardDescription>
+                Permanently reject this submitted complaint. The internal reason is never shown to
+                guests.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-5">
+              <form onSubmit={handleRejectRequest} noValidate className="space-y-4">
+                <Textarea
+                  id="reject-reason"
+                  label="Internal Rejection Reason"
+                  required
+                  rows={3}
+                  value={rejectReason}
+                  disabled={isBusy}
+                  error={rejectErrors.reason || actionFieldErrors.reason}
+                  placeholder="State why this complaint is being rejected..."
+                  onChange={(e) => {
+                    setRejectReason(e.target.value);
+                    setRejectErrors({});
+                  }}
+                />
+
+                <Button
+                  type="submit"
+                  variant="danger"
+                  loading={busyAction === "reject"}
+                  disabled={isBusy}
+                >
+                  Reject Complaint
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <ConfirmDialog
+            open={rejectConfirmOpen}
+            onClose={() => setRejectConfirmOpen(false)}
+            onConfirm={confirmReject}
+            title="Reject this complaint?"
+            description="Rejected complaints are terminal and cannot be reopened. The rejection reason remains internal and is never exposed to the guest."
+            confirmLabel="Confirm Rejection"
+            confirmVariant="danger"
+            loading={busyAction === "reject"}
+          />
+        </div>
+      );
+    }
+
+    if (status === "ASSIGNED" || status === "IN_PROGRESS") {
+      const hasExistingResolutions =
+        Array.isArray(complaint.resolutions) && complaint.resolutions.length > 0;
+
+      if (hasExistingResolutions) {
+        return (
+          <Alert tone="info" title="Reassignment unavailable">
+            This complaint already has resolution records and cannot be reassigned.
+          </Alert>
+        );
+      }
+
+      const targetOptions = CANONICAL_DEPARTMENT_OPTIONS.filter(
+        (d) => d.value !== complaint.departmentKey
+      );
+
+      async function handleReassignSubmit(e) {
+        e.preventDefault();
+        if (isBusy) return;
+        const errs = {};
+        if (!reassignDept) errs.departmentKey = "Select a different department.";
+        if (!reassignReason.trim()) {
+          errs.reason = "Reassignment reason is required.";
+        } else if (reassignReason.trim().length > 1000) {
+          errs.reason = "Reassignment reason must be 1000 characters or fewer.";
+        }
+        if (Object.keys(errs).length > 0) {
+          setReassignErrors(errs);
+          return;
+        }
+        setReassignErrors({});
+        const res = await onReassign({
+          departmentKey: reassignDept,
+          reason: reassignReason.trim(),
+        });
+        if (res?.ok) {
+          setReassignDept("");
+          setReassignReason("");
+        }
+      }
+
+      return (
+        <Card>
+          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+            <CardTitle>Reassign Department</CardTitle>
+            <CardDescription>
+              Currently assigned to{" "}
+              <strong className="font-medium text-[var(--text-primary)]">
+                {formatDepartmentLabel(complaint.departmentKey)}
+              </strong>
+              . Reassigning transfers ownership and resets the status to Assigned.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-5">
+            <form onSubmit={handleReassignSubmit} noValidate className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Select
+                  id="reassign-department"
+                  label="New Department"
+                  required
+                  value={reassignDept}
+                  disabled={isBusy}
+                  error={reassignErrors.departmentKey || actionFieldErrors.departmentKey}
+                  onChange={(e) => {
+                    setReassignDept(e.target.value);
+                    setReassignErrors((prev) => ({ ...prev, departmentKey: undefined }));
+                  }}
+                >
+                  <option value="">Select department...</option>
+                  {targetOptions.map((d) => (
+                    <option key={d.value} value={d.value}>
+                      {d.label}
+                    </option>
+                  ))}
+                </Select>
+
+                <Textarea
+                  id="reassign-reason"
+                  label="Reassignment Reason"
+                  required
+                  rows={2}
+                  value={reassignReason}
+                  disabled={isBusy}
+                  error={reassignErrors.reason || actionFieldErrors.reason}
+                  placeholder="Explain why ownership is being transferred..."
+                  onChange={(e) => {
+                    setReassignReason(e.target.value);
+                    setReassignErrors((prev) => ({ ...prev, reason: undefined }));
+                  }}
+                />
+              </div>
+
+              <Button
+                type="submit"
+                variant="amber"
+                loading={busyAction === "reassign"}
+                disabled={isBusy}
+              >
+                Reassign Complaint
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    if (status === "RESOLUTION_SUBMITTED") {
+      const pendingResolution = (complaint.resolutions || []).find((r) => r.status === "PENDING");
+
+      async function confirmApprove() {
+        const res = await onApproveResolution({
+          reviewNote: reviewNote.trim() || undefined,
+        });
+        setApproveConfirmOpen(false);
+        if (res?.ok) {
+          setReviewNote("");
+          setReviewErrors({});
+        }
+      }
+
+      async function handleReturnClick() {
+        if (isBusy) return;
+        const trimmed = reviewNote.trim();
+        if (!trimmed) {
+          setReviewErrors({ reviewNote: "Review note is required when returning a resolution." });
+          return;
+        }
+        if (trimmed.length > 1000) {
+          setReviewErrors({ reviewNote: "Review note must be 1000 characters or fewer." });
+          return;
+        }
+        setReviewErrors({});
+        const res = await onReturnResolution({ reviewNote: trimmed });
+        if (res?.ok) {
+          setReviewNote("");
+        }
+      }
+
+      return (
+        <Card>
+          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle>Review Proposed Resolution</CardTitle>
+              <Badge tone="warning">Pending Management Review</Badge>
+            </div>
+            <CardDescription>
+              Approve to permanently close this complaint, or return it to the assigned department
+              for further work.
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="pt-5 space-y-4">
+            {pendingResolution && (
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 p-4 space-y-1.5">
+                <p className="text-xs font-medium text-[var(--text-muted)]">
+                  Submitted by {pendingResolution.submittedByLabel || "Assigned Department"}
+                </p>
+                <p className="text-[14px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap">
+                  {pendingResolution.summary}
+                </p>
+              </div>
+            )}
+
+            <Textarea
+              id="resolution-review-note"
+              label="Management Review Note"
+              rows={3}
+              value={reviewNote}
+              disabled={isBusy}
+              hint="Optional when approving; required when returning a resolution for revision."
+              error={reviewErrors.reviewNote || actionFieldErrors.reviewNote}
+              placeholder="Add approval remarks or explain what needs to be revised..."
+              onChange={(e) => {
+                setReviewNote(e.target.value);
+                setReviewErrors({});
+              }}
+            />
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="amber"
+                loading={busyAction === "approve"}
+                disabled={isBusy}
+                onClick={() => setApproveConfirmOpen(true)}
+              >
+                Approve &amp; Close Complaint
+              </Button>
+              <Button
+                variant="secondary"
+                loading={busyAction === "return"}
+                disabled={isBusy}
+                onClick={handleReturnClick}
+              >
+                Return Resolution
+              </Button>
+            </div>
+          </CardContent>
+
+          <ConfirmDialog
+            open={approveConfirmOpen}
+            onClose={() => setApproveConfirmOpen(false)}
+            onConfirm={confirmApprove}
+            title="Approve resolution and close complaint?"
+            description="Closing a complaint is permanent and cannot be reopened. The approved resolution will be recorded on the complaint."
+            confirmLabel="Approve & Close"
+            confirmVariant="amber"
+            loading={busyAction === "approve"}
+          />
+        </Card>
+      );
+    }
+
+    if (status === "RESOLVED") {
+      const isLegacyEligible =
+        (complaint.assignments || []).length === 0 && (complaint.resolutions || []).length === 0;
+
+      if (!isLegacyEligible) {
+        return (
+          <Alert tone="warning" title="Legacy Resolved Record">
+            This record is not eligible for legacy direct closure because v2 assignment or
+            resolution history exists.
+          </Alert>
+        );
+      }
+
+      async function confirmLegacyClose() {
+        const res = await onCloseLegacyResolved({
+          note: legacyCloseNote.trim() || undefined,
+        });
+        setLegacyCloseConfirmOpen(false);
+        if (res?.ok) {
+          setLegacyCloseNote("");
+        }
+      }
+
+      return (
+        <Card>
+          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+            <CardTitle>Close Historical Legacy Resolved Complaint</CardTitle>
+            <CardDescription>
+              Verified pre-v2 resolved record with no v2 assignments or resolution proposals.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-5 space-y-4">
+            <Textarea
+              id="legacy-close-note"
+              label="Closure Note (Optional)"
+              rows={2}
+              value={legacyCloseNote}
+              disabled={isBusy}
+              error={actionFieldErrors.note}
+              placeholder="Optional closure note for audit history..."
+              onChange={(e) => setLegacyCloseNote(e.target.value)}
+            />
+            <Button
+              variant="amber"
+              loading={busyAction === "legacy-close"}
+              disabled={isBusy}
+              onClick={() => setLegacyCloseConfirmOpen(true)}
+            >
+              Close Legacy Complaint
+            </Button>
+          </CardContent>
+
+          <ConfirmDialog
+            open={legacyCloseConfirmOpen}
+            onClose={() => setLegacyCloseConfirmOpen(false)}
+            onConfirm={confirmLegacyClose}
+            title="Close historical resolved complaint?"
+            description="This permanently moves the historical RESOLVED complaint to CLOSED and cannot be undone."
+            confirmLabel="Confirm Closure"
+            confirmVariant="amber"
+            loading={busyAction === "legacy-close"}
+          />
+        </Card>
+      );
+    }
+
+    return (
+      <Alert tone="info" title={`Complaint ${status === "CLOSED" ? "Closed" : "Rejected"}`}>
+        This complaint is in a terminal state and cannot be reopened. Management and Front Desk may
+        still add internal notes below.
+      </Alert>
+    );
+  }
+
+  // ─── DEPARTMENT ──────────────────────────────────────────────────────────
+  if (userRole === "DEPARTMENT") {
+    if (status === "ASSIGNED") {
+      return (
+        <Card>
+          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+            <CardTitle>Department Action</CardTitle>
+            <CardDescription>
+              Acknowledge assignment and begin working on this complaint.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-5">
+            <Button
+              variant="amber"
+              loading={busyAction === "start-work"}
+              disabled={isBusy}
+              onClick={() => onStartWork()}
+            >
+              Start Work
+            </Button>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    if (status === "IN_PROGRESS") {
+      async function handleResolutionSubmit(e) {
+        e.preventDefault();
+        if (isBusy) return;
+        const trimmed = resolutionSummary.trim();
+        if (trimmed.length < 5) {
+          setResolutionErrors({
+            summary: "Resolution summary must be at least 5 characters.",
+          });
+          return;
+        }
+        if (trimmed.length > 2000) {
+          setResolutionErrors({
+            summary: "Resolution summary must be 2000 characters or fewer.",
+          });
+          return;
+        }
+        setResolutionErrors({});
+        const res = await onSubmitResolution({ summary: trimmed });
+        if (res?.ok) {
+          setResolutionSummary("");
+        }
+      }
+
+      return (
+        <Card>
+          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+            <CardTitle>Submit Proposed Resolution</CardTitle>
+            <CardDescription>
+              Describe the actions taken to resolve the issue. Management will review before closing
+              the complaint.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-5">
+            <form onSubmit={handleResolutionSubmit} noValidate className="space-y-4">
+              <Textarea
+                id="department-resolution-summary"
+                label="Resolution Summary"
+                required
+                rows={4}
+                value={resolutionSummary}
+                disabled={isBusy}
+                hint="5 to 2000 characters."
+                error={
+                  resolutionErrors.summary ||
+                  actionFieldErrors.summary ||
+                  actionFieldErrors.resolutionSummary
+                }
+                placeholder="Describe what was inspected, repaired, or resolved..."
+                onChange={(e) => {
+                  setResolutionSummary(e.target.value);
+                  setResolutionErrors({});
+                }}
+              />
+              <Button
+                type="submit"
+                variant="amber"
+                loading={busyAction === "submit-resolution"}
+                disabled={isBusy}
+              >
+                Submit Resolution for Review
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    if (status === "RESOLUTION_SUBMITTED") {
+      return (
+        <Alert tone="info" title="Resolution awaiting Management review">
+          Your proposed resolution has been submitted. Management will either approve and close the
+          complaint or return it with feedback.
+        </Alert>
+      );
+    }
+
+    return (
+      <Alert tone="info" title="Complaint is read-only">
+        No department workflow actions are available for this complaint status.
+      </Alert>
+    );
+  }
+
+  // ─── FRONT DESK ──────────────────────────────────────────────────────────
+  return (
+    <Alert tone="info" title="Front Desk View">
+      Management oversees assignment, rejection, and closure decisions. You can record internal
+      notes or guest-visible updates below.
+    </Alert>
+  );
+}
