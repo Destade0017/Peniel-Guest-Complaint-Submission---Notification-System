@@ -1,7 +1,10 @@
 import { useId } from "react";
 
 const BASE_CONTROL_CLASSES =
-  "w-full rounded-[10px] bg-[var(--bg-elevated)] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] text-base sm:text-[15px] leading-snug border transition-[border-color,box-shadow,background-color] duration-[var(--duration-fast)] ease-[var(--ease-out)] read-only:bg-[var(--bg-subtle)]/65 read-only:text-[var(--text-secondary)] read-only:border-[var(--border-hairline)] read-only:cursor-default disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-disabled)] disabled:border-[var(--border-hairline)] disabled:cursor-not-allowed";
+  "w-full rounded-[10px] bg-[var(--bg-elevated)] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] text-base sm:text-[15px] leading-snug border transition-[border-color,box-shadow,background-color] duration-[var(--duration-fast)] ease-[var(--ease-out)] disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-disabled)] disabled:border-[var(--border-hairline)] disabled:cursor-not-allowed";
+
+const READONLY_CLASSES =
+  "read-only:bg-[var(--bg-subtle)]/65 read-only:text-[var(--text-secondary)] read-only:border-[var(--border-hairline)] read-only:cursor-default";
 
 const NORMAL_BORDER =
   "border-[var(--border-control)] hover:border-[var(--border-control-hover)] focus:border-[var(--border-focus)] focus:outline-none focus:ring-3 focus:ring-[var(--brand-pine)]/18";
@@ -68,6 +71,7 @@ export function Input({
           aria-describedby={describedBy}
           className={[
             BASE_CONTROL_CLASSES,
+            READONLY_CLASSES,
             "min-h-[42px] px-3.5 py-2",
             error ? ERROR_BORDER : NORMAL_BORDER,
             className,
@@ -107,6 +111,7 @@ export function Textarea({
           aria-describedby={describedBy}
           className={[
             BASE_CONTROL_CLASSES,
+            READONLY_CLASSES,
             "px-3.5 py-2.5 resize-y",
             error ? ERROR_BORDER : NORMAL_BORDER,
             className,
