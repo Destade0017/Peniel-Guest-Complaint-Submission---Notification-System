@@ -9,6 +9,7 @@ import {
   CardContent,
   EmptyState,
   Select,
+  Skeleton,
   TableSkeleton,
 } from "@shared/components/ui/index.js";
 
@@ -74,6 +75,47 @@ function formatRoomAndBlock(roomNumber, block) {
   const blockLabel = formatBlockLabel(block);
   if (blockLabel) parts.push(`${blockLabel} Block`);
   return parts.join(" · ");
+}
+
+const OPEN_COMPLAINT_STATUSES = new Set([
+  "SUBMITTED",
+  "ASSIGNED",
+  "IN_PROGRESS",
+  "RESOLUTION_SUBMITTED",
+]);
+
+function SummaryStatCard({ label, value, caption, tone = "neutral" }) {
+  const toneClasses =
+    tone === "error"
+      ? "border-[var(--semantic-error-border)] bg-[var(--semantic-error-bg)]/55"
+      : tone === "warning"
+        ? "border-[var(--brand-brass-border)] bg-[var(--brand-brass-tint)]/60"
+        : tone === "pine"
+          ? "border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)]/55"
+          : "border-[var(--border-hairline)] bg-[var(--bg-elevated)]";
+
+  const valueColor =
+    tone === "error"
+      ? "text-[var(--semantic-error-text)]"
+      : tone === "warning"
+        ? "text-[var(--brand-brass-ink)]"
+        : tone === "pine"
+          ? "text-[var(--brand-pine)]"
+          : "text-[var(--text-primary)]";
+
+  return (
+    <div
+      className={`min-w-0 rounded-xl border px-4 py-3.5 shadow-[var(--shadow-xs)] transition-colors ${toneClasses}`}
+    >
+      <p className="truncate text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+        {label}
+      </p>
+      <p className={`mt-1.5 font-mono text-2xl font-semibold tracking-tight tabular-nums ${valueColor}`}>
+        {value}
+      </p>
+      <p className="mt-1 truncate text-xs text-[var(--text-secondary)]">{caption}</p>
+    </div>
+  );
 }
 
 export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout }) {
@@ -185,16 +227,92 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
         ? "Track all guest complaints and coordinate timely guest communication."
         : `Complaints currently assigned to ${formatDepartmentLabel(user?.departmentKey)}.`;
 
+  const isMultiPage = pagination.totalPages > 1;
+  const openCount = complaints.filter((c) => OPEN_COMPLAINT_STATUSES.has(c.status)).length;
+  const awaitingUpdateCount = canSeeGuestContact
+    ? complaints.filter((c) => Boolean(c.awaitingGuestCommunication)).length
+    : 0;
+  const escalatedCount = canSeeGuestContact
+    ? complaints.filter((c) => Boolean(c.escalationRequestedAt && !c.escalationAcknowledgedAt))
+        .length
+    : 0;
+  const inProgressCount = complaints.filter((c) => c.status === "IN_PROGRESS").length;
+  const resolutionReviewCount = complaints.filter(
+    (c) => c.status === "RESOLUTION_SUBMITTED"
+  ).length;
+
+  const totalScopeCaption = hasActiveFilters
+    ? "Matching active filters"
+    : user?.role === "MANAGEMENT"
+      ? "Across all departments"
+      : user?.role === "FRONT_DESK"
+        ? "Property-wide queue"
+        : `Assigned to ${formatDepartmentLabel(user?.departmentKey)}`;
+
+  const summaryCards = canSeeGuestContact
+    ? [
+        {
+          label: hasActiveFilters ? "Matching Queue" : "Total Complaints",
+          value: pagination.total,
+          caption: totalScopeCaption,
+          tone: "neutral",
+        },
+        {
+          label: "Active Queue",
+          value: openCount,
+          caption: isMultiPage ? "Open on this page" : "Open & awaiting closure",
+          tone: openCount > 0 ? "pine" : "neutral",
+        },
+        {
+          label: "Awaiting Update",
+          value: awaitingUpdateCount,
+          caption: isMultiPage ? "Guest follow-up (this page)" : "Pending guest follow-up",
+          tone: awaitingUpdateCount > 0 ? "warning" : "neutral",
+        },
+        {
+          label: "Escalated",
+          value: escalatedCount,
+          caption: isMultiPage ? "Unacknowledged (this page)" : "Requires attention",
+          tone: escalatedCount > 0 ? "error" : "neutral",
+        },
+      ]
+    : [
+        {
+          label: hasActiveFilters ? "Matching Queue" : "Assigned Total",
+          value: pagination.total,
+          caption: totalScopeCaption,
+          tone: "neutral",
+        },
+        {
+          label: "Active Queue",
+          value: openCount,
+          caption: isMultiPage ? "Open on this page" : "Open in department",
+          tone: openCount > 0 ? "pine" : "neutral",
+        },
+        {
+          label: "In Progress",
+          value: inProgressCount,
+          caption: isMultiPage ? "Active work (this page)" : "Currently being worked",
+          tone: "neutral",
+        },
+        {
+          label: "Resolution Review",
+          value: resolutionReviewCount,
+          caption: isMultiPage ? "Pending approval (this page)" : "Awaiting management review",
+          tone: resolutionReviewCount > 0 ? "warning" : "neutral",
+        },
+      ];
+
   return (
     <section aria-labelledby="complaints-dashboard-heading" className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-[var(--accent-amber-ink)] uppercase">
-            Complaints Queue
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-[var(--brand-brass-ink)] uppercase">
+            Operational Overview
           </p>
           <h1
             id="complaints-dashboard-heading"
-            className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)]"
+            className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[28px]"
           >
             Guest Complaints
           </h1>
@@ -202,13 +320,46 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
         </div>
 
         {!loading && !error && (
-          <p className="text-xs font-medium text-[var(--text-muted)]">
-            {pagination.total} {pagination.total === 1 ? "complaint" : "complaints"}
-          </p>
+          <div className="flex items-center gap-2 self-start sm:self-end">
+            <span className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-xs)] tabular-nums">
+              {pagination.total} {pagination.total === 1 ? "complaint" : "complaints"}
+            </span>
+          </div>
         )}
       </div>
 
-      <Card>
+      {/* Role-aware operational workload summary (strictly derived from authorized backend payload) */}
+      {!error && (
+        <div
+          role="region"
+          aria-label="Complaints overview summary"
+          className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:gap-4 lg:grid-cols-4"
+        >
+          {loading
+            ? Array.from({ length: 4 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)]"
+                  aria-hidden="true"
+                >
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="mt-2.5 h-7 w-12" />
+                  <Skeleton className="mt-2 h-3 w-32" />
+                </div>
+              ))
+            : summaryCards.map((card) => (
+                <SummaryStatCard
+                  key={card.label}
+                  label={card.label}
+                  value={card.value}
+                  caption={card.caption}
+                  tone={card.tone}
+                />
+              ))}
+        </div>
+      )}
+
+      <Card className="rounded-xl">
         <CardContent className="pt-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
             <Select
@@ -301,30 +452,32 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
       {loading ? (
         <TableSkeleton rows={5} columns={5} />
       ) : complaints.length === 0 ? (
-        <EmptyState
-          title="No complaints found"
-          description={
-            hasActiveFilters
-              ? "No complaints match the currently selected status or department filters."
-              : user?.role === "DEPARTMENT"
-                ? "There are currently no complaints assigned to your department."
-                : "Submitted guest complaints will appear here."
-          }
-          action={
-            hasActiveFilters ? (
-              <Button variant="secondary" size="sm" onClick={handleClearFilters}>
-                Clear Filters
-              </Button>
-            ) : undefined
-          }
-        />
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
+          <EmptyState
+            title="No complaints found"
+            description={
+              hasActiveFilters
+                ? "No complaints match the currently selected status or department filters."
+                : user?.role === "DEPARTMENT"
+                  ? "There are currently no complaints assigned to your department."
+                  : "Submitted guest complaints will appear here."
+            }
+            action={
+              hasActiveFilters ? (
+                <Button variant="secondary" size="sm" onClick={handleClearFilters}>
+                  Clear Filters
+                </Button>
+              ) : undefined
+            }
+          />
+        </div>
       ) : (
         <div className="space-y-4">
           {/* Desktop / Tablet structured table */}
-          <div className="hidden md:block overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
+          <div className="hidden md:block overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[11px] font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
+                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
                   <th scope="col" className="px-5 py-3.5">
                     Reference &amp; Subject
                   </th>
@@ -378,11 +531,11 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                               </Badge>
                             )}
                           </div>
-                          <p className="mt-1 font-medium text-[var(--text-primary)] group-hover:text-[var(--accent-amber-ink)] transition-colors">
+                          <p className="mt-1 font-medium text-[var(--text-primary)] group-hover:text-[var(--brand-pine)] transition-colors">
                             {c.subject}
                           </p>
                           {c.categoryLabel && (
-                            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                            <p className="mt-0.5 text-xs text-[var(--text-tertiary)]">
                               {c.categoryLabel}
                             </p>
                           )}
@@ -399,7 +552,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                           </p>
                         )}
                         {canSeeGuestContact && !c.anonymisedAt && (c.email || c.phone) && (
-                          <p className="mt-1 text-xs text-[var(--text-muted)]">
+                          <p className="mt-1 text-xs text-[var(--text-tertiary)]">
                             {[c.email, c.phone].filter(Boolean).join(" · ")}
                           </p>
                         )}
@@ -441,7 +594,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                   key={c.id}
                   type="button"
                   onClick={() => onSelectComplaint(c.id)}
-                  className="block w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-4 text-left shadow-[var(--shadow-xs)] transition-colors hover:bg-[var(--bg-subtle)]/50 cursor-pointer"
+                  className="block w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-4 text-left shadow-[var(--shadow-xs)] transition-colors hover:bg-[var(--bg-subtle)]/50 cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
@@ -491,7 +644,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
           {/* Server-driven pagination */}
           <nav
             aria-label="Complaints pagination"
-            className="flex flex-col gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 shadow-[var(--shadow-xs)] sm:flex-row sm:items-center sm:justify-between"
           >
             <p className="text-xs font-medium text-[var(--text-secondary)]">
               Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)

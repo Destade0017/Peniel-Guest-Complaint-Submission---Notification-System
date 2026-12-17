@@ -486,4 +486,61 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
       fetchSpy.mock.calls.filter(([u]) => String(u).includes("/api/v1/staff/complaints"))
     ).toHaveLength(0);
   });
+
+  it("renders role-aware operational summary cards for Management using only backend-provided values and hides escalation/communication cards for Department users", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({
+        data: SAMPLE_COMPLAINTS,
+        pagination: { page: 1, pageSize: 20, total: 42, totalPages: 3 },
+      })
+    );
+
+    const { unmount } = render(
+      <StaffDashboardPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        onSelectComplaint={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findAllByText("PNL-20261216-AAA101")).not.toHaveLength(0);
+    const mgmtSummary = screen.getByRole("region", { name: "Complaints overview summary" });
+    expect(within(mgmtSummary).getByText("Total Complaints")).toBeInTheDocument();
+    expect(within(mgmtSummary).getByText("42")).toBeInTheDocument();
+    expect(within(mgmtSummary).getByText("Active Queue")).toBeInTheDocument();
+    expect(within(mgmtSummary).getByText("Awaiting Update")).toBeInTheDocument();
+    expect(within(mgmtSummary).getByText("Escalated")).toBeInTheDocument();
+    // Multi-page honesty captions
+    expect(within(mgmtSummary).getByText("Open on this page")).toBeInTheDocument();
+    expect(within(mgmtSummary).getByText("Guest follow-up (this page)")).toBeInTheDocument();
+    expect(within(mgmtSummary).getByText("Unacknowledged (this page)")).toBeInTheDocument();
+
+    unmount();
+
+    // Department user sees department-scoped summary cards and NEVER sees Awaiting Update or Escalated
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({
+        data: [SAMPLE_COMPLAINTS[0]],
+        pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+      })
+    );
+
+    render(
+      <StaffDashboardPage
+        token="dept-jwt"
+        user={DEPT_USER}
+        onSelectComplaint={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findAllByText("PNL-20261216-AAA101")).not.toHaveLength(0);
+    const deptSummary = screen.getByRole("region", { name: "Complaints overview summary" });
+    expect(within(deptSummary).getByText("Assigned Total")).toBeInTheDocument();
+    expect(within(deptSummary).getByText("In Progress")).toBeInTheDocument();
+    expect(within(deptSummary).getByText("Resolution Review")).toBeInTheDocument();
+    expect(within(deptSummary).queryByText("Awaiting Update")).not.toBeInTheDocument();
+    expect(within(deptSummary).queryByText("Escalated")).not.toBeInTheDocument();
+  });
 });
