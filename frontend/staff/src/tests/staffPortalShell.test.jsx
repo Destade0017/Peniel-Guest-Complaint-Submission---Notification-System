@@ -349,4 +349,59 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     expect(screen.queryByText("Guest Complaint Submission")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Guest Portal/i })).not.toBeInTheDocument();
   });
+
+  it("Phase 3B: opens the responsive modal navigation drawer, traps/restores focus on Escape, locks body scroll, and closes on navigation", async () => {
+    const user = userEvent.setup();
+    const onNavigateFeedback = vi.fn();
+    const onLogout = vi.fn();
+
+    render(
+      <StaffPortalHeader
+        user={MGMT_USER}
+        activeSection="complaints"
+        onNavigateComplaints={vi.fn()}
+        onNavigateFeedback={onNavigateFeedback}
+        onNavigateAccounts={vi.fn()}
+        onNavigateNotifications={vi.fn()}
+        onNavigateChangePassword={vi.fn()}
+        onLogout={onLogout}
+      />
+    );
+
+    // Desktop sidebar landmark present
+    expect(screen.getByRole("complementary", { name: "Staff workspace sidebar" })).toBeInTheDocument();
+
+    // Open mobile/tablet modal drawer
+    const menuTrigger = screen.getByRole("button", { name: "Open navigation menu" });
+    expect(menuTrigger).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(menuTrigger);
+    expect(menuTrigger).toHaveAttribute("aria-expanded", "true");
+    expect(document.body.style.overflow).toBe("hidden");
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    const mobileNav = within(dialog).getByRole("navigation", { name: "Mobile staff navigation" });
+    expect(within(mobileNav).getByRole("button", { name: "Complaints" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(within(mobileNav).getByRole("button", { name: "Accounts" })).toBeInTheDocument();
+    expect(within(mobileNav).getByRole("button", { name: "Notifications" })).toBeInTheDocument();
+
+    // Escape closes drawer, restores body scroll and returns focus to menu trigger
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.style.overflow).not.toBe("hidden");
+    expect(menuTrigger).toHaveFocus();
+
+    // Re-open and navigate -> invokes callback and closes drawer
+    await user.click(menuTrigger);
+    const mobileNav2 = within(screen.getByRole("dialog")).getByRole("navigation", {
+      name: "Mobile staff navigation",
+    });
+    await user.click(within(mobileNav2).getByRole("button", { name: "Feedback" }));
+    expect(onNavigateFeedback).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });

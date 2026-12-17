@@ -322,11 +322,12 @@ export default function StaffApp() {
         />
       )}
 
-      <div
-        className={`mx-auto w-full px-4 py-8 sm:px-6 ${
-          showStaffShell ? "max-w-6xl sm:py-10" : "max-w-xl sm:py-16"
-        }`}
-      >
+      <div className={showStaffShell ? "lg:pl-60" : ""}>
+        <div
+          className={`mx-auto w-full px-4 py-8 sm:px-6 ${
+            showStaffShell ? "max-w-6xl lg:px-8 lg:py-8" : "max-w-xl sm:py-16"
+          }`}
+        >
         {!showStaffShell && (
           <div className="mb-8 flex flex-col items-center text-center">
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3 shadow-[var(--shadow-xs)]">
@@ -477,9 +478,10 @@ export default function StaffApp() {
           )}
         </main>
 
-        <footer className="mt-10 text-center text-xs text-[var(--text-muted)]">
+        <footer className="mt-10 text-center text-xs text-[var(--text-tertiary)]">
           &copy; {new Date().getFullYear()} Peniel Serviced Apartments
         </footer>
+        </div>
       </div>
     </div>
   );

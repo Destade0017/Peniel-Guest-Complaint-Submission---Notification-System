@@ -1,11 +1,48 @@
 import { useEffect, useRef, useState } from "react";
-import { Badge, BrandLogo } from "@shared/index.js";
+import { Badge, BrandLogo, Drawer } from "@shared/index.js";
 
 const ROLE_DISPLAY = Object.freeze({
   MANAGEMENT: { label: "Management", tone: "amber" },
-  FRONT_DESK: { label: "Front Desk", tone: "sage" },
+  FRONT_DESK: { label: "Front Desk", tone: "pine" },
   DEPARTMENT: { label: "Department", tone: "info" },
 });
+
+const SECTION_TITLES = Object.freeze({
+  complaints: "Complaints",
+  feedback: "Feedback",
+  accounts: "Staff Accounts",
+  notifications: "Notifications",
+  account: "Account Security",
+});
+
+function NavIcon({ kind }) {
+  if (kind === "complaints") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} className="h-4 w-4 shrink-0">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M4.75 4.75h10.5a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5H8l-3.25 2.5v-2.5h0a1.5 1.5 0 0 1-1.5-1.5v-7.5a1.5 1.5 0 0 1 1.5-1.5Z" />
+      </svg>
+    );
+  }
+  if (kind === "feedback") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} className="h-4 w-4 shrink-0">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M10 3.25l1.95 3.95 4.35.63-3.15 3.07.74 4.35L10 13.2l-3.89 2.05.74-4.35-3.15-3.07 4.35-.63L10 3.25Z" />
+      </svg>
+    );
+  }
+  if (kind === "accounts") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} className="h-4 w-4 shrink-0">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 16.25v-1a3.25 3.25 0 0 0-3.25-3.25h-4a3.25 3.25 0 0 0-3.25 3.25v1M8.25 8.75a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm8.75 7.5v-1a3 3 0 0 0-2.25-2.9M12.75 3.9a2.5 2.5 0 0 1 0 4.7" />
+      </svg>
+    );
+  }
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} className="h-4 w-4 shrink-0">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M10 3.25a4.5 4.5 0 0 0-4.5 4.5v2.45c0 .7-.26 1.38-.73 1.9l-.77.85h12l-.77-.85a2.85 2.85 0 0 1-.73-1.9V7.75a4.5 4.5 0 0 0-4.5-4.5Zm-1.75 12.25a1.75 1.75 0 0 0 3.5 0" />
+    </svg>
+  );
+}
 
 export function StaffPortalHeader({
   user,
@@ -18,15 +55,16 @@ export function StaffPortalHeader({
   onLogout,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const headerRef = useRef(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const menuRef = useRef(null);
-  const mobileToggleRef = useRef(null);
+  const menuTriggerRef = useRef(null);
+
   const isManagement = user?.role === "MANAGEMENT";
   const roleMeta = ROLE_DISPLAY[user?.role] || {
     label: user?.role || "Staff",
     tone: "neutral",
   };
+  const sectionTitle = SECTION_TITLES[activeSection] || "Operations";
 
   const navItems = [
     { key: "complaints", label: "Complaints", onClick: onNavigateComplaints },
@@ -40,24 +78,18 @@ export function StaffPortalHeader({
   ];
 
   useEffect(() => {
-    if (!menuOpen && !mobileMenuOpen) return undefined;
+    if (!menuOpen) return undefined;
 
     function handleKeyDown(event) {
       if (event.key === "Escape") {
-        if (menuOpen) setMenuOpen(false);
-        if (mobileMenuOpen) {
-          setMobileMenuOpen(false);
-          mobileToggleRef.current?.focus();
-        }
+        setMenuOpen(false);
+        menuTriggerRef.current?.focus();
       }
     }
 
     function handlePointerDown(event) {
-      if (menuOpen && menuRef.current && !menuRef.current.contains(event.target)) {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
         setMenuOpen(false);
-      }
-      if (mobileMenuOpen && headerRef.current && !headerRef.current.contains(event.target)) {
-        setMobileMenuOpen(false);
       }
     }
 
@@ -67,81 +99,89 @@ export function StaffPortalHeader({
       document.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("mousedown", handlePointerDown);
     };
-  }, [menuOpen, mobileMenuOpen]);
+  }, [menuOpen]);
 
-  function handleMobileNavigate(callback) {
-    setMobileMenuOpen(false);
+  function handleDrawerNavigate(callback) {
+    setDrawerOpen(false);
     callback?.();
   }
 
   return (
-    <header ref={headerRef} className="sticky top-0 z-30 glass-nav">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 md:py-3">
-        <div className="flex min-w-0 items-center gap-3">
+    <>
+      {/* Persistent Desktop Left Sidebar (>= 1024px, 240px wide) */}
+      <aside
+        aria-label="Staff workspace sidebar"
+        className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-60 lg:flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-sidebar)]"
+      >
+        {/* Brand lockup on clean neutral surface */}
+        <div className="flex h-16 shrink-0 items-center border-b border-[var(--border-hairline)] px-4">
           <button
             type="button"
-            onClick={() => handleMobileNavigate(onNavigateComplaints)}
-            className="flex min-w-0 items-center gap-2.5 text-left cursor-pointer rounded-lg py-0.5"
+            onClick={onNavigateComplaints}
+            className="flex min-w-0 items-center gap-2.5 rounded-lg py-0.5 text-left cursor-pointer focus-visible:outline-2"
           >
             <BrandLogo size="sm" alt="Peniel Serviced Apartments" />
-            <span className="min-w-0 leading-tight">
-              <span className="block truncate text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-                Peniel Staff Portal
-              </span>
-              <span className="block truncate text-[11px] font-medium text-[var(--text-muted)]">
-                Operations &amp; Guest Care
-              </span>
-            </span>
           </button>
         </div>
 
-        {/* Desktop navigation (>= 768px) */}
-        <nav
-          aria-label="Staff portal navigation"
-          className="hidden md:flex flex-wrap items-center gap-1.5 lg:gap-2"
-        >
-          {navItems.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              aria-current={activeSection === item.key ? "page" : undefined}
-              onClick={item.onClick}
-              className={[
-                "min-h-9 rounded-[10px] px-3 py-1.5 text-[13px] font-medium cursor-pointer transition-[background-color,color] duration-150 ease-[var(--ease-out)]",
-                activeSection === item.key
-                  ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)] ring-1 ring-[var(--border-hairline)]"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
-              ].join(" ")}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
+        {/* Role-aware primary navigation */}
+        <div className="flex-1 overflow-y-auto px-3 py-4">
+          <p className="mb-2 px-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+            Workspace
+          </p>
+          <nav aria-label="Staff portal navigation" className="space-y-1">
+            {navItems.map((item) => {
+              const isActive = activeSection === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={item.onClick}
+                  className={[
+                    "group flex min-h-10 w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13px] cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)] ease-[var(--ease-out)]",
+                    isActive
+                      ? "bg-[var(--bg-sidebar-selected)] font-semibold text-[var(--brand-pine)] ring-1 ring-[var(--brand-pine-border)]/80"
+                      : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-sidebar-hover)] hover:text-[var(--text-primary)]",
+                  ].join(" ")}
+                >
+                  <NavIcon kind={item.key} />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
 
-        {/* Desktop account menu (>= 768px) */}
-        <div ref={menuRef} className="relative hidden md:flex items-center gap-2">
+        {/* Pinned Sidebar Footer Account Menu */}
+        <div ref={menuRef} className="relative shrink-0 border-t border-[var(--border-hairline)] p-3">
           <button
+            ref={menuTriggerRef}
             type="button"
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="inline-flex min-h-9 items-center gap-2 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1.5 text-left text-[13px] shadow-[var(--shadow-xs)] hover:bg-[var(--bg-subtle)]/70 cursor-pointer transition-[background-color] duration-150"
+            className="flex w-full items-center justify-between gap-2 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-left shadow-[var(--shadow-xs)] hover:bg-[var(--bg-subtle)]/70 cursor-pointer transition-[background-color] duration-[var(--duration-fast)]"
           >
-            <span className="max-w-[140px] truncate font-medium text-[var(--text-primary)]">
-              {user?.displayName || user?.email}
-            </span>
-            <Badge tone={roleMeta.tone} dot={false}>
-              {roleMeta.label}
-            </Badge>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
+                {user?.displayName || user?.email}
+              </p>
+              <div className="mt-1 flex items-center gap-1.5">
+                <Badge tone={roleMeta.tone} dot={false}>
+                  {roleMeta.label}
+                </Badge>
+              </div>
+            </div>
             <svg
               aria-hidden="true"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="h-4 w-4 text-[var(--text-muted)]"
+              className="h-4 w-4 shrink-0 text-[var(--text-tertiary)]"
             >
               <path
                 fillRule="evenodd"
-                d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
+                d="M14.78 11.78a.75.75 0 0 1-1.06 0L10 8.06l-3.72 3.72a.75.75 0 1 1-1.06-1.06l4.25-4.25a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06Z"
                 clipRule="evenodd"
               />
             </svg>
@@ -151,13 +191,13 @@ export function StaffPortalHeader({
             <div
               role="menu"
               aria-label="Account menu"
-              className="absolute right-0 top-full mt-2 w-60 rounded-xl glass-surface animate-peniel-fade py-1.5 z-40"
+              className="absolute bottom-full left-3 right-3 mb-2 z-40 rounded-xl glass-surface animate-peniel-fade py-1.5"
             >
               <div className="border-b border-[var(--border-hairline)] px-3.5 py-2.5">
                 <p className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
                   {user?.displayName}
                 </p>
-                <p className="truncate text-xs text-[var(--text-muted)]">{user?.email}</p>
+                <p className="truncate text-xs text-[var(--text-tertiary)]">{user?.email}</p>
               </div>
 
               <div className="py-1">
@@ -190,94 +230,147 @@ export function StaffPortalHeader({
             </div>
           )}
         </div>
+      </aside>
 
-        {/* Mobile menu toggle (< 768px) */}
-        <div className="flex shrink-0 items-center md:hidden">
-          <button
-            ref={mobileToggleRef}
-            type="button"
-            aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-            aria-expanded={mobileMenuOpen}
-            aria-controls="staff-mobile-menu"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-primary)] shadow-[var(--shadow-xs)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-[background-color] duration-150"
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.7}
-              className="h-4 w-4"
+      {/* Compact Top Utility Header (56px high) */}
+      <header className="sticky top-0 z-20 h-14 border-b border-[var(--border-hairline)] bg-[var(--bg-staff-canvas)]/95 lg:pl-60">
+        <div className="mx-auto flex h-full w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          {/* Mobile & Tablet (<1024px): Logo + Brand */}
+          <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
+            <button
+              type="button"
+              onClick={onNavigateComplaints}
+              className="flex min-w-0 items-center gap-2 rounded-lg py-0.5 text-left cursor-pointer"
             >
-              {mobileMenuOpen ? (
-                <path strokeLinecap="round" strokeLinejoin="round" d="M5 5l10 10M15 5L5 15" />
-              ) : (
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" />
-              )}
-            </svg>
-            <span>{mobileMenuOpen ? "Close" : "Menu"}</span>
-          </button>
-        </div>
-      </div>
+              <BrandLogo size="sm" alt="" />
+              <span className="min-w-0 leading-tight">
+                <span className="block truncate text-[13px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+                  Staff Portal
+                </span>
+                <span className="block truncate text-[11px] font-medium text-[var(--text-tertiary)]">
+                  {sectionTitle}
+                </span>
+              </span>
+            </button>
+          </div>
 
-      {/* Collapsible mobile navigation panel (< 768px) */}
-      {mobileMenuOpen && (
-        <div
-          id="staff-mobile-menu"
-          className="border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)]/95 px-4 py-3 md:hidden animate-peniel-fade"
-        >
-          <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
-            <div className="min-w-0">
-              <p className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
-                {user?.displayName || user?.email}
-              </p>
-              {user?.email && (
-                <p className="truncate text-xs text-[var(--text-muted)]">{user.email}</p>
-              )}
-            </div>
+          {/* Desktop (>=1024px): Contextual Workspace Title */}
+          <div className="hidden lg:flex items-center gap-2.5 min-w-0">
+            <span className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+              {sectionTitle}
+            </span>
+            <span aria-hidden="true" className="text-[var(--border-strong)]">
+              /
+            </span>
+            <span className="truncate text-xs text-[var(--text-tertiary)]">
+              Peniel Staff Portal
+            </span>
+          </div>
+
+          {/* Desktop (>=1024px): Subtle Role Context Badge */}
+          <div className="hidden lg:flex items-center gap-2">
             <Badge tone={roleMeta.tone} dot={false}>
               {roleMeta.label}
             </Badge>
           </div>
 
-          <nav aria-label="Mobile staff navigation" className="grid grid-cols-1 gap-1">
-            {navItems.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                aria-current={activeSection === item.key ? "page" : undefined}
-                onClick={() => handleMobileNavigate(item.onClick)}
-                className={[
-                  "flex min-h-10 w-full items-center rounded-[10px] px-3 py-2 text-left text-[13px] font-medium cursor-pointer transition-[background-color,color] duration-150",
-                  activeSection === item.key
-                    ? "bg-[var(--bg-subtle)] text-[var(--text-primary)] ring-1 ring-[var(--border-hairline)]"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
-                ].join(" ")}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-
-          <div className="mt-3 grid grid-cols-1 gap-1 border-t border-[var(--border-hairline)] pt-3">
+          {/* Mobile & Tablet (<1024px): Accessible Drawer Trigger */}
+          <div className="flex shrink-0 items-center lg:hidden">
             <button
               type="button"
-              onClick={() => handleMobileNavigate(onNavigateChangePassword)}
+              aria-label={drawerOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={drawerOpen}
+              aria-controls="staff-mobile-menu"
+              onClick={() => setDrawerOpen(true)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-primary)] shadow-[var(--shadow-xs)] hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-[background-color,border-color] duration-[var(--duration-fast)]"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.7}
+                className="h-4 w-4"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" />
+              </svg>
+              <span>Menu</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Responsive Modal Navigation Drawer (<1024px) reusing shared Drawer primitive */}
+      <Drawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title="Peniel Staff Portal"
+        description="Operations & Guest Care"
+        widthClass="max-w-xs"
+      >
+        <div id="staff-mobile-menu" className="flex h-full flex-col justify-between gap-6">
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 p-3">
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
+                  {user?.displayName || user?.email}
+                </p>
+                {user?.email && (
+                  <p className="truncate text-xs text-[var(--text-tertiary)]">{user.email}</p>
+                )}
+              </div>
+              <Badge tone={roleMeta.tone} dot={false}>
+                {roleMeta.label}
+              </Badge>
+            </div>
+
+            <div>
+              <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+                Workspace
+              </p>
+              <nav aria-label="Mobile staff navigation" className="space-y-1">
+                {navItems.map((item) => {
+                  const isActive = activeSection === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      aria-current={isActive ? "page" : undefined}
+                      onClick={() => handleDrawerNavigate(item.onClick)}
+                      className={[
+                        "flex min-h-10 w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13px] cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)]",
+                        isActive
+                          ? "bg-[var(--bg-sidebar-selected)] font-semibold text-[var(--brand-pine)] ring-1 ring-[var(--brand-pine-border)]/80"
+                          : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]",
+                      ].join(" ")}
+                    >
+                      <NavIcon kind={item.key} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+          </div>
+
+          <div className="space-y-1 border-t border-[var(--border-hairline)] pt-4">
+            <button
+              type="button"
+              onClick={() => handleDrawerNavigate(onNavigateChangePassword)}
               className="flex min-h-10 w-full items-center rounded-[10px] px-3 py-2 text-left text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
             >
               Change Password
             </button>
             <button
               type="button"
-              onClick={() => handleMobileNavigate(onLogout)}
+              onClick={() => handleDrawerNavigate(onLogout)}
               className="flex min-h-10 w-full items-center rounded-[10px] px-3 py-2 text-left text-[13px] font-medium text-[var(--semantic-error-text)] hover:bg-[var(--semantic-error-bg)]/60 cursor-pointer"
             >
               Sign Out
             </button>
           </div>
         </div>
-      )}
-    </header>
+      </Drawer>
+    </>
   );
 }
