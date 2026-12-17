@@ -109,6 +109,12 @@ export default function GuestApp() {
                 concern is handled with care.
               </p>
             )}
+            {isTrackingRoute && (
+              <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-[var(--text-secondary)]">
+                Follow the progress of your complaint using your personal tracking link, or enter
+                your complaint reference number and email address below.
+              </p>
+            )}
             <div
               aria-hidden="true"
               className="mx-auto mt-5 h-px w-14 bg-[var(--brand-brass)]/55"

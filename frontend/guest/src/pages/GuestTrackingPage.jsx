@@ -99,12 +99,12 @@ function StatusProgression({ status }) {
     return (
       <div
         aria-label="Complaint status summary"
-        className="rounded-xl border border-[var(--semantic-neutral-border)] bg-[var(--bg-subtle)]/80 p-4"
+        className="rounded-xl border border-[var(--semantic-neutral-border)] bg-[var(--bg-subtle)]/85 p-4 sm:p-5"
       >
         <div className="flex items-start gap-3">
           <span
             aria-hidden="true"
-            className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-secondary)]"
+            className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
           >
             <svg viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5">
               <path
@@ -118,7 +118,7 @@ function StatusProgression({ status }) {
             <p className="text-[13px] font-semibold text-[var(--text-primary)]">
               Not Progressed
             </p>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+            <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
               This request has been reviewed and closed without further progression. If you have
               questions or need assistance, please contact our Front Desk.
             </p>
@@ -133,8 +133,8 @@ function StatusProgression({ status }) {
 
   return (
     <div aria-label="Complaint progress" className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
           Status Progression
         </p>
         {status === "RESOLUTION_SUBMITTED" && (
@@ -174,23 +174,23 @@ function StatusProgression({ status }) {
               key={step.key}
               aria-current={isCurrent ? "step" : undefined}
               className={[
-                "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 transition-[background-color,border-color] duration-200 ease-[var(--ease-out)] sm:flex-col sm:items-start sm:gap-1.5",
+                "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 transition-[background-color,border-color] duration-[var(--duration-base)] ease-[var(--ease-out)] sm:flex-col sm:items-start sm:gap-2",
                 isCurrent
-                  ? "border-[var(--accent-amber)] bg-[var(--accent-amber-tint)]"
+                  ? "border-[var(--brand-brass)] bg-[var(--brand-brass-tint)]"
                   : isCompleted
-                    ? "border-[var(--semantic-success-border)] bg-[var(--semantic-success-bg)]/70"
+                    ? "border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)]/75"
                     : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55",
               ].join(" ")}
             >
               <span
                 aria-hidden="true"
                 className={[
-                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
+                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums-mono",
                   isCompleted
-                    ? "bg-[var(--semantic-success-solid)] text-white"
+                    ? "bg-[var(--brand-pine)] text-[var(--text-on-brand)]"
                     : isCurrent
-                      ? "bg-[var(--accent-amber-ink)] text-white"
-                      : "bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-[var(--text-muted)]",
+                      ? "bg-[var(--brand-brass-ink)] text-[var(--text-on-brand)]"
+                      : "border border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-tertiary)]",
                 ].join(" ")}
               >
                 {isCompleted ? (
@@ -207,12 +207,12 @@ function StatusProgression({ status }) {
               </span>
               <span
                 className={[
-                  "text-xs font-medium leading-tight",
+                  "text-xs leading-tight",
                   isCurrent
-                    ? "text-[var(--text-primary)] font-semibold"
+                    ? "font-semibold text-[var(--text-primary)]"
                     : isCompleted
-                      ? "text-[var(--semantic-success-text)]"
-                      : "text-[var(--text-muted)]",
+                      ? "font-medium text-[var(--brand-pine)]"
+                      : "font-medium text-[var(--text-tertiary)]",
                 ].join(" ")}
               >
                 {label}
@@ -228,9 +228,9 @@ function StatusProgression({ status }) {
 function TrackingLoadingSkeleton() {
   return (
     <Card aria-busy="true" aria-label="Loading complaint status">
-      <CardContent className="pt-6 space-y-5">
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
-          <div className="space-y-2 flex-1">
+      <CardContent className="space-y-5 pt-6 sm:px-7 sm:py-7">
+        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
+          <div className="flex-1 space-y-2">
             <Skeleton className="h-4 w-40" />
             <Skeleton className="h-6 w-2/3" />
             <Skeleton className="h-3.5 w-48" />
@@ -260,6 +260,7 @@ export function GuestTrackingPage({ initialToken = "" }) {
   const [errorState, setErrorState] = useState(null);
   const [lastAttempt, setLastAttempt] = useState(null);
   const refInputRef = useRef(null);
+  const emailInputRef = useRef(null);
 
   const runTokenLookup = useCallback(async (token) => {
     if (!token) return;
@@ -340,6 +341,11 @@ export function GuestTrackingPage({ initialToken = "" }) {
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
+      if (errors.reference) {
+        refInputRef.current?.focus();
+      } else if (errors.email) {
+        emailInputRef.current?.focus();
+      }
       return;
     }
 
@@ -376,8 +382,8 @@ export function GuestTrackingPage({ initialToken = "" }) {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b border-[var(--border-hairline)] pb-5 sm:px-7 sm:pt-7">
           <CardTitle>Track Your Complaint</CardTitle>
           <CardDescription>
             Enter your complaint reference number and the email address used when submitting to
@@ -385,9 +391,9 @@ export function GuestTrackingPage({ initialToken = "" }) {
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="pt-6">
-          <form onSubmit={handleLookup} noValidate className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <CardContent className="pt-6 pb-7 sm:px-7 sm:pt-7 sm:pb-8">
+          <form onSubmit={handleLookup} noValidate className="space-y-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
               <Input
                 ref={refInputRef}
                 id="track-ref"
@@ -409,6 +415,7 @@ export function GuestTrackingPage({ initialToken = "" }) {
               />
 
               <Input
+                ref={emailInputRef}
                 id="track-email"
                 name="email"
                 type="email"
@@ -428,16 +435,28 @@ export function GuestTrackingPage({ initialToken = "" }) {
               />
             </div>
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-1">
-              <p className="text-xs text-[var(--text-muted)]">
-                For your privacy, only guest-visible status and updates are displayed here.
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+              <p className="flex items-center gap-2 text-xs text-[var(--text-tertiary)]">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--brand-pine)]"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+                <span>For your privacy, only guest-visible status and updates are displayed here.</span>
               </p>
               <Button
                 type="submit"
-                variant="amber"
+                variant="primary"
                 size="md"
                 loading={loading}
-                className="w-full sm:w-auto sm:min-w-[148px]"
+                className="w-full shrink-0 sm:w-auto sm:min-w-[152px]"
               >
                 {loading ? "Checking..." : "Check Status"}
               </Button>
@@ -466,20 +485,25 @@ export function GuestTrackingPage({ initialToken = "" }) {
       {loading && <TrackingLoadingSkeleton />}
 
       {!loading && complaint && (
-        <Card className="animate-peniel-fade">
-          <CardContent className="pt-6 space-y-6">
+        <Card
+          role="region"
+          aria-label="Complaint status details"
+          aria-live="polite"
+          className="animate-peniel-fade overflow-hidden"
+        >
+          <CardContent className="space-y-7 pt-6 pb-7 sm:px-7 sm:pt-7 sm:pb-8">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
               <div className="min-w-0 flex-1">
                 <p
                   data-testid="tracked-reference"
-                  className="tabular-nums-mono text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase"
+                  className="tabular-nums-mono text-xs font-semibold uppercase tracking-[0.1em] text-[var(--brand-brass-ink)]"
                 >
                   {complaint.reference}
                 </p>
-                <h2 className="mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] leading-snug">
+                <h2 className="font-guest-display mt-1.5 text-[22px] font-medium leading-snug tracking-[-0.02em] text-[var(--text-primary)] sm:text-[26px]">
                   {complaint.subject}
                 </h2>
-                <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                <p className="mt-2 text-xs text-[var(--text-secondary)]">
                   <span>{complaint.categoryLabel || complaint.category}</span>
                   {complaint.createdAt && (
                     <>
@@ -489,7 +513,7 @@ export function GuestTrackingPage({ initialToken = "" }) {
                   )}
                 </p>
                 {(complaint.closedAt || complaint.resolvedAt) && (
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  <p className="mt-1 text-xs text-[var(--text-tertiary)]">
                     {complaint.closedAt
                       ? `Closed ${formatTimestamp(complaint.closedAt)}`
                       : `Resolved ${formatTimestamp(complaint.resolvedAt)}`}
@@ -503,41 +527,48 @@ export function GuestTrackingPage({ initialToken = "" }) {
             <StatusProgression status={complaint.status} />
 
             {complaint.resolutionSummary && (
-              <div className="rounded-xl border border-[var(--semantic-success-border)] bg-[var(--semantic-success-bg)]/80 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--semantic-success-text)]">
+              <div className="rounded-xl border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)]/75 p-4 sm:p-5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--brand-pine)]">
                   Resolution Summary
                 </p>
-                <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--text-primary)]">
+                <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-primary)]">
                   {complaint.resolutionSummary}
                 </p>
               </div>
             )}
 
-            <div className="space-y-3">
-              <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                Guest-Visible Updates
-              </h3>
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                  Guest-Visible Updates
+                </h3>
+                {updates.length > 0 && (
+                  <span className="tabular-nums-mono text-xs text-[var(--text-tertiary)]">
+                    {updates.length} {updates.length === 1 ? "update" : "updates"}
+                  </span>
+                )}
+              </div>
 
               {updates.length > 0 ? (
-                <ol className="relative space-y-3 border-l border-[var(--border-hairline)] pl-5">
+                <ol className="relative space-y-3.5 border-l-2 border-[var(--border-hairline)] pl-5">
                   {updates.map((upd) => (
                     <li
                       key={upd.id}
-                      className="relative rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 p-4"
+                      className="relative rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 p-4"
                     >
                       <span
                         aria-hidden="true"
-                        className="absolute -left-[25px] top-5 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-elevated)] bg-[var(--accent-amber)]"
+                        className="absolute -left-[26px] top-5 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-elevated)] bg-[var(--brand-pine)]"
                       />
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-[var(--text-primary)]">
-                          {upd.authorLabel}
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                          <span>{upd.authorLabel}</span>
                         </span>
-                        <span className="tabular-nums-mono text-[var(--text-muted)]">
+                        <span className="tabular-nums-mono text-[var(--text-tertiary)]">
                           {formatTimestamp(upd.createdAt)}
                         </span>
                       </div>
-                      <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--text-secondary)]">
+                      <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-secondary)]">
                         {upd.message}
                       </p>
                     </li>
@@ -555,7 +586,7 @@ export function GuestTrackingPage({ initialToken = "" }) {
               )}
             </div>
 
-            <div className="flex justify-end border-t border-[var(--border-hairline)] pt-4">
+            <div className="flex justify-end border-t border-[var(--border-hairline)] pt-5">
               <Button variant="secondary" size="sm" onClick={handleNewLookup}>
                 Check another complaint
               </Button>
