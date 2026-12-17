@@ -33,6 +33,7 @@ export default function GuestApp() {
       if (!next.path.startsWith("/track")) {
         setInMemoryTrackingToken("");
       }
+      setSubmissionResult(null);
       setRoute(next);
     };
     window.addEventListener("popstate", onPopState);
@@ -71,11 +72,13 @@ export default function GuestApp() {
   };
 
   const handleNavigateGuestFeedback = () => {
+    setSubmissionResult(null);
     setInMemoryTrackingToken("");
     navigate("/feedback");
   };
 
   const handleNavigateGuestTrack = () => {
+    setSubmissionResult(null);
     setInMemoryTrackingToken("");
     navigate("/track");
   };
@@ -138,7 +141,9 @@ export default function GuestApp() {
                 trackingUrl={submissionResult.trackingUrl}
                 canTrack={Boolean(submissionResult.trackingToken)}
                 onTrackNow={() => {
-                  setInMemoryTrackingToken(submissionResult.trackingToken || "");
+                  const handoffToken = submissionResult.trackingToken || "";
+                  setInMemoryTrackingToken(handoffToken);
+                  setSubmissionResult(null);
                   navigate("/track");
                 }}
                 onSubmitAnother={() => {

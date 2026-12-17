@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError, submitGuestFeedback } from "../api/guestFeedback.js";
 import {
   FEEDBACK_KINDS,
@@ -44,11 +44,15 @@ const BLOCK_OPTIONS = [
   { value: "EBENEZER", label: "Ebenezer" },
 ];
 
+const RATING_STARS = Object.freeze([1, 2, 3, 4, 5]);
+
 export function FeedbackForm({ onSuccess }) {
   const [values, setValues] = useState(INITIAL_VALUES);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const kindRadioRefs = useRef([]);
+  const ratingRadioRefs = useRef([]);
 
   function clearFieldError(name) {
     if (fieldErrors[name]) {
@@ -79,6 +83,26 @@ export function FeedbackForm({ onSuccess }) {
     if (isSubmitting) return;
     setValues((prev) => ({ ...prev, rating: prev.rating === star ? null : star }));
     clearFieldError("rating");
+  }
+
+  function handleRatingSet(star) {
+    if (isSubmitting) return;
+    setValues((prev) => ({ ...prev, rating: star }));
+    clearFieldError("rating");
+  }
+
+  function handleRadioGroupKeyDown(event, items, currentIndex, onSelectItem, refs) {
+    if (isSubmitting) return;
+    let nextIndex = null;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      nextIndex = (currentIndex + 1) % items.length;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      nextIndex = (currentIndex - 1 + items.length) % items.length;
+    }
+    if (nextIndex === null) return;
+    event.preventDefault();
+    onSelectItem(items[nextIndex]);
+    refs.current[nextIndex]?.focus();
   }
 
   async function submitValues(currentValues) {
@@ -235,16 +259,31 @@ export function FeedbackForm({ onSuccess }) {
                 aria-labelledby="feedback-kind-label"
                 className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 scroll-mt-24"
               >
-                {FEEDBACK_KINDS.map((kindKey) => {
+                {FEEDBACK_KINDS.map((kindKey, idx) => {
                   const selected = values.kind === kindKey;
+                  const hasSelection = FEEDBACK_KINDS.includes(values.kind);
+                  const tabIndex = selected || (!hasSelection && idx === 0) ? 0 : -1;
                   return (
                     <button
                       key={kindKey}
+                      ref={(el) => {
+                        kindRadioRefs.current[idx] = el;
+                      }}
                       type="button"
                       role="radio"
                       aria-checked={selected}
+                      tabIndex={tabIndex}
                       disabled={isSubmitting}
                       onClick={() => handleKindSelect(kindKey)}
+                      onKeyDown={(event) =>
+                        handleRadioGroupKeyDown(
+                          event,
+                          FEEDBACK_KINDS,
+                          idx,
+                          handleKindSelect,
+                          kindRadioRefs
+                        )
+                      }
                       className={[
                         "scroll-mt-24 rounded-xl border px-3.5 py-3 text-left cursor-pointer transition-[background-color,border-color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out)] disabled:opacity-65 disabled:cursor-not-allowed",
                         selected
@@ -336,18 +375,32 @@ export function FeedbackForm({ onSuccess }) {
                 aria-labelledby="feedback-rating-label"
                 className="flex flex-wrap items-center gap-2 scroll-mt-24"
               >
-                {[1, 2, 3, 4, 5].map((star) => {
+                {RATING_STARS.map((star, idx) => {
                   const selected = values.rating === star;
                   const filled = values.rating !== null && star <= values.rating;
+                  const tabIndex = selected || (values.rating === null && idx === 0) ? 0 : -1;
                   return (
                     <button
                       key={star}
+                      ref={(el) => {
+                        ratingRadioRefs.current[idx] = el;
+                      }}
                       type="button"
                       role="radio"
                       aria-checked={selected}
                       aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
+                      tabIndex={tabIndex}
                       disabled={isSubmitting}
                       onClick={() => handleRatingSelect(star)}
+                      onKeyDown={(event) =>
+                        handleRadioGroupKeyDown(
+                          event,
+                          RATING_STARS,
+                          idx,
+                          handleRatingSet,
+                          ratingRadioRefs
+                        )
+                      }
                       className={[
                         "inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl border px-3 text-[13px] font-medium cursor-pointer transition-[background-color,border-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)] active:scale-[0.98] disabled:opacity-65 disabled:cursor-not-allowed",
                         filled
