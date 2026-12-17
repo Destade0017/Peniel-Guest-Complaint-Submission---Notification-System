@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, changeStaffPassword } from "../api/staffAuth.js";
 import {
   Alert,
@@ -46,6 +46,14 @@ export function StaffChangePasswordPage({
   const currentRef = useRef(null);
   const newRef = useRef(null);
   const confirmRef = useRef(null);
+  const pendingCurrentFocusRef = useRef(false);
+
+  useEffect(() => {
+    if (!submitting && pendingCurrentFocusRef.current) {
+      pendingCurrentFocusRef.current = false;
+      currentRef.current?.focus();
+    }
+  }, [submitting, fieldErrors.currentPassword]);
 
   function clearField(name) {
     if (fieldErrors[name]) {
@@ -119,8 +127,8 @@ export function StaffChangePasswordPage({
 
         setFormError(msg);
         if (isWrongCurrentPassword) {
+          pendingCurrentFocusRef.current = true;
           setFieldErrors({ currentPassword: msg });
-          currentRef.current?.focus();
         } else if (err.errors && typeof err.errors === "object") {
           setFieldErrors(err.errors);
         }
