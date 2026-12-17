@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError, changeStaffPassword } from "../api/staffAuth.js";
 import {
   Alert,
@@ -43,6 +43,10 @@ export function StaffChangePasswordPage({
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const currentRef = useRef(null);
+  const newRef = useRef(null);
+  const confirmRef = useRef(null);
+
   function clearField(name) {
     if (fieldErrors[name]) {
       setFieldErrors((prev) => ({ ...prev, [name]: undefined }));
@@ -71,6 +75,13 @@ export function StaffChangePasswordPage({
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       setFormError("Please correct the highlighted fields below.");
+      if (errors.currentPassword) {
+        currentRef.current?.focus();
+      } else if (errors.newPassword) {
+        newRef.current?.focus();
+      } else if (errors.confirmPassword) {
+        confirmRef.current?.focus();
+      }
       return;
     }
 
@@ -109,6 +120,7 @@ export function StaffChangePasswordPage({
         setFormError(msg);
         if (isWrongCurrentPassword) {
           setFieldErrors({ currentPassword: msg });
+          currentRef.current?.focus();
         } else if (err.errors && typeof err.errors === "object") {
           setFieldErrors(err.errors);
         }
@@ -124,8 +136,8 @@ export function StaffChangePasswordPage({
 
   return (
     <div className="mx-auto w-full max-w-lg">
-      <Card>
-        <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] pb-5 sm:px-7 sm:pt-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle>
               {mandatory ? "Password Update Required" : "Change Password"}
@@ -139,7 +151,7 @@ export function StaffChangePasswordPage({
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="pt-6 space-y-5">
+        <CardContent className="space-y-5 pt-6 pb-7 sm:px-7 sm:pt-7">
           {mandatory && (
             <Alert tone="warning" title="Portal access paused until password is updated">
               All other staff routes remain locked until your new password is saved.
@@ -150,6 +162,7 @@ export function StaffChangePasswordPage({
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <Input
+              ref={currentRef}
               id="current-password"
               name="currentPassword"
               type="password"
@@ -166,6 +179,7 @@ export function StaffChangePasswordPage({
             />
 
             <Input
+              ref={newRef}
               id="new-password"
               name="newPassword"
               type="password"
@@ -183,6 +197,7 @@ export function StaffChangePasswordPage({
             />
 
             <Input
+              ref={confirmRef}
               id="confirm-password"
               name="confirmPassword"
               type="password"
@@ -198,7 +213,7 @@ export function StaffChangePasswordPage({
               }}
             />
 
-            <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col-reverse gap-2.5 border-t border-[var(--border-hairline)] pt-5 sm:flex-row sm:items-center sm:justify-between">
               {mandatory ? (
                 <Button
                   variant="ghost"
@@ -219,10 +234,10 @@ export function StaffChangePasswordPage({
 
               <Button
                 type="submit"
-                variant="amber"
+                variant="primary"
                 size="md"
                 loading={submitting}
-                className="w-full sm:w-auto"
+                className="w-full sm:w-auto sm:min-w-[164px]"
               >
                 {submitting ? "Updating password..." : "Update Password"}
               </Button>

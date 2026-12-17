@@ -308,7 +308,7 @@ export default function StaffApp() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="min-h-screen bg-[var(--bg-staff-canvas)] text-[var(--text-primary)]">
       {showStaffShell && (
         <StaffPortalHeader
           user={staffUser}
@@ -324,18 +324,25 @@ export default function StaffApp() {
 
       <div
         className={`mx-auto w-full px-4 py-8 sm:px-6 ${
-          showStaffShell ? "max-w-6xl sm:py-10" : "max-w-xl sm:py-14"
+          showStaffShell ? "max-w-6xl sm:py-10" : "max-w-xl sm:py-16"
         }`}
       >
         {!showStaffShell && (
           <div className="mb-8 flex flex-col items-center text-center">
-            <BrandLogo size="lg" alt="Peniel Serviced Apartments" />
-            <p className="mt-4 text-[11px] font-semibold tracking-[0.16em] text-[var(--accent-amber-ink)] uppercase">
+            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3 shadow-[var(--shadow-xs)]">
+              <BrandLogo size="md" alt="Peniel Serviced Apartments" />
+            </div>
+            <p className="mt-5 text-[11px] font-semibold tracking-[0.16em] text-[var(--brand-brass-ink)] uppercase">
               Peniel Serviced Apartments
             </p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[30px]">
+            <h1 className="mt-1.5 text-[24px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[28px]">
               {isMandatoryPasswordGate ? "Account Security" : "Staff Portal"}
             </h1>
+            <p className="mt-1.5 text-[13px] text-[var(--text-secondary)]">
+              {isMandatoryPasswordGate
+                ? "Complete your password update to unlock operations access."
+                : "Operations & Guest Care Workspace"}
+            </p>
           </div>
         )}
 

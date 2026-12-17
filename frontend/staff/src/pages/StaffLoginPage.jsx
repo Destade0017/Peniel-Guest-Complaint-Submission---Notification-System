@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError, staffLogin } from "../api/staffAuth.js";
 import {
   Alert,
@@ -6,6 +6,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
   Input,
@@ -19,6 +20,8 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const emailRef = useRef(null);
+  const passwordRef = useRef(null);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -35,6 +38,11 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
 
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
+      if (nextErrors.email) {
+        emailRef.current?.focus();
+      } else if (nextErrors.password) {
+        passwordRef.current?.focus();
+      }
       return;
     }
 
@@ -59,20 +67,37 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
 
   return (
     <div className="mx-auto w-full max-w-md">
-      <Card>
-        <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
-          <CardTitle>Staff &amp; Management Sign In</CardTitle>
-          <CardDescription>
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] pb-5 sm:px-7 sm:pt-7">
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)] text-[var(--brand-pine)]"
+            >
+              <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
+                <path
+                  fillRule="evenodd"
+                  d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
+                  clipRule="evenodd"
+                />
+              </svg>
+            </span>
+            <div className="min-w-0">
+              <CardTitle>Staff &amp; Management Sign In</CardTitle>
+            </div>
+          </div>
+          <CardDescription className="mt-2.5">
             Sign in with your shared department, Front Desk, or Management credentials.
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="pt-6 space-y-5">
+        <CardContent className="space-y-5 pt-6 pb-7 sm:px-7 sm:pt-7">
           {notice && <Alert tone="info">{notice}</Alert>}
           {error && <Alert tone="error">{error}</Alert>}
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <Input
+              ref={emailRef}
               id="staff-email"
               name="email"
               type="email"
@@ -91,6 +116,7 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
             />
 
             <Input
+              ref={passwordRef}
               id="staff-password"
               name="password"
               type="password"
@@ -109,10 +135,10 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
               }}
             />
 
-            <div className="pt-1">
+            <div className="pt-2">
               <Button
                 type="submit"
-                variant="amber"
+                variant="primary"
                 size="lg"
                 loading={loading}
                 className="w-full"
@@ -122,6 +148,10 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
             </div>
           </form>
         </CardContent>
+
+        <CardFooter className="justify-center px-5 py-3 text-center text-xs text-[var(--text-tertiary)] sm:px-7">
+          Authorised Peniel Serviced Apartments staff accounts only.
+        </CardFooter>
       </Card>
     </div>
   );
