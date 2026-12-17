@@ -115,6 +115,12 @@ export default function GuestApp() {
                 your complaint reference number and email address below.
               </p>
             )}
+            {isGuestFeedbackRoute && (
+              <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-[var(--text-secondary)]">
+                Whether you would like to compliment our team, share a suggestion, or leave a note
+                about your stay, your honest thoughts help us care for every guest.
+              </p>
+            )}
             <div
               aria-hidden="true"
               className="mx-auto mt-5 h-px w-14 bg-[var(--brand-brass)]/55"

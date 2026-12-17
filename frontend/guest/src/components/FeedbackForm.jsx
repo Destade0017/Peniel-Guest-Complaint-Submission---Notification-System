@@ -95,10 +95,10 @@ export function FeedbackForm({ onSuccess }) {
         ["topic", "feedback-topic"],
         ["message", "feedback-message"],
         ["rating", "feedback-rating-group"],
-        ["guestName", "feedback-guest-name"],
+        ["guestName", "feedback-guestName"],
         ["email", "feedback-email"],
         ["phone", "feedback-phone"],
-        ["roomNumber", "feedback-room"],
+        ["roomNumber", "feedback-roomNumber"],
         ["block", "feedback-block"],
       ];
       const firstInvalid = fieldOrder.find(([key]) => Boolean(validationErrors[key]));
@@ -174,11 +174,11 @@ export function FeedbackForm({ onSuccess }) {
   }
 
   return (
-    <Card>
-      <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
+    <Card className="overflow-hidden">
+      <CardHeader className="border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] pb-5 sm:px-7 sm:pt-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>Share Your Feedback</CardTitle>
-          <Badge tone="sage" dot={false}>
+          <Badge tone="pine" dot={false}>
             Anonymous friendly
           </Badge>
         </div>
@@ -188,8 +188,8 @@ export function FeedbackForm({ onSuccess }) {
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="pt-6">
-        <form onSubmit={handleSubmit} noValidate className="space-y-7">
+      <CardContent className="pt-6 pb-7 sm:px-7 sm:pt-7 sm:pb-8">
+        <form onSubmit={handleSubmit} noValidate className="space-y-8">
           {formError && (
             <div className="scroll-mt-24">
               <Alert
@@ -212,9 +212,11 @@ export function FeedbackForm({ onSuccess }) {
             </div>
           )}
 
+          {/* Section 01 — Your Feedback */}
           <fieldset className="space-y-5">
-            <legend className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              Your Feedback
+            <legend className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+              <span className="tabular-nums-mono text-[var(--brand-brass-ink)]">01</span>
+              <span>Your Feedback</span>
             </legend>
 
             <div className="space-y-2">
@@ -223,7 +225,7 @@ export function FeedbackForm({ onSuccess }) {
                 className="block text-[13px] font-medium text-[var(--text-primary)]"
               >
                 Feedback Type
-                <span className="ml-1 text-[var(--accent-amber-ink)]" aria-hidden="true">
+                <span className="ml-1 text-[var(--brand-brass-ink)]" aria-hidden="true">
                   *
                 </span>
               </span>
@@ -244,13 +246,18 @@ export function FeedbackForm({ onSuccess }) {
                       disabled={isSubmitting}
                       onClick={() => handleKindSelect(kindKey)}
                       className={[
-                        "scroll-mt-24 rounded-xl border px-3.5 py-3 text-left cursor-pointer transition-[background-color,border-color,box-shadow] duration-150 ease-[var(--ease-out)] disabled:opacity-60 disabled:cursor-not-allowed",
+                        "scroll-mt-24 rounded-xl border px-3.5 py-3 text-left cursor-pointer transition-[background-color,border-color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out)] disabled:opacity-65 disabled:cursor-not-allowed",
                         selected
-                          ? "border-[var(--accent-amber-ink)] bg-[var(--accent-amber-tint)] shadow-[var(--shadow-xs)]"
-                          : "border-[var(--border-control)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)]/70",
+                          ? "border-[var(--brand-pine)] bg-[var(--brand-pine-tint)]/75 shadow-[var(--shadow-xs)] ring-1 ring-[var(--brand-pine)]/20"
+                          : "border-[var(--border-control)] bg-[var(--bg-elevated)] hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-subtle)]/65",
                       ].join(" ")}
                     >
-                      <span className="block text-[13px] font-semibold text-[var(--text-primary)]">
+                      <span
+                        className={[
+                          "block text-[13px] font-semibold",
+                          selected ? "text-[var(--brand-pine)]" : "text-[var(--text-primary)]",
+                        ].join(" ")}
+                      >
                         {FEEDBACK_KIND_LABELS[kindKey]}
                       </span>
                       <span className="mt-0.5 block text-xs text-[var(--text-secondary)]">
@@ -309,14 +316,14 @@ export function FeedbackForm({ onSuccess }) {
                   className="text-[13px] font-medium text-[var(--text-primary)]"
                 >
                   Overall Rating{" "}
-                  <span className="font-normal text-[var(--text-muted)]">(Optional)</span>
+                  <span className="font-normal text-[var(--text-tertiary)]">(Optional)</span>
                 </span>
                 {values.rating !== null && (
                   <button
                     type="button"
                     onClick={() => handleRatingSelect(values.rating)}
                     disabled={isSubmitting}
-                    className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline underline-offset-2 cursor-pointer"
+                    className="text-xs font-medium text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)] cursor-pointer"
                   >
                     Clear rating
                   </button>
@@ -342,10 +349,10 @@ export function FeedbackForm({ onSuccess }) {
                       disabled={isSubmitting}
                       onClick={() => handleRatingSelect(star)}
                       className={[
-                        "inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl border px-3 text-[13px] font-medium cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-60 disabled:cursor-not-allowed",
+                        "inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl border px-3 text-[13px] font-medium cursor-pointer transition-[background-color,border-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)] active:scale-[0.98] disabled:opacity-65 disabled:cursor-not-allowed",
                         filled
-                          ? "border-[var(--accent-amber-ink)] bg-[var(--accent-amber-tint)] text-[var(--accent-amber-hover)]"
-                          : "border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]",
+                          ? "border-[var(--brand-brass-ink)] bg-[var(--brand-brass-tint)] text-[var(--brand-brass-ink)]"
+                          : "border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-subtle)]",
                       ].join(" ")}
                     >
                       <svg
@@ -362,7 +369,7 @@ export function FeedbackForm({ onSuccess }) {
                           d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.967a1 1 0 0 0 .95.69h4.172c.969 0 1.371 1.24.588 1.81l-3.376 2.453a1 1 0 0 0-.364 1.118l1.287 3.966c.3.922-.755 1.688-1.539 1.118l-3.375-2.453a1 1 0 0 0-1.176 0l-3.375 2.453c-.784.57-1.838-.196-1.539-1.118l1.287-3.966a1 1 0 0 0-.364-1.118L2.053 9.394c-.783-.57-.38-1.81.588-1.81h4.172a1 1 0 0 0 .95-.69l1.286-3.967Z"
                         />
                       </svg>
-                      <span>{star}</span>
+                      <span className="tabular-nums-mono">{star}</span>
                     </button>
                   );
                 })}
@@ -377,16 +384,18 @@ export function FeedbackForm({ onSuccess }) {
 
           <hr className="border-[var(--border-hairline)]" />
 
+          {/* Section 02 — About Your Stay (Optional) */}
           <fieldset className="space-y-4">
-            <legend className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              About Your Stay (Optional)
+            <legend className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+              <span className="tabular-nums-mono text-[var(--brand-brass-ink)]">02</span>
+              <span>About Your Stay (Optional)</span>
             </legend>
-            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+            <p className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 px-4 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
               You may leave all fields below blank to submit anonymously. Any details you choose to
               share are visible only to authorised Peniel Serviced Apartments staff.
             </p>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
               <Input
                 id="feedback-guestName"
                 name="guestName"
@@ -463,7 +472,7 @@ export function FeedbackForm({ onSuccess }) {
 
           <Button
             type="submit"
-            variant="amber"
+            variant="primary"
             size="lg"
             loading={isSubmitting}
             className="w-full"
