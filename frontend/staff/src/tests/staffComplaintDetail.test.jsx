@@ -898,4 +898,63 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(postCount).toBe(1);
     expect(getCount).toBe(3);
   });
+
+  it("Phase 3E: clearly distinguishes staff-only internal notes from guest-visible updates in timeline and composer", async () => {
+    const user = userEvent.setup();
+    const complaintWithMixedUpdates = buildComplaint({
+      status: "IN_PROGRESS",
+      departmentKey: "FACILITY",
+      updates: [
+        {
+          id: "u-int",
+          authorRole: "DEPARTMENT",
+          authorLabel: "Facility Department",
+          visibility: "INTERNAL",
+          kind: "NOTE",
+          message: "Internal technician diagnostic note.",
+          createdAt: "2026-12-16T09:00:00.000Z",
+        },
+        {
+          id: "u-pub",
+          authorRole: "FRONT_DESK",
+          authorLabel: "Front Desk",
+          visibility: "GUEST_VISIBLE",
+          kind: "PROGRESS",
+          message: "Our technician is currently inspecting your room.",
+          createdAt: "2026-12-16T09:30:00.000Z",
+        },
+      ],
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ data: complaintWithMixedUpdates })
+    );
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("Internal technician diagnostic note.")).toBeInTheDocument();
+    expect(screen.getByText("Staff only · Never shown to guest")).toBeInTheDocument();
+    expect(screen.getByText("Visible on guest tracking page")).toBeInTheDocument();
+
+    // Composer defaults to Staff-only internal note banner
+    expect(
+      screen.getByText("Staff-only internal note — never shown or emailed to the guest.")
+    ).toBeInTheDocument();
+
+    // Switching visibility to GUEST_VISIBLE updates the composer notice
+    await user.selectOptions(screen.getByLabelText("Visibility"), "GUEST_VISIBLE");
+    expect(
+      screen.getByText(
+        "Guest-visible entry — appears on the guest tracking page (does not send an automatic email)."
+      )
+    ).toBeInTheDocument();
+  });
 });
