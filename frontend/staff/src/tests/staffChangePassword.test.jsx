@@ -744,4 +744,54 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
       pushStateSpy.mock.calls.filter(([, , url]) => url === "/login")
     ).toHaveLength(1);
   });
+
+  it("Phase 3A-FIX: restores focus to #current-password after an async 401 wrong-current-password response once submitting ends", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("peniel_staff_token", "active-jwt");
+    window.history.replaceState({}, "", "/change-password");
+
+    let resolveChangePw;
+    const pendingChangePw = new Promise((resolve) => {
+      resolveChangePw = resolve;
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(mockJsonResponse({ data: ACTIVE_USER }));
+      }
+      if (url.includes("/api/v1/auth/change-password")) {
+        return pendingChangePw;
+      }
+      return Promise.resolve(mockJsonResponse({ data: {} }));
+    });
+
+    render(<App />);
+    await screen.findByRole("heading", { name: "Change Password" });
+
+    const currentInput = screen.getByLabelText(/Current Password/i);
+    const newInput = screen.getByLabelText(/^New Password/i);
+    const confirmInput = screen.getByLabelText(/Confirm New Password/i);
+
+    await user.type(currentInput, "WrongOldPass!2026");
+    await user.type(newInput, "ValidNewPass!2026");
+    await user.type(confirmInput, "ValidNewPass!2026");
+    await user.click(screen.getByRole("button", { name: "Update Password" }));
+
+    // While submitting, input is disabled
+    expect(currentInput).toBeDisabled();
+
+    // Simulate async 401 wrong current password
+    resolveChangePw(mockJsonResponse({ message: "Current password is incorrect." }, 401));
+
+    await waitFor(() => {
+      expect(currentInput).toBeEnabled();
+      expect(currentInput).toHaveAttribute("aria-invalid", "true");
+      expect(currentInput).toHaveFocus();
+    });
+
+    expect(screen.getAllByText("Current password is incorrect.").length).toBeGreaterThanOrEqual(1);
+    expect(window.localStorage.getItem("peniel_staff_token")).toBe("active-jwt");
+    expect(window.location.pathname).toBe("/change-password");
+  });
 });
