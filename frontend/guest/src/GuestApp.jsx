@@ -102,9 +102,16 @@ export default function GuestApp() {
                   ? "Guest Feedback"
                   : "Guest Complaint Submission"}
             </h1>
+            {!isTrackingRoute && !isGuestFeedbackRoute && (
+              <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-[var(--text-secondary)]">
+                Let us know if anything during your stay needs attention. Every submission is
+                recorded for Management review and directed to the appropriate team so your
+                concern is handled with care.
+              </p>
+            )}
             <div
               aria-hidden="true"
-              className="mx-auto mt-5 h-px w-12 bg-[var(--brand-brass)]/45"
+              className="mx-auto mt-5 h-px w-14 bg-[var(--brand-brass)]/55"
             />
           </div>
 

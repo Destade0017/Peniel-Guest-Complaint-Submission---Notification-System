@@ -31,6 +31,26 @@ const BLOCK_OPTIONS = [
   { value: "EBENEZER", label: "Ebenezer" },
 ];
 
+const FIELD_ORDER = [
+  "guestName",
+  "roomNumber",
+  "block",
+  "phone",
+  "email",
+  "category",
+  "subject",
+  "description",
+];
+
+function focusFirstInvalidField(errors) {
+  const firstKey = FIELD_ORDER.find((key) => Boolean(errors[key]));
+  if (!firstKey || typeof document === "undefined") return;
+  const el = document.getElementById(firstKey);
+  if (el && typeof el.focus === "function") {
+    el.focus();
+  }
+}
+
 export function ComplaintForm({
   categories,
   categoriesLoading,
@@ -68,6 +88,7 @@ export function ComplaintForm({
     if (Object.keys(validationErrors).length > 0) {
       setFieldErrors(validationErrors);
       setFormError("Please correct the highlighted fields below.");
+      focusFirstInvalidField(validationErrors);
       return;
     }
 
@@ -91,6 +112,7 @@ export function ComplaintForm({
         setFormError(error.message);
         if (error.errors && typeof error.errors === "object") {
           setFieldErrors(error.errors);
+          focusFirstInvalidField(error.errors);
         }
       } else {
         setFormError(
@@ -103,17 +125,25 @@ export function ComplaintForm({
   }
 
   return (
-    <Card>
-      <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
-        <CardTitle>Report an Issue</CardTitle>
+    <Card className="overflow-hidden">
+      <CardHeader className="border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] pb-5 sm:px-7 sm:pt-7">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <CardTitle>Report an Issue</CardTitle>
+          <span className="text-xs font-medium text-[var(--text-tertiary)]">
+            <span className="text-[var(--brand-brass-ink)]" aria-hidden="true">
+              *
+            </span>{" "}
+            All fields required
+          </span>
+        </div>
         <CardDescription>
-          All fields are required so our team can locate your apartment and address your concern
-          promptly.
+          Complete your stay details and describe what happened so our team can locate your
+          apartment and respond appropriately.
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="pt-6">
-        <form onSubmit={handleSubmit} noValidate className="space-y-7">
+      <CardContent className="pt-6 pb-7 sm:px-7 sm:pt-7 sm:pb-8">
+        <form onSubmit={handleSubmit} noValidate className="space-y-8">
           {formError && <Alert tone="error">{formError}</Alert>}
 
           {categoriesError && (
@@ -129,12 +159,14 @@ export function ComplaintForm({
             </Alert>
           )}
 
+          {/* Section 01 — Your Details */}
           <fieldset className="space-y-4">
-            <legend className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              Your Stay Details
+            <legend className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+              <span className="tabular-nums-mono text-[var(--brand-brass-ink)]">01</span>
+              <span>Your Details</span>
             </legend>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
               <Input
                 id="guestName"
                 name="guestName"
@@ -210,16 +242,18 @@ export function ComplaintForm({
               onChange={handleChange}
               disabled={isSubmitting}
               error={fieldErrors.email}
-              hint="Used to send your confirmation reference and tracking link."
+              hint="Used to send your confirmation reference and secure tracking link."
               placeholder="e.g. jane@example.com"
             />
           </fieldset>
 
           <hr className="border-[var(--border-hairline)]" />
 
+          {/* Section 02 — Your Experience */}
           <fieldset className="space-y-4">
-            <legend className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              About Your Concern
+            <legend className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+              <span className="tabular-nums-mono text-[var(--brand-brass-ink)]">02</span>
+              <span>Your Experience</span>
             </legend>
 
             <Select
@@ -242,22 +276,20 @@ export function ComplaintForm({
               ))}
             </Select>
 
-            <div className="space-y-1">
-              <Input
-                id="subject"
-                name="subject"
-                type="text"
-                label="Subject"
-                required
-                maxLength={150}
-                value={values.subject}
-                onChange={handleChange}
-                disabled={isSubmitting}
-                error={fieldErrors.subject}
-                hint={`${values.subject.length} / 150 characters`}
-                placeholder="Brief summary of the issue"
-              />
-            </div>
+            <Input
+              id="subject"
+              name="subject"
+              type="text"
+              label="Subject"
+              required
+              maxLength={150}
+              value={values.subject}
+              onChange={handleChange}
+              disabled={isSubmitting}
+              error={fieldErrors.subject}
+              hint={`${values.subject.length} / 150 characters`}
+              placeholder="Brief summary of the issue"
+            />
 
             <Textarea
               id="description"
@@ -275,22 +307,38 @@ export function ComplaintForm({
             />
           </fieldset>
 
-          <p className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 px-4 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-            Privacy notice: The contact details and complaint description you submit are used
-            solely to investigate and address your concern and are shared only with relevant
-            Peniel Serviced Apartments personnel.
-          </p>
+          <div className="space-y-4 pt-1">
+            <div className="flex items-start gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/80 px-4 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-pine)]"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
+                  clipRule="evenodd"
+                />
+              </svg>
+              <p>
+                Privacy notice: The contact details and complaint description you submit are used
+                solely to investigate and address your concern and are shared only with relevant
+                Peniel Serviced Apartments personnel.
+              </p>
+            </div>
 
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            loading={isSubmitting}
-            disabled={categoriesLoading || categories.length === 0}
-            className="w-full"
-          >
-            {isSubmitting ? "Submitting complaint..." : "Submit Complaint"}
-          </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              loading={isSubmitting}
+              disabled={categoriesLoading || categories.length === 0}
+              className="w-full"
+            >
+              {isSubmitting ? "Submitting complaint..." : "Submit Complaint"}
+            </Button>
+          </div>
         </form>
       </CardContent>
     </Card>
