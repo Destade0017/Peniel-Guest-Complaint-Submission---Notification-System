@@ -121,8 +121,8 @@ export function ComplaintWorkflowActions({
       }
 
       return (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Card>
+        <div className="space-y-4">
+          <Card className="rounded-xl">
             <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
               <CardTitle>Assign to Department</CardTitle>
               <CardDescription>
@@ -283,7 +283,7 @@ export function ComplaintWorkflowActions({
           </CardHeader>
           <CardContent className="pt-5">
             <form onSubmit={handleReassignSubmit} noValidate className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4">
                 <Select
                   id="reassign-department"
                   label="New Department"
