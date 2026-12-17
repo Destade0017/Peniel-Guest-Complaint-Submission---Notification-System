@@ -543,4 +543,43 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     expect(within(deptSummary).queryByText("Awaiting Update")).not.toBeInTheDocument();
     expect(within(deptSummary).queryByText("Escalated")).not.toBeInTheDocument();
   });
+
+  it("displays accessible filter region with active-filter chips, table caption, and clears active filters cleanly", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      mockJsonResponse({
+        data: [SAMPLE_COMPLAINTS[0]],
+        pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+      })
+    );
+
+    render(
+      <StaffDashboardPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        onSelectComplaint={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findAllByText("PNL-20261216-AAA101")).not.toHaveLength(0);
+
+    // Table caption and category visible across desktop & mobile views
+    expect(screen.getByRole("table", { name: "Guest complaints queue" })).toBeInTheDocument();
+    expect(screen.getAllByText("Maintenance & Facilities").length).toBeGreaterThanOrEqual(2);
+
+    const filterRegion = screen.getByRole("region", { name: "Filter complaints" });
+    expect(within(filterRegion).queryByText("Active filters:")).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Filter by status"), "IN_PROGRESS");
+    expect(await within(filterRegion).findByText("Status: In Progress")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Filter by department"), "FACILITY");
+    expect(await within(filterRegion).findByText("Department: Facility")).toBeInTheDocument();
+
+    await user.click(within(filterRegion).getByRole("button", { name: "Clear Filters" }));
+    await waitFor(() => {
+      expect(within(filterRegion).queryByText("Active filters:")).not.toBeInTheDocument();
+    });
+  });
 });
