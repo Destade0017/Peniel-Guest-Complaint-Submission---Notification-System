@@ -284,4 +284,103 @@ describe("Phase 9B-2 — Guest Shell, StatusBadge v2.2 & Complaint Submission Re
       expect(window.location.search).toBe("");
     });
   });
+
+  it("LOW-2: clears submissionResult after tracking handoff, on header navigation away, and on browser Back/Forward", async () => {
+    const rawToken = "low2-ephemeral-token-0123456789abcdef";
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      if (String(url).includes("/api/v1/complaints/categories")) {
+        return { ok: true, json: async () => ({ data: MOCK_CATEGORIES }) };
+      }
+      if (String(url).endsWith("/api/v1/complaints") && init?.method === "POST") {
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            data: {
+              reference: "PEN-20261217-LOW201",
+              trackingToken: rawToken,
+              trackingUrl: `http://localhost:5173/track?token=${rawToken}`,
+            },
+          }),
+        };
+      }
+      if (String(url).includes(`/api/v1/tracking/token/${rawToken}`)) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: {
+              reference: "PEN-20261217-LOW201",
+              subject: "AC thermostat check",
+              category: "MAINTENANCE_FACILITIES",
+              categoryLabel: "Maintenance / Facilities",
+              status: "SUBMITTED",
+              createdAt: "2026-12-17T10:00:00.000Z",
+              resolutionSummary: null,
+              resolvedAt: null,
+              closedAt: null,
+              updates: [],
+            },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ data: [] }) };
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole("option", { name: "Maintenance / Facilities" });
+    await user.type(screen.getByLabelText(/Full Name/i), "Tunde Ojo");
+    await user.type(screen.getByLabelText(/Apartment \/ Room Number/i), "E-102");
+    await user.selectOptions(screen.getByLabelText(/Block/i), "ELIM");
+    await user.type(screen.getByLabelText(/Phone Number/i), "+2348011122233");
+    await user.type(screen.getByLabelText(/Email Address/i), "tunde@example.com");
+    await user.selectOptions(screen.getByLabelText(/Complaint Category/i), "MAINTENANCE_FACILITIES");
+    await user.type(screen.getByLabelText(/Subject/i), "AC thermostat check");
+    await user.type(
+      screen.getByLabelText(/Complaint Description/i),
+      "The living room AC thermostat is not responding to temperature changes."
+    );
+
+    const submitBtns = screen.getAllByRole("button", { name: /Submit Complaint/i });
+    await user.click(submitBtns[submitBtns.length - 1]);
+
+    // 1. Confirmation renders with Track button, then handoff loads /track
+    expect(await screen.findByTestId("complaint-reference")).toHaveTextContent("PEN-20261217-LOW201");
+    await user.click(screen.getByRole("button", { name: "Track Complaint Status" }));
+
+    expect(await screen.findByText("AC thermostat check")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/track");
+    expect(window.location.search).toBe("");
+
+    // 2. Browser Back to "/" must NOT restore stale ConfirmationCard or its token
+    window.history.replaceState({}, "", "/");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(await screen.findByLabelText(/Full Name/i)).toBeInTheDocument();
+    expect(screen.queryByTestId("complaint-reference")).not.toBeInTheDocument();
+
+    // 3. Submit again, then navigate away via Share Feedback -> returning to "/" via popstate shows fresh form
+    await user.type(screen.getByLabelText(/Full Name/i), "Tunde Ojo");
+    await user.type(screen.getByLabelText(/Apartment \/ Room Number/i), "E-102");
+    await user.selectOptions(screen.getByLabelText(/Block/i), "ELIM");
+    await user.type(screen.getByLabelText(/Phone Number/i), "+2348011122233");
+    await user.type(screen.getByLabelText(/Email Address/i), "tunde@example.com");
+    await user.selectOptions(screen.getByLabelText(/Complaint Category/i), "MAINTENANCE_FACILITIES");
+    await user.type(screen.getByLabelText(/Subject/i), "AC thermostat check");
+    await user.type(
+      screen.getByLabelText(/Complaint Description/i),
+      "The living room AC thermostat is not responding to temperature changes."
+    );
+    const submitBtns2 = screen.getAllByRole("button", { name: /Submit Complaint/i });
+    await user.click(submitBtns2[submitBtns2.length - 1]);
+    expect(await screen.findByTestId("complaint-reference")).toHaveTextContent("PEN-20261217-LOW201");
+
+    await user.click(screen.getByRole("button", { name: "Share Feedback" }));
+    expect(window.location.pathname).toBe("/feedback");
+
+    window.history.replaceState({}, "", "/");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(await screen.findByLabelText(/Full Name/i)).toBeInTheDocument();
+    expect(screen.queryByTestId("complaint-reference")).not.toBeInTheDocument();
+  });
 });

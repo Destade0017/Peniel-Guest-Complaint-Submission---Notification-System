@@ -300,4 +300,69 @@ describe("Phase 9B-4 — Public Guest Feedback Experience", () => {
 
     expect(await screen.findByTestId("feedback-reference")).toHaveTextContent("FB-20261216-RETRY1");
   });
+
+  it("LOW-1: supports arrow-key navigation, wrapping, focus movement, selection updates, and roving tabindex on both radio groups", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [] }),
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    const general = screen.getByRole("radio", { name: /General/i });
+    const suggestion = screen.getByRole("radio", { name: /Suggestion/i });
+    const compliment = screen.getByRole("radio", { name: /Compliment/i });
+
+    // Initial roving tabindex on Feedback Type (General selected by default)
+    expect(general).toHaveAttribute("tabindex", "0");
+    expect(suggestion).toHaveAttribute("tabindex", "-1");
+    expect(compliment).toHaveAttribute("tabindex", "-1");
+
+    general.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(suggestion).toHaveFocus();
+    expect(suggestion).toHaveAttribute("aria-checked", "true");
+    expect(suggestion).toHaveAttribute("tabindex", "0");
+    expect(general).toHaveAttribute("tabindex", "-1");
+
+    await user.keyboard("{ArrowDown}");
+    expect(compliment).toHaveFocus();
+    expect(compliment).toHaveAttribute("aria-checked", "true");
+
+    // Wrap forward from last -> first
+    await user.keyboard("{ArrowRight}");
+    expect(general).toHaveFocus();
+    expect(general).toHaveAttribute("aria-checked", "true");
+
+    // Wrap backward from first -> last
+    await user.keyboard("{ArrowLeft}");
+    expect(compliment).toHaveFocus();
+    expect(compliment).toHaveAttribute("aria-checked", "true");
+
+    // Overall Rating starts unchecked -> 1 star is initial Tab stop (tabIndex 0)
+    const star1 = screen.getByRole("radio", { name: "1 star" });
+    const star2 = screen.getByRole("radio", { name: "2 stars" });
+    const star5 = screen.getByRole("radio", { name: "5 stars" });
+    expect(star1).toHaveAttribute("tabindex", "0");
+    expect(star2).toHaveAttribute("tabindex", "-1");
+    expect(star5).toHaveAttribute("tabindex", "-1");
+
+    star1.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(star2).toHaveFocus();
+    expect(star2).toHaveAttribute("aria-checked", "true");
+    expect(star2).toHaveAttribute("tabindex", "0");
+    expect(star1).toHaveAttribute("tabindex", "-1");
+
+    // Wrap backward from 1 -> 5
+    await user.keyboard("{ArrowLeft}");
+    expect(star1).toHaveFocus();
+    expect(star1).toHaveAttribute("aria-checked", "true");
+
+    await user.keyboard("{ArrowUp}");
+    expect(star5).toHaveFocus();
+    expect(star5).toHaveAttribute("aria-checked", "true");
+    expect(star5).toHaveAttribute("tabindex", "0");
+  });
 });
