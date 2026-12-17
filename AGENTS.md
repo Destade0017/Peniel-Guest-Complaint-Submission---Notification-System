@@ -49,6 +49,21 @@ Requirement labels: [C] confirmed, [E] existing, [R] recommended (not approved),
 - Keep email-provider failures from deleting or losing a complaint.
 - Do not add Redis/BullMQ or microservices without explicit approval.
 
+## Frontend Architecture & Redesign Governance (Botanical Alabaster & Architectural Precision)
+
+The frontend is structured into three directories: `frontend/guest/` (public Guest Portal), `frontend/staff/` (authenticated Staff Portal), and `frontend/shared/` (approved shared tokens, UI primitives, `BrandLogo`, `StatusBadge`, `httpClient`, and shared feedback constants). Legacy `client/` is retained as a read-only migration baseline.
+
+Non-negotiable frontend invariants:
+- **Strict portal separation:** `frontend/guest/` and `frontend/staff/` remain completely separate applications and deployments. Never combine them, never import Staff code/routes/tokens into Guest, and never import Guest submission/tracking code/routes into Staff.
+- **Scoped `frontend/shared/`:** Place only explicitly approved visual primitives, design tokens, branding, HTTP transport, and shared constants in `frontend/shared/`. Never add portal-specific business logic, auth state, or role-specific views to `frontend/shared/`.
+- **Backend & contracts frozen during frontend redesign:** Backend code (`server/`), PostgreSQL/Prisma schemas, API contracts, and request/response payloads are outside redesign scope and must remain unchanged.
+- **Auth, RBAC, tracking & routing preserved:** Staff authentication, JWT lifecycle (`peniel_staff_token`, `/auth/me`, forced password-change gate, session-race guards), RBAC/privacy projections, Guest in-memory tracking-token handoff and `?token=` URL scrubbing, and custom History API routing must remain unchanged.
+- **Approved redesign direction:** Evolve toward *Botanical Alabaster & Architectural Precision* — warm editorial hospitality for Guest Portal (editorial serif headings permitted) and an Apple-inspired operational workspace with a left desktop sidebar for Staff Portal (primarily sans-serif typography). Use native CSS transitions (no animation library) and keep existing inline SVG icons initially.
+- **Zero unapproved dependencies or scope creep:** Never install, upgrade, or remove npm packages without explicit approval. Never introduce new features or unapproved form fields disguised as visual improvements.
+- **Legacy `client/` untouched:** Do not modify or delete `client/` unless explicitly instructed.
+- **Test & verification discipline:** Never weaken or delete existing tests (currently 44 Guest, 108 Staff, 228 Server) to accommodate visual changes. Every redesign phase must be incremental and independently verifiable via `npm run test:portals`, `npm run build:portals`, and real-browser inspection.
+- **Focused governance rules & skills:** Follow `.agents/rules/design-system-governance.md`, `.agents/rules/complaint-ui-security.md`, and `.agents/rules/accessibility-responsive.md`, and use `.agents/skills/peniel-browser-verification/SKILL.md` and `.agents/skills/peniel-frontend-quality-audit/SKILL.md`.
+
 ## Working method
 
 - Work on one narrow task at a time.
