@@ -49,6 +49,22 @@ const envSchema = z
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     PORT: z.coerce.number().int().min(1).max(65535).default(5000),
     CLIENT_ORIGIN: z.string().trim().url("CLIENT_ORIGIN must be a valid URL"),
+    STAFF_CLIENT_ORIGIN: z
+      .string()
+      .trim()
+      .url("STAFF_CLIENT_ORIGIN must be a valid URL")
+      .refine(
+        (val) => {
+          try {
+            const parsed = new URL(val);
+            return parsed.protocol === "http:" || parsed.protocol === "https:";
+          } catch {
+            return false;
+          }
+        },
+        { message: "STAFF_CLIENT_ORIGIN must use http or https protocol" }
+      )
+      .optional(),
     DATABASE_URL: z.string().trim().min(1, "DATABASE_URL is required"),
     RESEND_API_KEY: z.string().trim().optional().default(""),
     EMAIL_FROM: z.string().trim().min(1, "EMAIL_FROM is required"),

@@ -11,7 +11,19 @@ import authRouter from "./routes/auth.routes.js";
 import trackingRouter from "./routes/tracking.routes.js";
 import staffRouter from "./routes/staff.routes.js";
 
-export function createApp() {
+export function buildAllowedCorsOrigins(config = env) {
+  const candidates = [config?.CLIENT_ORIGIN, config?.STAFF_CLIENT_ORIGIN].filter(Boolean);
+  const normalized = candidates.map((value) => {
+    try {
+      return new URL(value).origin;
+    } catch {
+      return String(value).trim().replace(/\/+$/, "");
+    }
+  });
+  return [...new Set(normalized)];
+}
+
+export function createApp({ allowedOrigins = buildAllowedCorsOrigins(env) } = {}) {
   const app = express();
 
   app.set("trust proxy", 1);
@@ -19,7 +31,7 @@ export function createApp() {
   app.use(helmet());
   app.use(
     cors({
-      origin: env.CLIENT_ORIGIN,
+      origin: allowedOrigins,
       methods: ["GET", "POST", "PATCH", "OPTIONS"],
     })
   );
