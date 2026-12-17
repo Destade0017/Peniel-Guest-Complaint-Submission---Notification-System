@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useState } from "react";
+import { fetchComplaintCategories } from "./api/guestComplaints.js";
+import { ComplaintForm } from "./components/ComplaintForm.jsx";
+import { ConfirmationCard } from "./components/ConfirmationCard.jsx";
+import { GuestPortalHeader } from "./components/GuestPortalHeader.jsx";
+import { GuestFeedbackPage } from "./pages/GuestFeedbackPage.jsx";
+import { GuestTrackingPage } from "./pages/GuestTrackingPage.jsx";
+
+function getRouteFromLocation() {
+  const path = window.location.pathname;
+  const params = new URLSearchParams(window.location.search);
+  return { path, tokenParam: params.get("token") || "" };
+}
+
+export default function GuestApp() {
+  const [route, setRoute] = useState(getRouteFromLocation);
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState("");
+  const [submissionResult, setSubmissionResult] = useState(null);
+  // In-memory-only tracking token handoff: never written to URL, history state, or Web Storage
+  const [inMemoryTrackingToken, setInMemoryTrackingToken] = useState("");
+
+  const navigate = useCallback((path, search = "") => {
+    const nextUrl = `${path}${search}`;
+    window.history.pushState({}, "", nextUrl);
+    setRoute(getRouteFromLocation());
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const next = getRouteFromLocation();
+      if (!next.path.startsWith("/track")) {
+        setInMemoryTrackingToken("");
+      }
+      setRoute(next);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const loadCategories = useCallback(async () => {
+    setCategoriesLoading(true);
+    setCategoriesError("");
+    try {
+      const data = await fetchComplaintCategories();
+      setCategories(data);
+    } catch {
+      setCategoriesError("Unable to load complaint categories. Please try again.");
+    } finally {
+      setCategoriesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCategories();
+  }, [loadCategories]);
+
+  const isTrackingRoute = route.path === "/track" || route.path.startsWith("/track/");
+  const isGuestFeedbackRoute = route.path === "/feedback" || route.path === "/feedback/";
+  const guestActiveRoute = isTrackingRoute
+    ? "track"
+    : isGuestFeedbackRoute
+      ? "feedback"
+      : "submit";
+
+  const handleNavigateGuestHome = () => {
+    setSubmissionResult(null);
+    setInMemoryTrackingToken("");
+    navigate("/");
+  };
+
+  const handleNavigateGuestFeedback = () => {
+    setInMemoryTrackingToken("");
+    navigate("/feedback");
+  };
+
+  const handleNavigateGuestTrack = () => {
+    setInMemoryTrackingToken("");
+    navigate("/track");
+  };
+
+  return (
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <GuestPortalHeader
+        activeRoute={guestActiveRoute}
+        onNavigateHome={handleNavigateGuestHome}
+        onNavigateFeedback={handleNavigateGuestFeedback}
+        onNavigateTrack={handleNavigateGuestTrack}
+      />
+
+      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+        <div className="mb-8 text-center">
+          <p className="text-[11px] font-semibold tracking-[0.16em] text-[var(--accent-amber-ink)] uppercase">
+            Peniel Serviced Apartments
+          </p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[30px]">
+            {isTrackingRoute
+              ? "Complaint Status & Tracking"
+              : isGuestFeedbackRoute
+                ? "Guest Feedback"
+                : "Guest Complaint Submission"}
+          </h1>
+        </div>
+
+        <main>
+          {isTrackingRoute ? (
+            <GuestTrackingPage initialToken={inMemoryTrackingToken || route.tokenParam} />
+          ) : isGuestFeedbackRoute ? (
+            <GuestFeedbackPage />
+          ) : submissionResult ? (
+            <ConfirmationCard
+              reference={submissionResult.reference}
+              hasTrackingAccess={Boolean(submissionResult.trackingToken)}
+              onTrackNow={() => {
+                setInMemoryTrackingToken(submissionResult.trackingToken || "");
+                navigate("/track");
+              }}
+              onSubmitAnother={() => {
+                setSubmissionResult(null);
+                setInMemoryTrackingToken("");
+              }}
+            />
+          ) : (
+            <ComplaintForm
+              categories={categories}
+              categoriesLoading={categoriesLoading}
+              categoriesError={categoriesError}
+              onRetryCategories={loadCategories}
+              onSuccess={(result) => setSubmissionResult(result)}
+            />
+          )}
+        </main>
+
+        <footer className="mt-10 text-center text-xs text-[var(--text-muted)]">
+          &copy; {new Date().getFullYear()} Peniel Serviced Apartments
+        </footer>
+      </div>
+    </div>
+  );
+}
