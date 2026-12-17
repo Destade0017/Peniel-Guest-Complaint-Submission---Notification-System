@@ -356,7 +356,10 @@ describe("Phase 9B-2 — Guest Shell, StatusBadge v2.2 & Complaint Submission Re
     // 2. Browser Back to "/" must NOT restore stale ConfirmationCard or its token
     window.history.replaceState({}, "", "/");
     window.dispatchEvent(new PopStateEvent("popstate"));
-    expect(await screen.findByLabelText(/Full Name/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Guest Complaint Submission" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/Complaint Category/i)).toBeInTheDocument();
     expect(screen.queryByTestId("complaint-reference")).not.toBeInTheDocument();
 
     // 3. Submit again, then navigate away via Share Feedback -> returning to "/" via popstate shows fresh form
@@ -380,7 +383,10 @@ describe("Phase 9B-2 — Guest Shell, StatusBadge v2.2 & Complaint Submission Re
 
     window.history.replaceState({}, "", "/");
     window.dispatchEvent(new PopStateEvent("popstate"));
-    expect(await screen.findByLabelText(/Full Name/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Guest Complaint Submission" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/Complaint Category/i)).toBeInTheDocument();
     expect(screen.queryByTestId("complaint-reference")).not.toBeInTheDocument();
   });
 });
