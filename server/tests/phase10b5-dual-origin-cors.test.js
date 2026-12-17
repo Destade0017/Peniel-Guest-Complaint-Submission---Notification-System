@@ -3,7 +3,7 @@ import request from "supertest";
 import { parseEnv } from "../src/config/env.js";
 import { buildAllowedCorsOrigins, createApp } from "../src/app.js";
 import { buildTrackingUrl } from "../src/utils/tracking-token.js";
-import { buildGuestConfirmationEmail } from "../src/email/complaint-email.template.js";
+import { buildNotificationEmail } from "../src/email/complaint-email.template.js";
 
 const BASE_ENV = Object.freeze({
   NODE_ENV: "test",
@@ -156,15 +156,18 @@ describe("Phase 10B-5 — Dual-Origin Backend CORS Configuration", () => {
       expect(url).toContain("/track?token=sample-token-abc123");
       expect(url.startsWith("http://localhost:5173/track?token=")).toBe(true);
 
-      const email = buildGuestConfirmationEmail({
-        reference: "PEN-20261217-TEST01",
-        guestName: "Ada Guest",
-        roomNumber: "204",
-        block: "ELIM",
-        categoryLabel: "Housekeeping",
-        subject: "Test issue",
-        createdAt: new Date("2026-12-17T08:00:00.000Z"),
-        trackingUrl: url,
+      const email = buildNotificationEmail({
+        type: "GUEST_CONFIRMATION",
+        complaint: {
+          reference: "PEN-20261217-TEST01",
+          guestName: "Ada Guest",
+          roomNumber: "204",
+          block: "ELIM",
+          category: "HOUSEKEEPING",
+          subject: "Test issue",
+          createdAt: "2026-12-17T08:00:00.000Z",
+        },
+        payload: { trackingUrl: url },
       });
       expect(email.text).toContain("http://localhost:5173/track?token=sample-token-abc123");
       expect(email.html).toContain("http://localhost:5173/track?token=sample-token-abc123");

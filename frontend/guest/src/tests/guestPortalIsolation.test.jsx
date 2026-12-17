@@ -146,12 +146,13 @@ describe("Phase 10B-3 — Independent Guest Portal Isolation & Compliance", () =
 
   it("supports sm, md, and lg sizing on shared BrandLogo", () => {
     const { rerender } = render(<BrandLogo size="sm" />);
-    expect(screen.getByRole("img", { name: "Peniel Serviced Apartments" }).className).toContain(
-      "h-8"
-    );
+    const smLogo = screen.getByRole("img", { name: "Peniel Serviced Apartments" });
+    expect(smLogo.className).toContain("h-[96px]");
+    expect(smLogo.parentElement.className).toContain("h-9");
     rerender(<BrandLogo size="lg" alt="Peniel Official Logo" />);
     const lgLogo = screen.getByRole("img", { name: "Peniel Official Logo" });
-    expect(lgLogo.className).toContain("h-14");
+    expect(lgLogo.className).toContain("h-[176px]");
+    expect(lgLogo.parentElement.className).toContain("h-16");
     expect(lgLogo.className).toContain("object-contain");
   });
 });

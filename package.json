@@ -1,0 +1,17 @@
+{
+  "name": "peniel-complaints-workspace",
+  "private": true,
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:guest": "npm --prefix frontend/guest run dev",
+    "dev:staff": "npm --prefix frontend/staff run dev",
+    "dev:portals": "sh -c 'trap \"kill 0\" INT TERM; npm run dev:guest & npm run dev:staff & wait'",
+    "test:guest": "npm --prefix frontend/guest test",
+    "test:staff": "npm --prefix frontend/staff test",
+    "test:portals": "npm run test:guest && npm run test:staff",
+    "test:server": "npm --prefix server test",
+    "build:guest": "npm --prefix frontend/guest run build",
+    "build:staff": "npm --prefix frontend/staff run build",
+    "build:portals": "npm run build:guest && npm run build:staff"
+  }
+}
