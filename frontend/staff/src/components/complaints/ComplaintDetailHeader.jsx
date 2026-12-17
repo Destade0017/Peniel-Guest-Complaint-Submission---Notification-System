@@ -18,11 +18,11 @@ export function ComplaintDetailHeader({ complaint, userRole, onBack }) {
         </Button>
       </div>
 
-      <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow-xs)] sm:p-6">
+      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow-xs)] sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-2">
+          <div className="min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs font-semibold tracking-tight text-[var(--text-primary)]">
+              <span className="inline-flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs font-semibold tracking-tight text-[var(--text-primary)]">
                 {complaint.reference}
               </span>
               <StatusBadge status={complaint.status} />
@@ -49,7 +49,7 @@ export function ComplaintDetailHeader({ complaint, userRole, onBack }) {
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
               {complaint.categoryLabel && <span>{complaint.categoryLabel}</span>}
-              <span aria-hidden="true">&middot;</span>
+              {complaint.categoryLabel && <span aria-hidden="true">&middot;</span>}
               <span>
                 Department:{" "}
                 <strong className="font-medium text-[var(--text-primary)]">

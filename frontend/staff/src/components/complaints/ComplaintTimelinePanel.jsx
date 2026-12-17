@@ -100,52 +100,67 @@ export function ComplaintTimelinePanel({
   return (
     <div className="space-y-6">
       {/* Updates & Internal Notes */}
-      <Card>
+      <Card className="rounded-xl">
         <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
           <CardTitle>Updates &amp; Internal Notes</CardTitle>
           <CardDescription>
             {isDepartment
               ? "Internal operational notes visible only to staff. Departments cannot publish guest-visible updates."
-              : "Record internal staff notes or guest-visible progress entries."}
+              : "Record internal staff notes (never shown to guests) or guest-visible progress entries."}
           </CardDescription>
         </CardHeader>
 
         <CardContent className="pt-5 space-y-5">
           {updates.length === 0 ? (
-            <p className="text-[14px] text-[var(--text-muted)]">No updates recorded yet.</p>
+            <p className="text-[14px] text-[var(--text-tertiary)]">No updates recorded yet.</p>
           ) : (
             <ol className="space-y-3">
-              {updates.map((item) => (
-                <li
-                  key={item.id}
-                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 p-4 space-y-2"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[13px] font-semibold text-[var(--text-primary)]">
-                        {item.authorLabel || item.authorRole}
-                      </span>
-                      <Badge
-                        tone={item.visibility === "GUEST_VISIBLE" ? "info" : "neutral"}
-                        dot={false}
-                      >
-                        {item.visibility === "GUEST_VISIBLE" ? "Guest Visible" : "Internal"}
-                      </Badge>
-                      {item.kind && (
-                        <Badge tone="neutral" dot={false}>
-                          {UPDATE_KIND_LABELS[item.kind] || item.kind}
+              {updates.map((item) => {
+                const isGuestVisible = item.visibility === "GUEST_VISIBLE";
+                return (
+                  <li
+                    key={item.id}
+                    className={`rounded-xl border border-l-[3px] p-4 space-y-2 ${
+                      isGuestVisible
+                        ? "border-[var(--semantic-info-border)] border-l-[var(--semantic-info-text)] bg-[var(--semantic-info-bg)]/50"
+                        : "border-[var(--border-hairline)] border-l-[var(--text-secondary)] bg-[var(--bg-subtle)]/75"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                          {item.authorLabel || item.authorRole}
+                        </span>
+                        <Badge tone={isGuestVisible ? "info" : "neutral"} dot={false}>
+                          {isGuestVisible ? "Guest Visible" : "Internal"}
                         </Badge>
-                      )}
+                        {item.kind && (
+                          <Badge tone="neutral" dot={false}>
+                            {UPDATE_KIND_LABELS[item.kind] || item.kind}
+                          </Badge>
+                        )}
+                      </div>
+                      <span className="text-xs text-[var(--text-tertiary)] tabular-nums">
+                        {formatDateTime(item.createdAt)}
+                      </span>
                     </div>
-                    <span className="text-xs text-[var(--text-muted)]">
-                      {formatDateTime(item.createdAt)}
-                    </span>
-                  </div>
-                  <p className="text-[14px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap">
-                    {item.message}
-                  </p>
-                </li>
-              ))}
+                    <p className="text-[14px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words">
+                      {item.message}
+                    </p>
+                    <p
+                      className={`text-[11px] font-medium ${
+                        isGuestVisible
+                          ? "text-[var(--semantic-info-text)]"
+                          : "text-[var(--text-tertiary)]"
+                      }`}
+                    >
+                      {isGuestVisible
+                        ? "Visible on guest tracking page"
+                        : "Staff only · Never shown to guest"}
+                    </p>
+                  </li>
+                );
+              })}
             </ol>
           )}
 
@@ -184,6 +199,18 @@ export function ComplaintTimelinePanel({
                 )}
               </div>
 
+              <div
+                className={`rounded-lg border px-3 py-2 text-xs font-medium ${
+                  !isDepartment && visibility === "GUEST_VISIBLE"
+                    ? "border-[var(--semantic-info-border)] bg-[var(--semantic-info-bg)]/60 text-[var(--semantic-info-text)]"
+                    : "border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                }`}
+              >
+                {!isDepartment && visibility === "GUEST_VISIBLE"
+                  ? "Guest-visible entry — appears on the guest tracking page (does not send an automatic email)."
+                  : "Staff-only internal note — never shown or emailed to the guest."}
+              </div>
+
               <Textarea
                 id="update-message"
                 label={isDepartment ? "Internal Note" : "Update Message"}
@@ -218,7 +245,7 @@ export function ComplaintTimelinePanel({
               </Button>
             </form>
           ) : (
-            <p className="border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--text-muted)]">
+            <p className="border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--text-tertiary)]">
               Departments cannot add notes to closed or rejected complaints.
             </p>
           )}
@@ -271,14 +298,14 @@ export function ComplaintTimelinePanel({
 
       {/* Status & Assignment Timelines — Management & Front Desk ONLY */}
       {isFullReadRole && (statusHistory.length > 0 || assignments.length > 0) && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Card>
+        <div className="grid grid-cols-1 gap-6">
+          <Card className="rounded-xl">
             <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
               <CardTitle>Status History</CardTitle>
             </CardHeader>
             <CardContent className="pt-5">
               {statusHistory.length === 0 ? (
-                <p className="text-[14px] text-[var(--text-muted)]">No status transitions yet.</p>
+                <p className="text-[14px] text-[var(--text-tertiary)]">No status transitions yet.</p>
               ) : (
                 <ol className="space-y-3">
                   {statusHistory.map((entry) => (
@@ -291,14 +318,14 @@ export function ComplaintTimelinePanel({
                           {entry.fromStatus && (
                             <>
                               <StatusBadge status={entry.fromStatus} />
-                              <span aria-hidden="true" className="text-xs text-[var(--text-muted)]">
+                              <span aria-hidden="true" className="text-xs text-[var(--text-tertiary)]">
                                 &rarr;
                               </span>
                             </>
                           )}
                           <StatusBadge status={entry.toStatus} />
                         </div>
-                        <span className="text-xs text-[var(--text-muted)]">
+                        <span className="text-xs text-[var(--text-tertiary)] tabular-nums">
                           {formatDateTime(entry.createdAt)}
                         </span>
                       </div>
@@ -315,13 +342,13 @@ export function ComplaintTimelinePanel({
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="rounded-xl">
             <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
               <CardTitle>Assignment History</CardTitle>
             </CardHeader>
             <CardContent className="pt-5">
               {assignments.length === 0 ? (
-                <p className="text-[14px] text-[var(--text-muted)]">No assignments recorded yet.</p>
+                <p className="text-[14px] text-[var(--text-tertiary)]">No assignments recorded yet.</p>
               ) : (
                 <ol className="space-y-3">
                   {assignments.map((a) => (
@@ -339,7 +366,7 @@ export function ComplaintTimelinePanel({
                           {a.endedAt ? "Ended" : "Active"}
                         </Badge>
                       </div>
-                      <p className="text-xs text-[var(--text-secondary)]">
+                      <p className="text-xs text-[var(--text-secondary)] tabular-nums">
                         Assigned by {a.assignedByLabel || "Management"} on{" "}
                         {formatDateTime(a.assignedAt)}
                       </p>

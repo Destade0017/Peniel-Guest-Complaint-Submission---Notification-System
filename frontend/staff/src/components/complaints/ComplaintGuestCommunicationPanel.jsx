@@ -119,7 +119,7 @@ export function ComplaintGuestCommunicationPanel({
 
   return (
     <section aria-label="Guest Communication">
-    <Card>
+    <Card className="rounded-xl">
       <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -158,12 +158,12 @@ export function ComplaintGuestCommunicationPanel({
 
         {/* Sent Guest Communication History */}
         <div className="space-y-2.5">
-          <h3 className="text-xs font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
+          <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
             Sent Guest Communications ({communications.length})
           </h3>
 
           {communications.length === 0 ? (
-            <p className="text-[14px] text-[var(--text-muted)]">
+            <p className="text-[14px] text-[var(--text-tertiary)]">
               No guest communications have been sent for this complaint yet.
             </p>
           ) : (
@@ -171,29 +171,32 @@ export function ComplaintGuestCommunicationPanel({
               {communications.map((comm) => (
                 <li
                   key={comm.id}
-                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 p-4 space-y-2"
+                  className="rounded-xl border border-[var(--brand-brass-border)] border-l-[3px] border-l-[var(--brand-brass)] bg-[var(--brand-brass-tint)]/35 p-4 space-y-2"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[13px] font-semibold text-[var(--text-primary)]">
                         {comm.sentByLabel || comm.sentByRole || "Staff"}
                       </span>
+                      <Badge tone="amber" dot={false}>
+                        Guest Email
+                      </Badge>
                       {!isAnonymised &&
                         typeof comm.toEmail === "string" &&
                         comm.toEmail.trim().length > 0 && (
-                          <span className="text-xs text-[var(--text-muted)]">
+                          <span className="break-all text-xs text-[var(--text-tertiary)]">
                             to {comm.toEmail}
                           </span>
                         )}
                     </div>
-                    <span className="text-xs text-[var(--text-muted)]">
+                    <span className="text-xs text-[var(--text-tertiary)] tabular-nums">
                       {formatDateTime(comm.createdAt)}
                     </span>
                   </div>
                   <p className="text-[14px] font-semibold text-[var(--text-primary)]">
                     {comm.subject}
                   </p>
-                  <p className="text-[14px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap">
+                  <p className="text-[14px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap break-words">
                     {comm.bodyText}
                   </p>
                 </li>
@@ -216,7 +219,7 @@ export function ComplaintGuestCommunicationPanel({
                 <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
                   Send Email Update to Guest
                 </h3>
-                <span className="text-xs text-[var(--text-muted)]">
+                <span className="break-all text-xs text-[var(--text-tertiary)]">
                   Recipient: {complaint.email}
                 </span>
               </div>

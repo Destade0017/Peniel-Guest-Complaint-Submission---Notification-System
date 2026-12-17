@@ -197,20 +197,38 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
 
   if (loading) {
     return (
-      <div aria-busy="true" aria-label="Loading complaint details" className="space-y-4">
-        <Card>
+      <div aria-busy="true" aria-label="Loading complaint details" className="space-y-6">
+        <Card className="rounded-xl">
           <CardContent className="pt-6 space-y-3">
             <Skeleton className="h-4 w-36" />
             <Skeleton className="h-7 w-2/3" />
             <Skeleton className="h-4 w-1/2" />
           </CardContent>
         </Card>
-        <Card>
-          <CardContent className="pt-6 space-y-3">
-            <Skeleton className="h-5 w-44" />
-            <Skeleton className="h-24 w-full" />
-          </CardContent>
-        </Card>
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="space-y-6 xl:col-span-7">
+            <Card className="rounded-xl">
+              <CardContent className="pt-6 space-y-3">
+                <Skeleton className="h-5 w-44" />
+                <Skeleton className="h-24 w-full" />
+              </CardContent>
+            </Card>
+            <Card className="rounded-xl">
+              <CardContent className="pt-6 space-y-3">
+                <Skeleton className="h-5 w-48" />
+                <Skeleton className="h-20 w-full" />
+              </CardContent>
+            </Card>
+          </div>
+          <div className="space-y-6 xl:col-span-5">
+            <Card className="rounded-xl">
+              <CardContent className="pt-6 space-y-3">
+                <Skeleton className="h-5 w-40" />
+                <Skeleton className="h-28 w-full" />
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       </div>
     );
   }
@@ -284,209 +302,217 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
         </Alert>
       )}
 
-      <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
+        {/* Main content column: complaint details, narrative, internal notes, timeline & audit history */}
+        <div className="min-w-0 space-y-6 xl:col-span-7">
+          <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
 
-      <ComplaintWorkflowActions
-        key={`workflow-${complaint.id}`}
-        complaint={complaint}
-        userRole={user?.role}
-        busyAction={busyAction}
-        actionFieldErrors={actionFieldErrors}
-        onAssign={(payload) =>
-          runMutation("assign", () => assignStaffComplaint(token, complaintId, payload), {
-            successMessage: "Complaint assigned to department.",
-          })
-        }
-        onReassign={(payload) =>
-          runMutation("reassign", () => reassignStaffComplaint(token, complaintId, payload), {
-            successMessage: "Complaint reassigned to new department.",
-          })
-        }
-        onReject={(payload) =>
-          runMutation("reject", () => rejectStaffComplaint(token, complaintId, payload), {
-            successMessage: "Complaint has been rejected.",
-          })
-        }
-        onStartWork={() =>
-          runMutation("start-work", () => startStaffComplaintWork(token, complaintId), {
-            successMessage: "Work started. Complaint is now In Progress.",
-          })
-        }
-        onSubmitResolution={(payload) =>
-          runMutation(
-            "submit-resolution",
-            () => submitStaffComplaintResolution(token, complaintId, payload),
-            {
-              successMessage: "Resolution submitted for Management review.",
-            }
-          )
-        }
-        onApproveResolution={(payload) =>
-          runMutation(
-            "approve",
-            () => approveStaffComplaintResolution(token, complaintId, payload),
-            {
-              successMessage: "Resolution approved and complaint closed.",
-            }
-          )
-        }
-        onReturnResolution={(payload) =>
-          runMutation(
-            "return",
-            () => returnStaffComplaintResolution(token, complaintId, payload),
-            {
-              successMessage: "Resolution returned to the assigned department for revision.",
-            }
-          )
-        }
-        onCloseLegacyResolved={(payload) =>
-          runMutation(
-            "legacy-close",
-            () =>
-              updateStaffComplaintStatus(token, complaintId, {
-                status: "CLOSED",
-                ...(payload?.note ? { note: payload.note } : {}),
-              }),
-            {
-              successMessage: "Historical legacy complaint closed.",
-            }
-          )
-        }
-      />
-
-      {(user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") && (
-        <ComplaintGuestCommunicationPanel
-          key={`guest-comm-${complaint.id}`}
-          complaint={complaint}
-          userRole={user?.role}
-          busyAction={busyAction}
-          commFieldErrors={commFieldErrors}
-          onSendGuestCommunication={(payload) =>
-            runMutation(
-              "send-guest-comm",
-              () => sendStaffGuestCommunication(token, complaintId, payload),
-              {
-                successMessage: (result) =>
-                  result?.duplicate
-                    ? "Guest communication was already queued for this request."
-                    : "Guest communication queued for email delivery.",
-                target: "guest-comm",
+          <ComplaintTimelinePanel
+            key={`timeline-${complaint.id}`}
+            complaint={complaint}
+            userRole={user?.role}
+            busyAction={busyAction}
+            noteFieldErrors={noteFieldErrors}
+            onAddUpdate={(payload) =>
+              runMutation("add-update", () => addStaffProgressUpdate(token, complaintId, payload), {
+                successMessage:
+                  payload.visibility === "GUEST_VISIBLE"
+                    ? "Guest-visible update posted."
+                    : "Internal note added.",
+                target: "note",
                 refetchAfter: true,
-              }
-            )
-          }
-          onDismissAwaitingCommunication={() =>
-            runMutation(
-              "dismiss-awaiting",
-              () => dismissStaffAwaitingCommunication(token, complaintId),
-              {
-                successMessage: "Awaiting guest communication reminder dismissed.",
-              }
-            )
-          }
-        />
-      )}
+              })
+            }
+          />
+        </div>
 
-      {(user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") && (
-        <ComplaintEscalationPanel
-          key={`escalation-${complaint.id}`}
-          complaint={complaint}
-          userRole={user?.role}
-          busyAction={busyAction}
-          escalationFieldErrors={escalationFieldErrors}
-          onEscalate={(payload) =>
-            runMutation("escalate", () => escalateStaffComplaint(token, complaintId, payload), {
-              successMessage: "Complaint formally escalated.",
-              target: "escalation",
-            })
-          }
-          onAcknowledgeEscalation={() =>
-            runMutation(
-              "acknowledge-escalation",
-              () => acknowledgeStaffComplaintEscalation(token, complaintId),
-              {
-                successMessage: "Formal escalation acknowledged.",
-                target: "escalation",
-              }
-            )
-          }
-          onRequestManagementAttention={(payload) =>
-            runMutation(
-              "request-attention",
-              () => requestStaffManagementAttention(token, complaintId, payload),
-              {
-                successMessage: (result) =>
-                  result?.duplicate
-                    ? "Management attention request was already recorded."
-                    : "Management attention requested.",
-                target: "escalation",
-                extractDetail: (result) => result?.complaint || null,
-              }
-            )
-          }
-        />
-      )}
+        {/* Supporting workflow column: actions, authorized guest communications, escalation, tracking & anonymisation */}
+        <div className="min-w-0 space-y-6 xl:col-span-5">
+          <ComplaintWorkflowActions
+            key={`workflow-${complaint.id}`}
+            complaint={complaint}
+            userRole={user?.role}
+            busyAction={busyAction}
+            actionFieldErrors={actionFieldErrors}
+            onAssign={(payload) =>
+              runMutation("assign", () => assignStaffComplaint(token, complaintId, payload), {
+                successMessage: "Complaint assigned to department.",
+              })
+            }
+            onReassign={(payload) =>
+              runMutation("reassign", () => reassignStaffComplaint(token, complaintId, payload), {
+                successMessage: "Complaint reassigned to new department.",
+              })
+            }
+            onReject={(payload) =>
+              runMutation("reject", () => rejectStaffComplaint(token, complaintId, payload), {
+                successMessage: "Complaint has been rejected.",
+              })
+            }
+            onStartWork={() =>
+              runMutation("start-work", () => startStaffComplaintWork(token, complaintId), {
+                successMessage: "Work started. Complaint is now In Progress.",
+              })
+            }
+            onSubmitResolution={(payload) =>
+              runMutation(
+                "submit-resolution",
+                () => submitStaffComplaintResolution(token, complaintId, payload),
+                {
+                  successMessage: "Resolution submitted for Management review.",
+                }
+              )
+            }
+            onApproveResolution={(payload) =>
+              runMutation(
+                "approve",
+                () => approveStaffComplaintResolution(token, complaintId, payload),
+                {
+                  successMessage: "Resolution approved and complaint closed.",
+                }
+              )
+            }
+            onReturnResolution={(payload) =>
+              runMutation(
+                "return",
+                () => returnStaffComplaintResolution(token, complaintId, payload),
+                {
+                  successMessage: "Resolution returned to the assigned department for revision.",
+                }
+              )
+            }
+            onCloseLegacyResolved={(payload) =>
+              runMutation(
+                "legacy-close",
+                () =>
+                  updateStaffComplaintStatus(token, complaintId, {
+                    status: "CLOSED",
+                    ...(payload?.note ? { note: payload.note } : {}),
+                  }),
+                {
+                  successMessage: "Historical legacy complaint closed.",
+                }
+              )
+            }
+          />
 
-      {(user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") && (
-        <ComplaintTrackingControls
-          key={`tracking-controls-${complaint.id}`}
-          complaint={complaint}
-          userRole={user?.role}
-          busyAction={busyAction}
-          onRevokeTrackingToken={() =>
-            runMutation(
-              "revoke-token",
-              () => revokeStaffComplaintTrackingToken(token, complaintId),
-              {
-                successMessage: "Guest tracking link revoked.",
-                refetchAfter: true,
+          {(user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") && (
+            <ComplaintGuestCommunicationPanel
+              key={`guest-comm-${complaint.id}`}
+              complaint={complaint}
+              userRole={user?.role}
+              busyAction={busyAction}
+              commFieldErrors={commFieldErrors}
+              onSendGuestCommunication={(payload) =>
+                runMutation(
+                  "send-guest-comm",
+                  () => sendStaffGuestCommunication(token, complaintId, payload),
+                  {
+                    successMessage: (result) =>
+                      result?.duplicate
+                        ? "Guest communication was already queued for this request."
+                        : "Guest communication queued for email delivery.",
+                    target: "guest-comm",
+                    refetchAfter: true,
+                  }
+                )
               }
-            )
-          }
-          onRegenerateTrackingToken={() =>
-            runMutation(
-              "regenerate-token",
-              () => regenerateStaffComplaintTrackingToken(token, complaintId),
-              {
-                successMessage: "New guest tracking link generated.",
-                refetchAfter: true,
+              onDismissAwaitingCommunication={() =>
+                runMutation(
+                  "dismiss-awaiting",
+                  () => dismissStaffAwaitingCommunication(token, complaintId),
+                  {
+                    successMessage: "Awaiting guest communication reminder dismissed.",
+                  }
+                )
               }
-            )
-          }
-        />
-      )}
+            />
+          )}
 
-      {user?.role === "MANAGEMENT" && (
-        <ComplaintAnonymisationPanel
-          key={`anonymisation-${complaint.id}`}
-          complaint={complaint}
-          userRole={user?.role}
-          busyAction={busyAction}
-          onAnonymise={() =>
-            runMutation("anonymise", () => anonymiseStaffComplaint(token, complaintId), {
-              successMessage: "Guest PII has been permanently anonymised.",
-            })
-          }
-        />
-      )}
+          {(user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") && (
+            <ComplaintEscalationPanel
+              key={`escalation-${complaint.id}`}
+              complaint={complaint}
+              userRole={user?.role}
+              busyAction={busyAction}
+              escalationFieldErrors={escalationFieldErrors}
+              onEscalate={(payload) =>
+                runMutation("escalate", () => escalateStaffComplaint(token, complaintId, payload), {
+                  successMessage: "Complaint formally escalated.",
+                  target: "escalation",
+                })
+              }
+              onAcknowledgeEscalation={() =>
+                runMutation(
+                  "acknowledge-escalation",
+                  () => acknowledgeStaffComplaintEscalation(token, complaintId),
+                  {
+                    successMessage: "Formal escalation acknowledged.",
+                    target: "escalation",
+                  }
+                )
+              }
+              onRequestManagementAttention={(payload) =>
+                runMutation(
+                  "request-attention",
+                  () => requestStaffManagementAttention(token, complaintId, payload),
+                  {
+                    successMessage: (result) =>
+                      result?.duplicate
+                        ? "Management attention request was already recorded."
+                        : "Management attention requested.",
+                    target: "escalation",
+                    extractDetail: (result) => result?.complaint || null,
+                  }
+                )
+              }
+            />
+          )}
 
-      <ComplaintTimelinePanel
-        key={`timeline-${complaint.id}`}
-        complaint={complaint}
-        userRole={user?.role}
-        busyAction={busyAction}
-        noteFieldErrors={noteFieldErrors}
-        onAddUpdate={(payload) =>
-          runMutation("add-update", () => addStaffProgressUpdate(token, complaintId, payload), {
-            successMessage:
-              payload.visibility === "GUEST_VISIBLE"
-                ? "Guest-visible update posted."
-                : "Internal note added.",
-            target: "note",
-            refetchAfter: true,
-          })
-        }
-      />
+          {(user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") && (
+            <ComplaintTrackingControls
+              key={`tracking-controls-${complaint.id}`}
+              complaint={complaint}
+              userRole={user?.role}
+              busyAction={busyAction}
+              onRevokeTrackingToken={() =>
+                runMutation(
+                  "revoke-token",
+                  () => revokeStaffComplaintTrackingToken(token, complaintId),
+                  {
+                    successMessage: "Guest tracking link revoked.",
+                    refetchAfter: true,
+                  }
+                )
+              }
+              onRegenerateTrackingToken={() =>
+                runMutation(
+                  "regenerate-token",
+                  () => regenerateStaffComplaintTrackingToken(token, complaintId),
+                  {
+                    successMessage: "New guest tracking link generated.",
+                    refetchAfter: true,
+                  }
+                )
+              }
+            />
+          )}
+
+          {user?.role === "MANAGEMENT" && (
+            <ComplaintAnonymisationPanel
+              key={`anonymisation-${complaint.id}`}
+              complaint={complaint}
+              userRole={user?.role}
+              busyAction={busyAction}
+              onAnonymise={() =>
+                runMutation("anonymise", () => anonymiseStaffComplaint(token, complaintId), {
+                  successMessage: "Guest PII has been permanently anonymised.",
+                })
+              }
+            />
+          )}
+        </div>
+      </div>
     </div>
   );
 }
