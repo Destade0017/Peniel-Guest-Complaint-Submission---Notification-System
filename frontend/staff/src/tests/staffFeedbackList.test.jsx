@@ -360,4 +360,35 @@ describe("Task 5E-2 — Staff Portal Navigation, Deep-Link & Session Verificatio
     expect(await screen.findByRole("button", { name: "Sign In" })).toBeInTheDocument();
     expect(window.localStorage?.getItem?.("peniel_staff_token")).toBeNull();
   });
+
+  it("Phase 3F: renders accessible feedback heading, filter region with active chips, and pagination landmark", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        mockJsonResponse({
+          data: {
+            items: SAMPLE_ITEMS,
+            pagination: { page: 1, pageSize: 20, total: 2, totalPages: 1 },
+          },
+        })
+      )
+    );
+
+    render(
+      <StaffFeedbackListPage
+        token="mgmt-jwt"
+        user={{ id: "u1", role: "MANAGEMENT", displayName: "Peniel Management" }}
+        onSelectFeedback={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("PFB-20261216-AAA111")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Guest Feedback" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Filter feedback" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Feedback pagination" })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Filter by kind"), "COMPLIMENT");
+    expect(await screen.findByText("Type: Compliment")).toBeInTheDocument();
+  });
 });
