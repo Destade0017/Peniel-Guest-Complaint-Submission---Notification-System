@@ -81,7 +81,7 @@ export default function GuestApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="min-h-screen bg-[var(--bg-guest-canvas)] text-[var(--text-primary)]">
       <GuestPortalHeader
         activeRoute={guestActiveRoute}
         onNavigateHome={handleNavigateGuestHome}
@@ -90,52 +90,58 @@ export default function GuestApp() {
       />
 
       <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
-        <div className="mb-8 text-center">
-          <p className="text-[11px] font-semibold tracking-[0.16em] text-[var(--accent-amber-ink)] uppercase">
-            Peniel Serviced Apartments
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[30px]">
-            {isTrackingRoute
-              ? "Complaint Status & Tracking"
-              : isGuestFeedbackRoute
-                ? "Guest Feedback"
-                : "Guest Complaint Submission"}
-          </h1>
+        <div className="mx-auto w-full max-w-2xl">
+          <div className="mb-8 text-center sm:mb-10">
+            <p className="text-[11px] font-semibold tracking-[0.16em] text-[var(--brand-brass-ink)] uppercase">
+              Peniel Serviced Apartments
+            </p>
+            <h1 className="font-guest-display mt-2.5 text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--text-primary)] sm:text-[36px]">
+              {isTrackingRoute
+                ? "Complaint Status & Tracking"
+                : isGuestFeedbackRoute
+                  ? "Guest Feedback"
+                  : "Guest Complaint Submission"}
+            </h1>
+            <div
+              aria-hidden="true"
+              className="mx-auto mt-5 h-px w-12 bg-[var(--brand-brass)]/45"
+            />
+          </div>
+
+          <main>
+            {isTrackingRoute ? (
+              <GuestTrackingPage initialToken={inMemoryTrackingToken || route.tokenParam} />
+            ) : isGuestFeedbackRoute ? (
+              <GuestFeedbackPage />
+            ) : submissionResult ? (
+              <ConfirmationCard
+                reference={submissionResult.reference}
+                trackingUrl={submissionResult.trackingUrl}
+                canTrack={Boolean(submissionResult.trackingToken)}
+                onTrackNow={() => {
+                  setInMemoryTrackingToken(submissionResult.trackingToken || "");
+                  navigate("/track");
+                }}
+                onSubmitAnother={() => {
+                  setSubmissionResult(null);
+                  setInMemoryTrackingToken("");
+                }}
+              />
+            ) : (
+              <ComplaintForm
+                categories={categories}
+                categoriesLoading={categoriesLoading}
+                categoriesError={categoriesError}
+                onRetryCategories={loadCategories}
+                onSuccess={(result) => setSubmissionResult(result)}
+              />
+            )}
+          </main>
+
+          <footer className="mt-12 border-t border-[var(--border-hairline)] pt-6 text-center text-xs text-[var(--text-tertiary)]">
+            &copy; {new Date().getFullYear()} Peniel Serviced Apartments
+          </footer>
         </div>
-
-        <main>
-          {isTrackingRoute ? (
-            <GuestTrackingPage initialToken={inMemoryTrackingToken || route.tokenParam} />
-          ) : isGuestFeedbackRoute ? (
-            <GuestFeedbackPage />
-          ) : submissionResult ? (
-            <ConfirmationCard
-              reference={submissionResult.reference}
-              trackingUrl={submissionResult.trackingUrl}
-              canTrack={Boolean(submissionResult.trackingToken)}
-              onTrackNow={() => {
-                setInMemoryTrackingToken(submissionResult.trackingToken || "");
-                navigate("/track");
-              }}
-              onSubmitAnother={() => {
-                setSubmissionResult(null);
-                setInMemoryTrackingToken("");
-              }}
-            />
-          ) : (
-            <ComplaintForm
-              categories={categories}
-              categoriesLoading={categoriesLoading}
-              categoriesError={categoriesError}
-              onRetryCategories={loadCategories}
-              onSuccess={(result) => setSubmissionResult(result)}
-            />
-          )}
-        </main>
-
-        <footer className="mt-10 text-center text-xs text-[var(--text-muted)]">
-          &copy; {new Date().getFullYear()} Peniel Serviced Apartments
-        </footer>
       </div>
     </div>
   );

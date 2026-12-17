@@ -1,3 +1,12 @@
 @import "tailwindcss";
 @source "../../shared/src";
 @import "../../shared/src/styles/tokens.css";
+
+.guest-nav-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.guest-nav-scroll::-webkit-scrollbar {
+  display: none;
+}
