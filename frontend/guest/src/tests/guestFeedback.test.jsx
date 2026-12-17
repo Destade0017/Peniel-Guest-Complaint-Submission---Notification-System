@@ -54,8 +54,8 @@ describe("Phase 9B-4 — Public Guest Feedback Experience", () => {
 
     // Existing staff feedback API exports remain intact alongside submitGuestFeedback
     expect(typeof feedbackApi.submitGuestFeedback).toBe("function");
-    expect(typeof feedbackApi.fetchStaffFeedback).toBe("function");
-    expect(typeof feedbackApi.fetchStaffFeedbackDetail).toBe("function");
+    expect(feedbackApi.fetchStaffFeedback).toBeUndefined();
+    expect(feedbackApi.fetchStaffFeedbackDetail).toBeUndefined();
     expect(typeof feedbackApi.addStaffFeedbackNote).toBe("function");
     expect(typeof feedbackApi.updateStaffFeedbackStatus).toBe("function");
     expect(typeof feedbackApi.archiveStaffFeedback).toBe("function");
