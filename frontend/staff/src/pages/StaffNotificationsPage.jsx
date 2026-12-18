@@ -90,6 +90,62 @@ function NotificationStatusBadge({ status }) {
   return <Badge tone={meta.tone}>{meta.label}</Badge>;
 }
 
+function getRowAccentClass(notification) {
+  if (notification?.status === "FAILED") {
+    return notification.canManualRetry
+      ? "border-l-[3px] border-l-[var(--semantic-error-solid)]"
+      : "border-l-[3px] border-l-[var(--border-strong)] bg-[var(--bg-subtle)]/25";
+  }
+  if (notification?.status === "PENDING") {
+    return "border-l-[3px] border-l-[var(--brand-brass)]";
+  }
+  if (notification?.status === "PROCESSING") {
+    return "border-l-[3px] border-l-[var(--semantic-info-text)]";
+  }
+  if (notification?.status === "SENT") {
+    return "border-l-[3px] border-l-[var(--brand-pine)]";
+  }
+  return "border-l-[3px] border-l-transparent";
+}
+
+function NotificationStatCard({ label, value, caption, tone = "neutral" }) {
+  const toneClasses =
+    tone === "error"
+      ? "border-[var(--semantic-error-border)] bg-[var(--semantic-error-bg)]/55"
+      : tone === "warning"
+        ? "border-[var(--brand-brass-border)] bg-[var(--brand-brass-tint)]/60"
+        : tone === "pine"
+          ? "border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)]/55"
+          : tone === "info"
+            ? "border-[var(--semantic-info-border)] bg-[var(--semantic-info-bg)]/55"
+            : "border-[var(--border-hairline)] bg-[var(--bg-elevated)]";
+
+  const valueColor =
+    tone === "error"
+      ? "text-[var(--semantic-error-text)]"
+      : tone === "warning"
+        ? "text-[var(--brand-brass-ink)]"
+        : tone === "pine"
+          ? "text-[var(--semantic-success-text)]"
+          : tone === "info"
+            ? "text-[var(--semantic-info-text)]"
+            : "text-[var(--text-primary)]";
+
+  return (
+    <div
+      className={`min-w-0 rounded-xl border px-4 py-3.5 shadow-[var(--shadow-xs)] ${toneClasses}`}
+    >
+      <p className="truncate text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+        {label}
+      </p>
+      <p className={`mt-1.5 font-mono text-2xl font-semibold tracking-tight tabular-nums ${valueColor}`}>
+        {value}
+      </p>
+      {caption && <p className="mt-1 truncate text-[11px] text-[var(--text-secondary)]">{caption}</p>}
+    </div>
+  );
+}
+
 export function StaffNotificationsPage({
   token,
   user,
@@ -324,14 +380,32 @@ export function StaffNotificationsPage({
   if (selectedNotificationId) {
     if (detailLoading) {
       return (
-        <div aria-busy="true" aria-label="Loading notification details" className="space-y-4">
-          <Card>
+        <div aria-busy="true" aria-label="Loading notification details" className="space-y-6">
+          <Card className="rounded-xl">
             <CardContent className="pt-6 space-y-3">
               <Skeleton className="h-5 w-40" />
               <Skeleton className="h-7 w-1/2" />
-              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-4 w-1/3" />
             </CardContent>
           </Card>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+            <div className="xl:col-span-7">
+              <Card className="rounded-xl">
+                <CardContent className="pt-6 space-y-3">
+                  <Skeleton className="h-5 w-44" />
+                  <Skeleton className="h-24 w-full" />
+                </CardContent>
+              </Card>
+            </div>
+            <div className="xl:col-span-5">
+              <Card className="rounded-xl">
+                <CardContent className="pt-6 space-y-3">
+                  <Skeleton className="h-5 w-36" />
+                  <Skeleton className="h-20 w-full" />
+                </CardContent>
+              </Card>
+            </div>
+          </div>
         </div>
       );
     }
@@ -408,15 +482,20 @@ export function StaffNotificationsPage({
           </Alert>
         )}
 
-        <Card>
+        <Card className="rounded-xl">
           <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <NotificationStatusBadge status={detail.status} />
                   {detail.isScheduledForRetry && (
                     <Badge tone="amber" dot={false}>
                       Scheduled Retry
+                    </Badge>
+                  )}
+                  {detail.status === "FAILED" && (
+                    <Badge tone={detail.canManualRetry ? "amber" : "neutral"} dot={false}>
+                      {detail.canManualRetry ? "Retryable" : "Not Retryable"}
                     </Badge>
                   )}
                 </div>
@@ -426,156 +505,191 @@ export function StaffNotificationsPage({
                 >
                   {formatTypeLabel(detail.type)}
                 </h1>
-                <p className="font-mono text-xs text-[var(--text-muted)]">{detail.id}</p>
+                <p className="inline-flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs text-[var(--text-secondary)] break-all">
+                  {detail.id}
+                </p>
               </div>
             </div>
           </CardHeader>
+        </Card>
 
-          <CardContent className="pt-5 space-y-6">
-            <dl className="grid grid-cols-1 gap-4 text-[14px] sm:grid-cols-2 lg:grid-cols-3">
-              <div>
-                <dt className="text-xs font-medium text-[var(--text-muted)]">Recipient</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)] break-all">
-                  {formatRecipient(detail.recipient)}
-                </dd>
-              </div>
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
+          {/* Main Column: Delivery Metadata & Sanitised Error Summary */}
+          <div className="min-w-0 space-y-6 xl:col-span-7">
+            <Card className="rounded-xl">
+              <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+                <CardTitle>Delivery Record</CardTitle>
+                <CardDescription>
+                  Recipient projection, attempt timestamps, linked record reference, and sanitised
+                  provider status.
+                </CardDescription>
+              </CardHeader>
 
-              <div>
-                <dt className="text-xs font-medium text-[var(--text-muted)]">CC Recipients</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)] break-all">
-                  {ccRecipients.length > 0 ? ccRecipients.join(", ") : "None"}
-                </dd>
-              </div>
+              <CardContent className="pt-5 space-y-6">
+                <dl className="grid grid-cols-1 gap-4 text-[14px] sm:grid-cols-2">
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                      Recipient
+                    </dt>
+                    <dd className="mt-1 font-medium text-[var(--text-primary)] break-all">
+                      {formatRecipient(detail.recipient)}
+                    </dd>
+                  </div>
 
-              <div>
-                <dt className="text-xs font-medium text-[var(--text-muted)]">Delivery Attempts</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                  {detail.attempts ?? 0} total ({detail.manualRetryCount ?? 0} manual{" "}
-                  {detail.manualRetryCount === 1 ? "retry" : "retries"})
-                </dd>
-              </div>
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                      CC Recipients
+                    </dt>
+                    <dd className="mt-1 font-medium text-[var(--text-primary)] break-all">
+                      {ccRecipients.length > 0 ? ccRecipients.join(", ") : "None"}
+                    </dd>
+                  </div>
 
-              <div>
-                <dt className="text-xs font-medium text-[var(--text-muted)]">Created</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                  {formatDateTime(detail.createdAt)}
-                </dd>
-              </div>
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                      Delivery Attempts
+                    </dt>
+                    <dd className="mt-1 font-medium text-[var(--text-primary)] tabular-nums">
+                      {detail.attempts ?? 0} total ({detail.manualRetryCount ?? 0} manual{" "}
+                      {detail.manualRetryCount === 1 ? "retry" : "retries"})
+                    </dd>
+                  </div>
 
-              <div>
-                <dt className="text-xs font-medium text-[var(--text-muted)]">Sent At</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                  {formatDateTime(detail.sentAt)}
-                </dd>
-              </div>
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                      Created
+                    </dt>
+                    <dd className="mt-1 font-medium text-[var(--text-primary)] tabular-nums">
+                      {formatDateTime(detail.createdAt)}
+                    </dd>
+                  </div>
 
-              <div>
-                <dt className="text-xs font-medium text-[var(--text-muted)]">Next Attempt</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                  {detail.nextAttemptAt ? formatDateTime(detail.nextAttemptAt) : "—"}
-                </dd>
-              </div>
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                      Sent At
+                    </dt>
+                    <dd className="mt-1 font-medium text-[var(--text-primary)] tabular-nums">
+                      {formatDateTime(detail.sentAt)}
+                    </dd>
+                  </div>
 
-              <div>
-                <dt className="text-xs font-medium text-[var(--text-muted)]">Last Attempt</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-secondary)]">
-                  {detail.lastAttemptAt ? formatDateTime(detail.lastAttemptAt) : "Not recorded"}
-                </dd>
-              </div>
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                      Next Attempt
+                    </dt>
+                    <dd className="mt-1 font-medium text-[var(--text-primary)] tabular-nums">
+                      {detail.nextAttemptAt ? formatDateTime(detail.nextAttemptAt) : "—"}
+                    </dd>
+                  </div>
 
-              {detail.providerMessageId && (
-                <div>
-                  <dt className="text-xs font-medium text-[var(--text-muted)]">
-                    Provider Message ID
-                  </dt>
-                  <dd className="mt-0.5 font-mono text-xs text-[var(--text-primary)] break-all">
-                    {detail.providerMessageId}
-                  </dd>
-                </div>
-              )}
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                      Last Attempt
+                    </dt>
+                    <dd className="mt-1 font-medium text-[var(--text-secondary)] tabular-nums">
+                      {detail.lastAttemptAt ? formatDateTime(detail.lastAttemptAt) : "Not recorded"}
+                    </dd>
+                  </div>
 
-              {detail.complaintReference && (
-                <div>
-                  <dt className="text-xs font-medium text-[var(--text-muted)]">
-                    Linked Complaint
-                  </dt>
-                  <dd className="mt-0.5">
-                    {onOpenComplaint && detail.complaintId ? (
-                      <button
-                        type="button"
-                        onClick={() => onOpenComplaint(detail.complaintId)}
-                        className="font-mono text-xs font-semibold text-[var(--accent-amber-ink)] hover:underline cursor-pointer"
-                      >
-                        {detail.complaintReference}
-                      </button>
-                    ) : (
-                      <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
-                        {detail.complaintReference}
-                      </span>
+                  {detail.providerMessageId && (
+                    <div>
+                      <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                        Provider Message ID
+                      </dt>
+                      <dd className="mt-1 font-mono text-xs text-[var(--text-primary)] break-all">
+                        {detail.providerMessageId}
+                      </dd>
+                    </div>
+                  )}
+
+                  {detail.complaintReference && (
+                    <div>
+                      <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                        Linked Complaint
+                      </dt>
+                      <dd className="mt-1">
+                        {onOpenComplaint && detail.complaintId ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenComplaint(detail.complaintId)}
+                            className="rounded-md font-mono text-xs font-semibold text-[var(--brand-pine)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2 cursor-pointer"
+                          >
+                            {detail.complaintReference}
+                          </button>
+                        ) : (
+                          <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                            {detail.complaintReference}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  )}
+
+                  {detail.feedbackReference && (
+                    <div>
+                      <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                        Linked Feedback
+                      </dt>
+                      <dd className="mt-1">
+                        {onOpenFeedback && detail.feedbackId ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenFeedback(detail.feedbackId)}
+                            className="rounded-md font-mono text-xs font-semibold text-[var(--brand-pine)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2 cursor-pointer"
+                          >
+                            {detail.feedbackReference}
+                          </button>
+                        ) : (
+                          <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                            {detail.feedbackReference}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+
+                {(detail.errorCode || detail.errorSummary) && (
+                  <Alert tone="error" title="Sanitised Delivery Error Details">
+                    {detail.errorCode && (
+                      <p className="font-mono text-xs font-semibold">{detail.errorCode}</p>
                     )}
-                  </dd>
-                </div>
-              )}
-
-              {detail.feedbackReference && (
-                <div>
-                  <dt className="text-xs font-medium text-[var(--text-muted)]">Linked Feedback</dt>
-                  <dd className="mt-0.5">
-                    {onOpenFeedback && detail.feedbackId ? (
-                      <button
-                        type="button"
-                        onClick={() => onOpenFeedback(detail.feedbackId)}
-                        className="font-mono text-xs font-semibold text-[var(--accent-amber-ink)] hover:underline cursor-pointer"
-                      >
-                        {detail.feedbackReference}
-                      </button>
-                    ) : (
-                      <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
-                        {detail.feedbackReference}
-                      </span>
-                    )}
-                  </dd>
-                </div>
-              )}
-            </dl>
-
-            {(detail.errorCode || detail.errorSummary) && (
-              <Alert tone="error" title="Sanitised Delivery Error Details">
-                {detail.errorCode && (
-                  <p className="font-mono text-xs font-semibold">{detail.errorCode}</p>
+                    {detail.errorSummary && <p className="mt-1">{detail.errorSummary}</p>}
+                  </Alert>
                 )}
-                {detail.errorSummary && <p className="mt-1">{detail.errorSummary}</p>}
-              </Alert>
-            )}
-          </CardContent>
-        </Card>
+              </CardContent>
+            </Card>
+          </div>
 
-        {/* Manual Retry Card */}
-        <Card>
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-            <CardTitle>Manual Delivery Retry</CardTitle>
-            <CardDescription>
-              Re-queue eligible failed notifications for immediate delivery. The server revalidates
-              eligibility transactionally before scheduling a retry.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-5 space-y-4">
-            {detail.canManualRetry ? (
-              <Button
-                variant="amber"
-                loading={retrying}
-                disabled={retrying}
-                onClick={() => setRetryConfirmOpen(true)}
-              >
-                Retry Notification
-              </Button>
-            ) : (
-              <Alert tone="info" title="Manual retry unavailable">
-                {retryUnavailableReason}
-              </Alert>
-            )}
-          </CardContent>
-        </Card>
+          {/* Supporting Column: Manual Retry Controls */}
+          <div className="min-w-0 space-y-6 xl:col-span-5">
+            <Card className="rounded-xl">
+              <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+                <CardTitle>Manual Delivery Retry</CardTitle>
+                <CardDescription>
+                  Re-queue eligible failed notifications for immediate delivery. The server
+                  revalidates eligibility transactionally before scheduling a retry.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-5 space-y-4">
+                {detail.canManualRetry ? (
+                  <Button
+                    variant="amber"
+                    loading={retrying}
+                    disabled={retrying}
+                    onClick={() => setRetryConfirmOpen(true)}
+                  >
+                    Retry Notification
+                  </Button>
+                ) : (
+                  <Alert tone="info" title="Manual retry unavailable">
+                    {retryUnavailableReason}
+                  </Alert>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
 
         <ConfirmDialog
           open={retryConfirmOpen}
@@ -595,6 +709,9 @@ export function StaffNotificationsPage({
   const hasActiveFilters = Boolean(
     statusFilter || typeFilter || appliedRecipient || createdFrom || createdTo
   );
+  const selectedStatusLabel =
+    NOTIFICATION_STATUS_OPTIONS.find((opt) => opt.value === statusFilter)?.label || statusFilter;
+  const selectedTypeLabel = typeFilter ? formatTypeLabel(typeFilter) : "";
 
   function handleApplyRecipient(event) {
     event.preventDefault();
@@ -624,12 +741,12 @@ export function StaffNotificationsPage({
     <section aria-labelledby="notifications-ops-heading" className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-[var(--accent-amber-ink)] uppercase">
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-[var(--brand-brass-ink)] uppercase">
             Management Operations
           </p>
           <h1
             id="notifications-ops-heading"
-            className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)]"
+            className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[28px]"
           >
             Notification Operations
           </h1>
@@ -639,14 +756,21 @@ export function StaffNotificationsPage({
           </p>
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={listLoading || statsLoading}
-          onClick={handleRefreshAll}
-        >
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2.5 self-start sm:self-end">
+          {!listLoading && !listError && (
+            <span className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-xs)] tabular-nums">
+              {pagination.total} {pagination.total === 1 ? "notification" : "notifications"}
+            </span>
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={listLoading || statsLoading}
+            onClick={handleRefreshAll}
+          >
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Delivery Statistics */}
@@ -663,76 +787,47 @@ export function StaffNotificationsPage({
           {statsError}
         </Alert>
       ) : statsLoading && !stats ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
           {Array.from({ length: 5 }).map((_, i) => (
-            <Card key={i}>
-              <CardContent className="pt-4 space-y-2">
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="h-7 w-12" />
-              </CardContent>
-            </Card>
+            <div
+              key={i}
+              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)]"
+              aria-hidden="true"
+            >
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="mt-2.5 h-7 w-12" />
+            </div>
           ))}
         </div>
       ) : stats ? (
         <section
           aria-label="Notification delivery statistics"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+          className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
         >
-          <Card>
-            <CardContent className="pt-4">
-              <p className="text-xs font-medium text-[var(--text-muted)]">Total</p>
-              <p className="mt-1 text-2xl font-semibold text-[var(--text-primary)]">
-                {stats.total}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-4">
-              <p className="text-xs font-medium text-[var(--text-muted)]">Sent</p>
-              <p className="mt-1 text-2xl font-semibold text-[var(--semantic-success-text)]">
-                {stats.sent}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-4">
-              <p className="text-xs font-medium text-[var(--text-muted)]">Pending</p>
-              <p className="mt-1 text-2xl font-semibold text-[var(--accent-amber-ink)]">
-                {stats.pending}
-              </p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                {stats.pendingScheduledRetry} scheduled retry
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-4">
-              <p className="text-xs font-medium text-[var(--text-muted)]">Processing</p>
-              <p className="mt-1 text-2xl font-semibold text-[var(--text-primary)]">
-                {stats.processing}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-4">
-              <p className="text-xs font-medium text-[var(--text-muted)]">Failed</p>
-              <p className="mt-1 text-2xl font-semibold text-[var(--semantic-error-text)]">
-                {stats.failed}
-              </p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                {stats.failedRetryable} retryable &middot; {stats.failedInvalidContext} blocked
-              </p>
-            </CardContent>
-          </Card>
+          <NotificationStatCard label="Total" value={stats.total} />
+          <NotificationStatCard label="Sent" value={stats.sent} tone="pine" />
+          <NotificationStatCard
+            label="Pending"
+            value={stats.pending}
+            caption={`${stats.pendingScheduledRetry} scheduled retry`}
+            tone={stats.pending > 0 ? "warning" : "neutral"}
+          />
+          <NotificationStatCard
+            label="Processing"
+            value={stats.processing}
+            tone={stats.processing > 0 ? "info" : "neutral"}
+          />
+          <NotificationStatCard
+            label="Failed"
+            value={stats.failed}
+            caption={`${stats.failedRetryable} retryable · ${stats.failedInvalidContext} blocked`}
+            tone={stats.failed > 0 ? "error" : "neutral"}
+          />
         </section>
       ) : null}
 
       {/* Filters */}
-      <Card>
+      <Card className="rounded-xl" role="region" aria-label="Filter notifications">
         <CardContent className="pt-5 space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Select
@@ -841,8 +936,8 @@ export function StaffNotificationsPage({
               </Select>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Button type="submit" variant="secondary" size="sm" disabled={listLoading}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="submit" variant="primary" size="sm" disabled={listLoading}>
                 Apply
               </Button>
               {hasActiveFilters && (
@@ -857,6 +952,32 @@ export function StaffNotificationsPage({
               )}
             </div>
           </form>
+
+          {hasActiveFilters && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3 text-xs text-[var(--text-secondary)]">
+              <span className="font-medium text-[var(--text-tertiary)]">Active filters:</span>
+              {statusFilter && (
+                <span className="inline-flex items-center rounded-md border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)] px-2 py-0.5 font-medium text-[var(--brand-pine)]">
+                  Status: {selectedStatusLabel}
+                </span>
+              )}
+              {typeFilter && (
+                <span className="inline-flex items-center rounded-md border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)] px-2 py-0.5 font-medium text-[var(--brand-pine)]">
+                  Type: {selectedTypeLabel}
+                </span>
+              )}
+              {appliedRecipient && (
+                <span className="inline-flex items-center rounded-md border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)] px-2 py-0.5 font-mono font-medium text-[var(--brand-pine)]">
+                  Recipient: {appliedRecipient}
+                </span>
+              )}
+              {(createdFrom || createdTo) && (
+                <span className="inline-flex items-center rounded-md border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)] px-2 py-0.5 font-medium text-[var(--brand-pine)] tabular-nums">
+                  Dates: {createdFrom || "Any"} → {createdTo || "Any"}
+                </span>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -877,28 +998,31 @@ export function StaffNotificationsPage({
       {listLoading ? (
         <TableSkeleton rows={5} columns={5} />
       ) : notifications.length === 0 ? (
-        <EmptyState
-          title="No notifications found"
-          description={
-            hasActiveFilters
-              ? "No notifications match the selected filters."
-              : "Transactional email notifications will appear here once queued."
-          }
-          action={
-            hasActiveFilters ? (
-              <Button variant="secondary" size="sm" onClick={handleClearFilters}>
-                Clear Filters
-              </Button>
-            ) : undefined
-          }
-        />
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
+          <EmptyState
+            title="No notifications found"
+            description={
+              hasActiveFilters
+                ? "No notifications match the selected filters."
+                : "Transactional email notifications will appear here once queued."
+            }
+            action={
+              hasActiveFilters ? (
+                <Button variant="secondary" size="sm" onClick={handleClearFilters}>
+                  Clear Filters
+                </Button>
+              ) : undefined
+            }
+          />
+        </div>
       ) : (
         <div className="space-y-4">
           {/* Desktop table */}
-          <div className="hidden md:block overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
+          <div className="hidden md:block overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
             <table className="w-full border-collapse text-left">
+              <caption className="sr-only">Notifications directory</caption>
               <thead>
-                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[11px] font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
+                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
                   <th scope="col" className="px-5 py-3.5">
                     Type &amp; Reference
                   </th>
@@ -920,18 +1044,18 @@ export function StaffNotificationsPage({
                 {notifications.map((n) => (
                   <tr
                     key={n.id}
-                    className="group transition-colors duration-150 hover:bg-[var(--bg-subtle)]/55"
+                    className={`group transition-colors duration-150 hover:bg-[var(--bg-subtle)]/60 ${getRowAccentClass(n)}`}
                   >
                     <td className="px-5 py-4 align-top">
                       <button
                         type="button"
                         onClick={() => onSelectNotification?.(n.id)}
-                        className="block w-full text-left cursor-pointer focus:outline-none focus-visible:underline"
+                        className="block w-full rounded-md text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2"
                       >
-                        <p className="font-medium text-[var(--text-primary)] group-hover:text-[var(--accent-amber-ink)] transition-colors">
+                        <p className="font-medium text-[var(--text-primary)] group-hover:text-[var(--brand-pine)] transition-colors">
                           {formatTypeLabel(n.type)}
                         </p>
-                        <p className="mt-0.5 font-mono text-xs text-[var(--text-muted)]">
+                        <p className="mt-0.5 font-mono text-xs text-[var(--text-tertiary)]">
                           {n.complaintReference || n.feedbackReference || n.id.slice(0, 8)}
                         </p>
                       </button>
@@ -939,7 +1063,7 @@ export function StaffNotificationsPage({
                     <td className="px-4 py-4 align-top text-[13px] text-[var(--text-secondary)] break-all">
                       {formatRecipient(n.recipient)}
                       {n.ccCount > 0 && (
-                        <span className="ml-1.5 text-xs text-[var(--text-muted)]">
+                        <span className="ml-1.5 text-xs text-[var(--text-tertiary)]">
                           (+{n.ccCount} CC)
                         </span>
                       )}
@@ -952,6 +1076,11 @@ export function StaffNotificationsPage({
                             Retryable
                           </Badge>
                         )}
+                        {n.status === "FAILED" && !n.canManualRetry && (
+                          <Badge tone="neutral" dot={false}>
+                            Not Retryable
+                          </Badge>
+                        )}
                       </div>
                       {n.errorCode && (
                         <p className="mt-1 font-mono text-[11px] text-[var(--semantic-error-text)]">
@@ -959,16 +1088,30 @@ export function StaffNotificationsPage({
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-4 align-top text-xs text-[var(--text-secondary)]">
+                    <td className="px-4 py-4 align-top text-xs text-[var(--text-secondary)] tabular-nums">
                       {n.attempts ?? 0}
                       {n.manualRetryCount > 0 && (
-                        <span className="block text-[11px] text-[var(--text-muted)]">
+                        <span className="block text-[11px] text-[var(--text-tertiary)]">
                           {n.manualRetryCount} manual
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-4 align-top text-right whitespace-nowrap text-xs text-[var(--text-secondary)]">
-                      {formatDateTime(n.createdAt)}
+                    <td className="px-5 py-4 align-top text-right whitespace-nowrap text-xs text-[var(--text-secondary)] tabular-nums">
+                      <span className="inline-flex items-center justify-end gap-1.5">
+                        <span>{formatDateTime(n.createdAt)}</span>
+                        <svg
+                          viewBox="0 0 20 20"
+                          fill="currentColor"
+                          aria-hidden="true"
+                          className="h-3.5 w-3.5 text-[var(--text-tertiary)] opacity-50 transition-all group-hover:translate-x-0.5 group-hover:text-[var(--brand-pine)] group-hover:opacity-100"
+                        >
+                          <path
+                            fillRule="evenodd"
+                            d="M7.22 4.22a.75.75 0 0 1 1.06 0l5.25 5.25a.75.75 0 0 1 0 1.06l-5.25 5.25a.75.75 0 1 1-1.06-1.06L11.94 10 7.22 5.28a.75.75 0 0 1 0-1.06Z"
+                            clipRule="evenodd"
+                          />
+                        </svg>
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -983,20 +1126,59 @@ export function StaffNotificationsPage({
                 key={n.id}
                 type="button"
                 onClick={() => onSelectNotification?.(n.id)}
-                className="block w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-4 text-left shadow-[var(--shadow-xs)] hover:bg-[var(--bg-subtle)]/50 cursor-pointer"
+                className={`block w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-4 text-left shadow-[var(--shadow-xs)] transition-colors hover:bg-[var(--bg-subtle)]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2 cursor-pointer ${getRowAccentClass(n)}`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-medium text-[var(--text-primary)]">
-                    {formatTypeLabel(n.type)}
-                  </span>
-                  <NotificationStatusBadge status={n.status} />
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-medium text-[var(--text-primary)]">
+                      {formatTypeLabel(n.type)}
+                    </p>
+                    <p className="mt-0.5 font-mono text-xs text-[var(--text-tertiary)]">
+                      {n.complaintReference || n.feedbackReference || n.id.slice(0, 8)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <NotificationStatusBadge status={n.status} />
+                    {n.canManualRetry && (
+                      <Badge tone="amber" dot={false}>
+                        Retryable
+                      </Badge>
+                    )}
+                    {n.status === "FAILED" && !n.canManualRetry && (
+                      <Badge tone="neutral" dot={false}>
+                        Not Retryable
+                      </Badge>
+                    )}
+                  </div>
                 </div>
-                <p className="mt-1 text-xs text-[var(--text-secondary)] break-all">
+                <p className="mt-2 text-xs text-[var(--text-secondary)] break-all">
                   {formatRecipient(n.recipient)}
+                  {n.ccCount > 0 && (
+                    <span className="ml-1 text-[var(--text-tertiary)]">(+{n.ccCount} CC)</span>
+                  )}
                 </p>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-xs text-[var(--text-muted)]">
-                  <span>Attempts: {n.attempts ?? 0}</span>
-                  <span>{formatDateTime(n.createdAt)}</span>
+                {n.errorCode && (
+                  <p className="mt-1 font-mono text-[11px] text-[var(--semantic-error-text)]">
+                    {n.errorCode}
+                  </p>
+                )}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-xs text-[var(--text-tertiary)]">
+                  <span className="tabular-nums">Attempts: {n.attempts ?? 0}</span>
+                  <span className="inline-flex items-center gap-1 tabular-nums">
+                    <span>{formatDateTime(n.createdAt)}</span>
+                    <svg
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 text-[var(--text-tertiary)]"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M7.22 4.22a.75.75 0 0 1 1.06 0l5.25 5.25a.75.75 0 0 1 0 1.06l-5.25 5.25a.75.75 0 1 1-1.06-1.06L11.94 10 7.22 5.28a.75.75 0 0 1 0-1.06Z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  </span>
                 </div>
               </button>
             ))}
@@ -1005,9 +1187,9 @@ export function StaffNotificationsPage({
           {/* Server-driven pagination */}
           <nav
             aria-label="Notifications pagination"
-            className="flex flex-col gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 shadow-[var(--shadow-xs)] sm:flex-row sm:items-center sm:justify-between"
           >
-            <p className="text-xs font-medium text-[var(--text-secondary)]">
+            <p className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
               Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
             </p>
             <div className="flex items-center gap-2">

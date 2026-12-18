@@ -456,4 +456,42 @@ describe("Phase 9C-6 — Management Notification Operations UI", () => {
     expect(screen.getByText("Cancelled due to anonymisation.")).toBeInTheDocument();
     expect(screen.queryByText(/Manual retry scheduled/i)).not.toBeInTheDocument();
   });
+
+  it("Phase 3G-2: distinguishes Retryable vs Not Retryable failed notifications, renders accessible filter region, and shows active filter chips", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/staff/notifications/stats")) {
+        return Promise.resolve(mockJsonResponse({ data: SAMPLE_STATS }));
+      }
+      return Promise.resolve(
+        mockJsonResponse({
+          data: {
+            items: SAMPLE_ITEMS,
+            pagination: { page: 1, pageSize: 20, total: 2, totalPages: 1 },
+          },
+        })
+      );
+    });
+
+    render(
+      <StaffNotificationsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedNotificationId=""
+        onSelectNotification={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("2 notifications")).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Notifications directory" })).toBeInTheDocument();
+    expect(screen.getAllByText("Retryable")).not.toHaveLength(0);
+    expect(screen.getAllByText("Not Retryable")).not.toHaveLength(0);
+
+    const filterRegion = screen.getByRole("region", { name: "Filter notifications" });
+    await user.selectOptions(within(filterRegion).getByLabelText("Filter by status"), "FAILED");
+    expect(await within(filterRegion).findByText("Status: Failed")).toBeInTheDocument();
+  });
 });
