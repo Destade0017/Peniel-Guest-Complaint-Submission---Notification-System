@@ -627,16 +627,16 @@ describe("Phase 9C-5A — Management Staff Account Directory & Account Creation"
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1));
   });
 
-  it("Phase 3G-1: renders accessible directory region, active filter chips, table caption, and account overview card", async () => {
+  it("Phase 3G-1: renders accessible directory region, active filter chips, table caption, and never exposes sensitive fields", async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
-      if (url.includes("/api/v1/staff/accounts/acc-hk")) {
-        return mockJsonResponse({ data: ACCOUNT_HK });
+      if (url.includes("/api/v1/staff/accounts/acc-1")) {
+        return mockJsonResponse({ data: SAMPLE_ACCOUNTS[0] });
       }
       return mockJsonResponse({
         data: {
-          items: [ACCOUNT_MGMT, ACCOUNT_HK],
+          items: SAMPLE_ACCOUNTS,
           pagination: { page: 1, pageSize: 20, total: 2, totalPages: 1 },
         },
       });
@@ -655,6 +655,7 @@ describe("Phase 9C-5A — Management Staff Account Directory & Account Creation"
 
     expect(await screen.findByText("2 accounts")).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Staff accounts directory" })).toBeInTheDocument();
+    expect(screen.queryByText(/SHOULD_NEVER_RENDER/)).not.toBeInTheDocument();
 
     const filterRegion = screen.getByRole("region", { name: "Filter staff accounts" });
     await user.selectOptions(within(filterRegion).getByLabelText("Filter by role"), "DEPARTMENT");
