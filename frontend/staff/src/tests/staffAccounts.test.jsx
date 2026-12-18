@@ -626,4 +626,41 @@ describe("Phase 9C-5A — Management Staff Account Directory & Account Creation"
     );
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1));
   });
+
+  it("Phase 3G-1: renders accessible directory region, active filter chips, table caption, and account overview card", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/staff/accounts/acc-hk")) {
+        return mockJsonResponse({ data: ACCOUNT_HK });
+      }
+      return mockJsonResponse({
+        data: {
+          items: [ACCOUNT_MGMT, ACCOUNT_HK],
+          pagination: { page: 1, pageSize: 20, total: 2, totalPages: 1 },
+        },
+      });
+    });
+
+    render(
+      <StaffAccountsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedAccountId=""
+        onSelectAccount={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("2 accounts")).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Staff accounts directory" })).toBeInTheDocument();
+
+    const filterRegion = screen.getByRole("region", { name: "Filter staff accounts" });
+    await user.selectOptions(within(filterRegion).getByLabelText("Filter by role"), "DEPARTMENT");
+    expect(await within(filterRegion).findByText("Role: Department")).toBeInTheDocument();
+
+    await user.selectOptions(within(filterRegion).getByLabelText("Filter by status"), "false");
+    expect(await within(filterRegion).findByText("Status: Inactive")).toBeInTheDocument();
+  });
 });

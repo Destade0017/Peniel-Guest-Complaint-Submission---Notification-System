@@ -402,14 +402,32 @@ export function StaffAccountsPage({
   if (selectedAccountId) {
     if (detailLoading) {
       return (
-        <div aria-busy="true" aria-label="Loading staff account" className="space-y-4">
-          <Card>
+        <div aria-busy="true" aria-label="Loading staff account" className="space-y-6">
+          <Card className="rounded-xl">
             <CardContent className="pt-6 space-y-3">
               <Skeleton className="h-5 w-40" />
               <Skeleton className="h-7 w-1/2" />
-              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-4 w-1/3" />
             </CardContent>
           </Card>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+            <div className="xl:col-span-7">
+              <Card className="rounded-xl">
+                <CardContent className="pt-6 space-y-3">
+                  <Skeleton className="h-5 w-40" />
+                  <Skeleton className="h-24 w-full" />
+                </CardContent>
+              </Card>
+            </div>
+            <div className="xl:col-span-5">
+              <Card className="rounded-xl">
+                <CardContent className="pt-6 space-y-3">
+                  <Skeleton className="h-5 w-36" />
+                  <Skeleton className="h-20 w-full" />
+                </CardContent>
+              </Card>
+            </div>
+          </div>
         </div>
       );
     }
@@ -464,10 +482,10 @@ export function StaffAccountsPage({
           </Alert>
         )}
 
-        <Card>
+        <Card className="rounded-xl">
           <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <RoleBadge role={accountDetail.role} />
                   <Badge tone={accountDetail.isActive ? "success" : "neutral"}>
@@ -480,116 +498,145 @@ export function StaffAccountsPage({
                 </div>
                 <h1
                   id="staff-account-detail-heading"
-                  className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]"
+                  className="mt-2.5 text-xl font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-2xl"
                 >
                   {accountDetail.displayName}
                 </h1>
-                <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
+                <p className="mt-0.5 break-all text-[14px] text-[var(--text-secondary)]">
                   {accountDetail.email}
                 </p>
               </div>
             </div>
           </CardHeader>
-
-          <CardContent className="pt-5 space-y-5">
-            <dl className="grid grid-cols-1 gap-4 text-[14px] sm:grid-cols-2 lg:grid-cols-3">
-              <div>
-                <dt className="text-xs font-medium text-[var(--text-muted)]">Role</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                  {ROLE_BADGE_MAP[accountDetail.role]?.label || accountDetail.role}
-                </dd>
-              </div>
-
-              <div>
-                <dt className="text-xs font-medium text-[var(--text-muted)]">Department</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                  {formatAccountDepartment(accountDetail)}
-                </dd>
-              </div>
-
-              <div>
-                <dt className="text-xs font-medium text-[var(--text-muted)]">Account Status</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                  {accountDetail.isActive ? "Active" : "Inactive"}
-                </dd>
-              </div>
-
-              <div>
-                <dt className="text-xs font-medium text-[var(--text-muted)]">Created</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                  {formatDateTime(accountDetail.createdAt)}
-                </dd>
-              </div>
-
-              <div>
-                <dt className="text-xs font-medium text-[var(--text-muted)]">Last Sign-In</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                  {formatDateTime(accountDetail.lastLoginAt)}
-                </dd>
-              </div>
-
-              <div>
-                <dt className="text-xs font-medium text-[var(--text-muted)]">Password Updated</dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                  {formatDateTime(accountDetail.passwordChangedAt)}
-                </dd>
-              </div>
-
-              {accountDetail.deactivatedAt && (
-                <div>
-                  <dt className="text-xs font-medium text-[var(--text-muted)]">Deactivated</dt>
-                  <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
-                    {formatDateTime(accountDetail.deactivatedAt)}
-                  </dd>
-                </div>
-              )}
-            </dl>
-
-            <Alert tone="info" title="Shared staff account policy">
-              Role and department assignments are immutable after creation to preserve operational
-              and audit integrity.
-            </Alert>
-          </CardContent>
         </Card>
 
-        <StaffAccountAdminActions
-          key={`account-admin-${accountDetail.id}`}
-          account={accountDetail}
-          currentUserId={user?.id}
-          busyAction={detailBusyAction}
-          fieldErrors={detailFieldErrors}
-          onUpdateDisplayName={(payload) =>
-            runAccountMutation(
-              "update",
-              () => updateStaffAccount(token, selectedAccountId, payload),
-              { successMessage: "Staff account display name updated." }
-            )
-          }
-          onDeactivate={() =>
-            runAccountMutation(
-              "deactivate",
-              () => deactivateStaffAccount(token, selectedAccountId),
-              { successMessage: "Staff account deactivated and active sessions revoked." }
-            )
-          }
-          onActivate={() =>
-            runAccountMutation(
-              "activate",
-              () => activateStaffAccount(token, selectedAccountId),
-              { successMessage: "Staff account activated." }
-            )
-          }
-          onResetPassword={(payload) =>
-            runAccountMutation(
-              "reset-password",
-              () => resetStaffAccountPassword(token, selectedAccountId, payload),
-              {
-                successMessage:
-                  "Temporary password updated. Active sessions revoked and password change required on next sign-in.",
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
+          <div className="min-w-0 space-y-6 xl:col-span-7">
+            <Card className="rounded-xl">
+              <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+                <CardTitle>Account Overview</CardTitle>
+                <CardDescription>
+                  Account identity, role scope, and authentication lifecycle timestamps.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="pt-5 space-y-5">
+                <dl className="grid grid-cols-1 gap-4 text-[14px] sm:grid-cols-2">
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                      Role
+                    </dt>
+                    <dd className="mt-1 font-medium text-[var(--text-primary)]">
+                      {ROLE_BADGE_MAP[accountDetail.role]?.label || accountDetail.role}
+                    </dd>
+                  </div>
+
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                      Department
+                    </dt>
+                    <dd className="mt-1 font-medium text-[var(--text-primary)]">
+                      {formatAccountDepartment(accountDetail)}
+                    </dd>
+                  </div>
+
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                      Account Status
+                    </dt>
+                    <dd className="mt-1 font-medium text-[var(--text-primary)]">
+                      {accountDetail.isActive ? "Active" : "Inactive"}
+                    </dd>
+                  </div>
+
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                      Created
+                    </dt>
+                    <dd className="mt-1 font-medium text-[var(--text-primary)] tabular-nums">
+                      {formatDateTime(accountDetail.createdAt)}
+                    </dd>
+                  </div>
+
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                      Last Sign-In
+                    </dt>
+                    <dd className="mt-1 font-medium text-[var(--text-primary)] tabular-nums">
+                      {formatDateTime(accountDetail.lastLoginAt)}
+                    </dd>
+                  </div>
+
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                      Password Updated
+                    </dt>
+                    <dd className="mt-1 font-medium text-[var(--text-primary)] tabular-nums">
+                      {formatDateTime(accountDetail.passwordChangedAt)}
+                    </dd>
+                  </div>
+
+                  {accountDetail.deactivatedAt && (
+                    <div>
+                      <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                        Deactivated
+                      </dt>
+                      <dd className="mt-1 font-medium text-[var(--text-primary)] tabular-nums">
+                        {formatDateTime(accountDetail.deactivatedAt)}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+
+                <Alert tone="info" title="Shared staff account policy">
+                  Role and department assignments are immutable after creation to preserve
+                  operational and audit integrity.
+                </Alert>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="min-w-0 xl:col-span-5">
+            <StaffAccountAdminActions
+              key={`account-admin-${accountDetail.id}`}
+              account={accountDetail}
+              currentUserId={user?.id}
+              busyAction={detailBusyAction}
+              fieldErrors={detailFieldErrors}
+              onUpdateDisplayName={(payload) =>
+                runAccountMutation(
+                  "update",
+                  () => updateStaffAccount(token, selectedAccountId, payload),
+                  { successMessage: "Staff account display name updated." }
+                )
               }
-            )
-          }
-        />
+              onDeactivate={() =>
+                runAccountMutation(
+                  "deactivate",
+                  () => deactivateStaffAccount(token, selectedAccountId),
+                  { successMessage: "Staff account deactivated and active sessions revoked." }
+                )
+              }
+              onActivate={() =>
+                runAccountMutation(
+                  "activate",
+                  () => activateStaffAccount(token, selectedAccountId),
+                  { successMessage: "Staff account activated." }
+                )
+              }
+              onResetPassword={(payload) =>
+                runAccountMutation(
+                  "reset-password",
+                  () => resetStaffAccountPassword(token, selectedAccountId, payload),
+                  {
+                    successMessage:
+                      "Temporary password updated. Active sessions revoked and password change required on next sign-in.",
+                  }
+                )
+              }
+            />
+          </div>
+        </div>
       </section>
     );
   }
@@ -597,17 +644,22 @@ export function StaffAccountsPage({
   // ─── DIRECTORY VIEW (/staff/accounts) ────────────────────────────────────
   const hasActiveFilters = Boolean(roleFilter || statusFilter !== "" || deptFilter);
   const displayTotalPages = Math.max(1, pagination.totalPages || 1);
+  const selectedRoleLabel =
+    ROLE_OPTIONS.find((opt) => opt.value === roleFilter)?.label || roleFilter;
+  const selectedStatusLabel =
+    statusFilter === "true" ? "Active" : statusFilter === "false" ? "Inactive" : "";
+  const selectedDeptLabel = deptFilter ? formatDepartmentLabel(deptFilter) : "";
 
   return (
     <section aria-labelledby="staff-accounts-heading" className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-[var(--accent-amber-ink)] uppercase">
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-[var(--brand-brass-ink)] uppercase">
             Management Administration
           </p>
           <h1
             id="staff-accounts-heading"
-            className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)]"
+            className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[28px]"
           >
             Staff Accounts
           </h1>
@@ -617,15 +669,22 @@ export function StaffAccountsPage({
           </p>
         </div>
 
-        <Button
-          variant="amber"
-          onClick={() => {
-            resetCreateForm();
-            setCreateOpen(true);
-          }}
-        >
-          Create Staff Account
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-end">
+          {!listLoading && !listError && (
+            <span className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-xs)] tabular-nums">
+              {pagination.total} {pagination.total === 1 ? "account" : "accounts"}
+            </span>
+          )}
+          <Button
+            variant="primary"
+            onClick={() => {
+              resetCreateForm();
+              setCreateOpen(true);
+            }}
+          >
+            Create Staff Account
+          </Button>
+        </div>
       </div>
 
       {successNotice && (
@@ -641,9 +700,9 @@ export function StaffAccountsPage({
         </Alert>
       )}
 
-      <Card>
+      <Card className="rounded-xl" role="region" aria-label="Filter staff accounts">
         <CardContent className="pt-5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_150px_auto] lg:items-end">
             <Select
               id="accounts-role-filter"
               label="Role"
@@ -722,7 +781,7 @@ export function StaffAccountsPage({
               ))}
             </Select>
 
-            <div className="flex items-center gap-2 sm:justify-end">
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
               {hasActiveFilters && (
                 <Button
                   variant="ghost"
@@ -744,6 +803,27 @@ export function StaffAccountsPage({
               </Button>
             </div>
           </div>
+
+          {hasActiveFilters && (
+            <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3 text-xs text-[var(--text-secondary)]">
+              <span className="font-medium text-[var(--text-tertiary)]">Active filters:</span>
+              {roleFilter && (
+                <span className="inline-flex items-center rounded-md border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)] px-2 py-0.5 font-medium text-[var(--brand-pine)]">
+                  Role: {selectedRoleLabel}
+                </span>
+              )}
+              {selectedStatusLabel && (
+                <span className="inline-flex items-center rounded-md border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)] px-2 py-0.5 font-medium text-[var(--brand-pine)]">
+                  Status: {selectedStatusLabel}
+                </span>
+              )}
+              {deptFilter && (
+                <span className="inline-flex items-center rounded-md border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)] px-2 py-0.5 font-medium text-[var(--brand-pine)]">
+                  Department: {selectedDeptLabel}
+                </span>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -764,48 +844,51 @@ export function StaffAccountsPage({
       {listLoading ? (
         <TableSkeleton rows={5} columns={5} />
       ) : accounts.length === 0 ? (
-        <EmptyState
-          title="No staff accounts found"
-          description={
-            hasActiveFilters
-              ? "No staff accounts match the selected filters."
-              : "Create a shared Management, Front Desk, or Department staff account to get started."
-          }
-          action={
-            hasActiveFilters ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setRoleFilter("");
-                  setStatusFilter("");
-                  setDeptFilter("");
-                  setPage(1);
-                }}
-              >
-                Clear Filters
-              </Button>
-            ) : (
-              <Button
-                variant="amber"
-                size="sm"
-                onClick={() => {
-                  resetCreateForm();
-                  setCreateOpen(true);
-                }}
-              >
-                Create Staff Account
-              </Button>
-            )
-          }
-        />
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
+          <EmptyState
+            title="No staff accounts found"
+            description={
+              hasActiveFilters
+                ? "No staff accounts match the selected filters."
+                : "Create a shared Management, Front Desk, or Department staff account to get started."
+            }
+            action={
+              hasActiveFilters ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setRoleFilter("");
+                    setStatusFilter("");
+                    setDeptFilter("");
+                    setPage(1);
+                  }}
+                >
+                  Clear Filters
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    resetCreateForm();
+                    setCreateOpen(true);
+                  }}
+                >
+                  Create Staff Account
+                </Button>
+              )
+            }
+          />
+        </div>
       ) : (
         <div className="space-y-4">
           {/* Desktop table */}
-          <div className="hidden md:block overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
+          <div className="hidden md:block overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
             <table className="w-full border-collapse text-left">
+              <caption className="sr-only">Staff accounts directory</caption>
               <thead>
-                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[11px] font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
+                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
                   <th scope="col" className="px-5 py-3.5">
                     Account
                   </th>
@@ -827,18 +910,24 @@ export function StaffAccountsPage({
                 {accounts.map((acc) => (
                   <tr
                     key={acc.id}
-                    className="group transition-colors duration-150 hover:bg-[var(--bg-subtle)]/55"
+                    className={`group border-l-[3px] transition-colors duration-150 hover:bg-[var(--bg-subtle)]/60 ${
+                      acc.isActive
+                        ? "border-l-[var(--brand-pine)]"
+                        : "border-l-[var(--border-strong)] bg-[var(--bg-subtle)]/25"
+                    }`}
                   >
                     <td className="px-5 py-4 align-top">
                       <button
                         type="button"
                         onClick={() => onSelectAccount?.(acc.id)}
-                        className="block w-full text-left cursor-pointer focus:outline-none focus-visible:underline"
+                        className="block w-full rounded-md text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2"
                       >
-                        <p className="font-medium text-[var(--text-primary)] group-hover:text-[var(--accent-amber-ink)] transition-colors">
+                        <p className="font-medium text-[var(--text-primary)] group-hover:text-[var(--brand-pine)] transition-colors">
                           {acc.displayName}
                         </p>
-                        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{acc.email}</p>
+                        <p className="mt-0.5 break-all text-xs text-[var(--text-secondary)]">
+                          {acc.email}
+                        </p>
                       </button>
                     </td>
                     <td className="px-4 py-4 align-top">
@@ -859,8 +948,22 @@ export function StaffAccountsPage({
                         )}
                       </div>
                     </td>
-                    <td className="px-5 py-4 align-top text-right whitespace-nowrap text-xs text-[var(--text-secondary)]">
-                      {formatDate(acc.createdAt)}
+                    <td className="px-5 py-4 align-top text-right whitespace-nowrap text-xs text-[var(--text-secondary)] tabular-nums">
+                      <span className="inline-flex items-center justify-end gap-1.5">
+                        <span>{formatDate(acc.createdAt)}</span>
+                        <svg
+                          viewBox="0 0 20 20"
+                          fill="currentColor"
+                          aria-hidden="true"
+                          className="h-3.5 w-3.5 text-[var(--text-tertiary)] opacity-50 transition-all group-hover:translate-x-0.5 group-hover:text-[var(--brand-pine)] group-hover:opacity-100"
+                        >
+                          <path
+                            fillRule="evenodd"
+                            d="M7.22 4.22a.75.75 0 0 1 1.06 0l5.25 5.25a.75.75 0 0 1 0 1.06l-5.25 5.25a.75.75 0 1 1-1.06-1.06L11.94 10 7.22 5.28a.75.75 0 0 1 0-1.06Z"
+                            clipRule="evenodd"
+                          />
+                        </svg>
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -875,25 +978,52 @@ export function StaffAccountsPage({
                 key={acc.id}
                 type="button"
                 onClick={() => onSelectAccount?.(acc.id)}
-                className="block w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-4 text-left shadow-[var(--shadow-xs)] hover:bg-[var(--bg-subtle)]/50 cursor-pointer"
+                className={`block w-full rounded-xl border border-[var(--border-hairline)] border-l-[3px] p-4 text-left shadow-[var(--shadow-xs)] transition-colors hover:bg-[var(--bg-subtle)]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2 cursor-pointer ${
+                  acc.isActive
+                    ? "border-l-[var(--brand-pine)] bg-[var(--bg-elevated)]"
+                    : "border-l-[var(--border-strong)] bg-[var(--bg-subtle)]/35"
+                }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
                     <p className="font-medium text-[var(--text-primary)]">{acc.displayName}</p>
-                    <p className="text-xs text-[var(--text-secondary)]">{acc.email}</p>
+                    <p className="mt-0.5 break-all text-xs text-[var(--text-secondary)]">
+                      {acc.email}
+                    </p>
                   </div>
                   <Badge tone={acc.isActive ? "success" : "neutral"}>
                     {acc.isActive ? "Active" : "Inactive"}
                   </Badge>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-xs text-[var(--text-muted)]">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-xs text-[var(--text-tertiary)]">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <RoleBadge role={acc.role} />
                     {acc.departmentKey && (
-                      <span>{formatAccountDepartment(acc)}</span>
+                      <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/80 px-2 py-0.5 font-medium text-[var(--text-secondary)]">
+                        {formatAccountDepartment(acc)}
+                      </span>
+                    )}
+                    {acc.mustChangePassword && (
+                      <Badge tone="warning" dot={false}>
+                        Temp Password
+                      </Badge>
                     )}
                   </div>
-                  <span>{formatDate(acc.createdAt)}</span>
+                  <span className="inline-flex items-center gap-1 tabular-nums">
+                    <span>{formatDate(acc.createdAt)}</span>
+                    <svg
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 text-[var(--text-tertiary)]"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M7.22 4.22a.75.75 0 0 1 1.06 0l5.25 5.25a.75.75 0 0 1 0 1.06l-5.25 5.25a.75.75 0 1 1-1.06-1.06L11.94 10 7.22 5.28a.75.75 0 0 1 0-1.06Z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  </span>
                 </div>
               </button>
             ))}
@@ -902,9 +1032,9 @@ export function StaffAccountsPage({
           {/* Server-driven pagination */}
           <nav
             aria-label="Staff accounts pagination"
-            className="flex flex-col gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 shadow-[var(--shadow-xs)] sm:flex-row sm:items-center sm:justify-between"
           >
-            <p className="text-xs font-medium text-[var(--text-secondary)]">
+            <p className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
               Page {pagination.page} of {displayTotalPages} ({pagination.total} total)
             </p>
             <div className="flex items-center gap-2">
@@ -943,7 +1073,7 @@ export function StaffAccountsPage({
             <Button
               type="submit"
               form="create-staff-account-form"
-              variant="amber"
+              variant="primary"
               loading={creating}
               disabled={creating}
             >

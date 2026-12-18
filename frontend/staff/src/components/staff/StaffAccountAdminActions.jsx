@@ -132,7 +132,7 @@ export function StaffAccountAdminActions({
   return (
     <div className="space-y-6">
       {/* 1. Edit Permitted Profile Details */}
-      <Card>
+      <Card className="rounded-xl">
         <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
           <CardTitle>Edit Account Profile</CardTitle>
           <CardDescription>
@@ -156,7 +156,7 @@ export function StaffAccountAdminActions({
 
             <Button
               type="submit"
-              variant="amber"
+              variant="primary"
               loading={busyAction === "update"}
               disabled={isBusy}
             >
@@ -167,8 +167,8 @@ export function StaffAccountAdminActions({
       </Card>
 
       {/* 2. Account Status & Password Reset */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
+      <div className="space-y-6">
+        <Card className="rounded-xl">
           <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
             <CardTitle>Account Status</CardTitle>
             <CardDescription>
@@ -208,7 +208,7 @@ export function StaffAccountAdminActions({
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-xl">
           <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
             <CardTitle>Password Reset</CardTitle>
             <CardDescription>
