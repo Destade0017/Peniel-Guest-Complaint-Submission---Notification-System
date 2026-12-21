@@ -1,9 +1,14 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
+import express from "express";
 import request from "supertest";
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import app from "../src/app.js";
 import prisma from "../src/db/prisma.js";
+import { errorHandler, notFoundHandler } from "../src/middlewares/errorHandler.js";
+import { createGuestCommunicationRateLimiter } from "../src/middlewares/rateLimitter.js";
+import { requestIdMiddleware } from "../src/middlewares/requestId.js";
+import { createStaffRouter } from "../src/routes/staff.routes.js";
 import { seedDepartments } from "../prisma/seed-departments.js";
 import { seedStaffAccounts } from "../prisma/seed-staff.js";
 import { buildNotificationEmail } from "../src/email/complaint-email.template.js";
@@ -683,6 +688,104 @@ describe("Task 6C-1 — Guest Communication & Awaiting-Communication Workflow", 
       expect(sent.subject).toContain("Worker pipeline delivery check");
       expect(sent.text).toContain("Your balcony light repair is confirmed for 4:00 PM.");
       expect(sent.html).toContain("Your balcony light repair is confirmed for 4:00 PM.");
+    });
+  });
+
+  describe("6. Dedicated guest-communication route rate limiting (Phase 4C)", () => {
+    function buildRateLimitedStaffApp(limitOptions = {}) {
+      const limitedApp = express();
+      limitedApp.use(express.json({ limit: "16kb" }));
+      limitedApp.use(requestIdMiddleware);
+      limitedApp.use(
+        "/api/v1/staff",
+        createStaffRouter({
+          guestCommunicationLimiter: createGuestCommunicationRateLimiter({
+            limit: 2,
+            windowMs: 60_000,
+            skip: () => false,
+            ...limitOptions,
+          }),
+        })
+      );
+      limitedApp.use(notFoundHandler);
+      limitedApp.use(errorHandler);
+      return limitedApp;
+    }
+
+    it("returns 429 JSON after exceeding threshold, enforces auth/role before limiter, isolates staff accounts, and preserves idempotency", async () => {
+      const c = await submitComplaintFixture();
+      const limitedApp = buildRateLimitedStaffApp({ limit: 2, windowMs: 60_000 });
+
+      // Unauthenticated and unauthorised callers fail at auth/RBAC (401/403) before hitting rate limit
+      const unauthRes = await request(limitedApp)
+        .post(`/api/v1/staff/complaints/${c.id}/guest-communications`)
+        .send({
+          subject: "Unauth",
+          bodyText: "Should not reach rate limiter.",
+          clientRequestId: "rl-unauth-1",
+        });
+      expect(unauthRes.status).toBe(401);
+
+      const deptRes = await request(limitedApp)
+        .post(`/api/v1/staff/complaints/${c.id}/guest-communications`)
+        .set("Authorization", `Bearer ${facilityToken}`)
+        .send({
+          subject: "Dept",
+          bodyText: "Department cannot email guests.",
+          clientRequestId: "rl-dept-1",
+        });
+      expect(deptRes.status).toBe(403);
+
+      // 1st allowed request (201) + idempotent replay (200 duplicate: true, counts toward route hits)
+      const first = await request(limitedApp)
+        .post(`/api/v1/staff/complaints/${c.id}/guest-communications`)
+        .set("Authorization", `Bearer ${frontDeskToken}`)
+        .send({
+          subject: "First update",
+          bodyText: "Maintenance has picked up your request.",
+          clientRequestId: "rl-fd-key-1",
+        });
+      expect(first.status).toBe(201);
+
+      const secondReplay = await request(limitedApp)
+        .post(`/api/v1/staff/complaints/${c.id}/guest-communications`)
+        .set("Authorization", `Bearer ${frontDeskToken}`)
+        .send({
+          subject: "First update",
+          bodyText: "Maintenance has picked up your request.",
+          clientRequestId: "rl-fd-key-1",
+        });
+      expect(secondReplay.status).toBe(200);
+      expect(secondReplay.body.duplicate).toBe(true);
+      expect(secondReplay.body.data.id).toBe(first.body.data.id);
+
+      // 3rd request by same Front Desk account exceeds limit=2 -> 429 JSON, zero new records
+      const thirdBlocked = await request(limitedApp)
+        .post(`/api/v1/staff/complaints/${c.id}/guest-communications`)
+        .set("Authorization", `Bearer ${frontDeskToken}`)
+        .send({
+          subject: "Blocked burst",
+          bodyText: "This burst request should be rate limited.",
+          clientRequestId: "rl-fd-key-2",
+        });
+      expect(thirdBlocked.status).toBe(429);
+      expect(thirdBlocked.body).toEqual({
+        message: "Too many guest communication requests. Please wait a moment and try again.",
+      });
+      expect(thirdBlocked.headers["retry-after"]).toBeTruthy();
+
+      // Different authenticated staff user (Management) on same IP still has independent quota
+      const mgmtAllowed = await request(limitedApp)
+        .post(`/api/v1/staff/complaints/${c.id}/guest-communications`)
+        .set("Authorization", `Bearer ${mgmtToken}`)
+        .send({
+          subject: "Management follow-up",
+          bodyText: "Independent staff quota remains available.",
+          clientRequestId: "rl-mgmt-key-1",
+        });
+      expect(mgmtAllowed.status).toBe(201);
+
+      expect(await prisma.guestCommunication.count({ where: { complaintId: c.id } })).toBe(2);
     });
   });
 });

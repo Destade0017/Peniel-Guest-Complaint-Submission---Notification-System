@@ -44,8 +44,12 @@ import {
   retryNotification,
 } from "../controllers/staff-notification.controller.js";
 import { requireAuth, requirePasswordChanged, requireRole } from "../middlewares/auth.js";
+import { guestCommunicationRateLimiter } from "../middlewares/rateLimitter.js";
 
-const router = Router();
+export function createStaffRouter({
+  guestCommunicationLimiter = guestCommunicationRateLimiter,
+} = {}) {
+  const router = Router();
 
 router.use(requireAuth);
 router.use(requirePasswordChanged);
@@ -89,6 +93,7 @@ router.post(
 router.post(
   "/complaints/:id/guest-communications",
   requireRole("MANAGEMENT", "FRONT_DESK"),
+  guestCommunicationLimiter,
   createGuestCommunication
 );
 router.post(
@@ -149,4 +154,8 @@ router.get("/notifications", requireRole("MANAGEMENT"), listNotifications);
 router.get("/notifications/:id", requireRole("MANAGEMENT"), getNotificationDetail);
 router.post("/notifications/:id/retry", requireRole("MANAGEMENT"), retryNotification);
 
+  return router;
+}
+
+const router = createStaffRouter();
 export default router;
