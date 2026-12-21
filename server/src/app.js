@@ -49,7 +49,7 @@ export function createApp({ allowedOrigins = buildAllowedCorsOrigins(env) } = {}
   app.use(errorHandler);
 
   return app;
-}
+};
 
 const app = createApp();
 export default app;
