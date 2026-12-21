@@ -252,10 +252,22 @@ describe("Phase 9C-4C-3B — Management Guest PII Anonymisation", () => {
       awaitingGuestCommunication: false,
     });
 
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(mockJsonResponse({ data: eligible }))
-      .mockResolvedValueOnce(mockJsonResponse({ data: anonymisedResponse }));
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.includes("/messages")) {
+        return Promise.resolve(
+          mockJsonResponse({
+            data: [],
+            pageInfo: { hasMore: false, nextCursor: null, prevCursor: null, limit: 50 },
+            permissions: { canPost: true, readOnlyReason: null },
+          })
+        );
+      }
+      if (url.endsWith("/anonymise") && init?.method === "POST") {
+        return Promise.resolve(mockJsonResponse({ data: anonymisedResponse }));
+      }
+      return Promise.resolve(mockJsonResponse({ data: eligible }));
+    });
 
     render(
       <StaffComplaintDetailPage

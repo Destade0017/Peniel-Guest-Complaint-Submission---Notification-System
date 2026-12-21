@@ -84,6 +84,14 @@ function mockJsonResponse(body, status = 200) {
   };
 }
 
+function emptyMessagesResponse() {
+  return mockJsonResponse({
+    data: [],
+    pageInfo: { hasMore: false, nextCursor: null, prevCursor: null, limit: 50 },
+    permissions: { canPost: true, readOnlyReason: null },
+  });
+}
+
 async function openGuestEmailTab(user) {
   const launcher = await screen.findByRole("button", { name: /Messages/i });
   await user.click(launcher);
@@ -117,11 +125,17 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
       communications: [...initial.communications, newComm],
     });
 
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(mockJsonResponse({ data: initial }))
-      .mockResolvedValueOnce(mockJsonResponse({ data: newComm, duplicate: false }, 201))
-      .mockResolvedValueOnce(mockJsonResponse({ data: refreshed }));
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.includes("/messages")) return Promise.resolve(emptyMessagesResponse());
+      if (url.endsWith("/guest-communications") && init?.method === "POST") {
+        return Promise.resolve(mockJsonResponse({ data: newComm, duplicate: false }, 201));
+      }
+      if (fetchSpy.mock.calls.filter(([u]) => !String(u).includes("/messages")).length === 1) {
+        return Promise.resolve(mockJsonResponse({ data: initial }));
+      }
+      return Promise.resolve(mockJsonResponse({ data: refreshed }));
+    });
 
     const { unmount } = render(
       <StaffComplaintDetailPage
@@ -161,7 +175,11 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     expect(screen.getByLabelText(/Message to Guest/i)).toHaveValue("");
 
     // Verify exact POST URL, method, and JSON body
-    const [postUrl, postInit] = fetchSpy.mock.calls[1];
+    const postCall = fetchSpy.mock.calls.find(
+      ([u, init]) => String(u).includes("/guest-communications") && init?.method === "POST"
+    );
+    expect(postCall).toBeTruthy();
+    const [postUrl, postInit] = postCall;
     expect(String(postUrl)).toContain("/api/v1/staff/complaints/cmp-1/guest-communications");
     expect(postInit.method).toBe("POST");
     const sentBody = JSON.parse(postInit.body);
@@ -174,11 +192,17 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
 
     // Front Desk can also view and send
     vi.restoreAllMocks();
-    const fdSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(mockJsonResponse({ data: initial }))
-      .mockResolvedValueOnce(mockJsonResponse({ data: newComm, duplicate: true }, 200))
-      .mockResolvedValueOnce(mockJsonResponse({ data: refreshed }));
+    const fdSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.includes("/messages")) return Promise.resolve(emptyMessagesResponse());
+      if (url.endsWith("/guest-communications") && init?.method === "POST") {
+        return Promise.resolve(mockJsonResponse({ data: newComm, duplicate: true }, 200));
+      }
+      if (fdSpy.mock.calls.filter(([u]) => !String(u).includes("/messages")).length === 1) {
+        return Promise.resolve(mockJsonResponse({ data: initial }));
+      }
+      return Promise.resolve(mockJsonResponse({ data: refreshed }));
+    });
 
     render(
       <StaffComplaintDetailPage
@@ -202,7 +226,9 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     expect(
       await screen.findByText("Guest communication was already queued for this request.")
     ).toBeInTheDocument();
-    expect(fdSpy).toHaveBeenCalledTimes(3);
+    expect(
+      fdSpy.mock.calls.filter(([u]) => !String(u).includes("/messages"))
+    ).toHaveLength(3);
   });
 
   it("never renders guest communication history, composer, or dismissal controls for DEPARTMENT users even with unexpected payload fields", async () => {
@@ -212,9 +238,10 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
       email: "tunde@example.com",
     });
 
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      mockJsonResponse({ data: unexpectedPayload })
-    );
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      if (String(input).includes("/messages")) return Promise.resolve(emptyMessagesResponse());
+      return Promise.resolve(mockJsonResponse({ data: unexpectedPayload }));
+    });
 
     render(
       <StaffComplaintDetailPage
@@ -228,9 +255,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
 
     await screen.findByText("PNL-20261216-COM001");
     await user.click(screen.getByRole("button", { name: /Messages/i }));
-    expect(
-      await screen.findByText("Internal conversation will be available here.")
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No messages yet")).toBeInTheDocument();
     expect(screen.queryByRole("tablist", { name: "Message sections" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /Guest Email/i })).not.toBeInTheDocument();
     expect(screen.queryByText("Guest Communication")).not.toBeInTheDocument();
@@ -251,6 +276,9 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
       const url = String(input);
       const method = init?.method || "GET";
 
+      if (url.includes("/messages")) {
+        return Promise.resolve(emptyMessagesResponse());
+      }
       if (url.endsWith("/guest-communications") && method === "POST") {
         postCallNum += 1;
         seenIds.push(JSON.parse(init.body).clientRequestId);
@@ -340,6 +368,9 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
       const url = String(input);
       const method = init?.method || "GET";
+      if (url.includes("/messages")) {
+        return Promise.resolve(emptyMessagesResponse());
+      }
       if (url.endsWith("/guest-communications") && method === "POST") {
         postCount += 1;
         return Promise.resolve(
@@ -590,7 +621,10 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
       awaitingGuestCommunication: false,
     });
 
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: anonymised }));
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      if (String(input).includes("/messages")) return Promise.resolve(emptyMessagesResponse());
+      return Promise.resolve(mockJsonResponse({ data: anonymised }));
+    });
 
     render(
       <StaffComplaintDetailPage
@@ -690,7 +724,10 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     const user = userEvent.setup();
     const initial = buildComplaint({ awaitingGuestCommunication: true });
 
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: initial }));
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      if (String(input).includes("/messages")) return Promise.resolve(emptyMessagesResponse());
+      return Promise.resolve(mockJsonResponse({ data: initial }));
+    });
 
     render(
       <StaffComplaintDetailPage
@@ -706,10 +743,10 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     expect(launcher).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("dialog", { name: "Messages" })).not.toBeInTheDocument();
 
-    // Open -> defaults to Internal Conversation placeholder
+    // Open -> defaults to Internal Conversation
     await user.click(launcher);
     expect(launcher).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Internal conversation will be available here.")).toBeInTheDocument();
+    expect(await screen.findByText("No messages yet")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Messages" })).not.toHaveAttribute("aria-modal");
 
     // Switch to Guest Email, enter draft, switch back to Internal, return -> draft preserved
@@ -718,7 +755,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     await user.type(screen.getByLabelText(/Message to Guest/i), "Preserved body text.");
 
     await user.click(screen.getByRole("tab", { name: /Internal Conversation/i }));
-    expect(screen.getByText("Internal conversation will be available here.")).toBeInTheDocument();
+    expect(screen.getByText("No messages yet")).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
     expect(screen.getByLabelText(/Email Subject/i)).toHaveValue("Preserved subject");
@@ -766,9 +803,10 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     }));
 
     try {
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        mockJsonResponse({ data: buildComplaint() })
-      );
+      vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+        if (String(input).includes("/messages")) return Promise.resolve(emptyMessagesResponse());
+        return Promise.resolve(mockJsonResponse({ data: buildComplaint() }));
+      });
 
       render(
         <StaffComplaintDetailPage

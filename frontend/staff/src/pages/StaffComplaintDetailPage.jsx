@@ -483,10 +483,12 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
 
       <ComplaintMessagesWorkspace
         key={`messages-${complaint.id}`}
+        token={token}
         complaint={complaint}
         userRole={user?.role}
         busyAction={busyAction}
         commFieldErrors={commFieldErrors}
+        onLogout={onLogout}
         onSendGuestCommunication={
           user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK"
             ? (payload) =>

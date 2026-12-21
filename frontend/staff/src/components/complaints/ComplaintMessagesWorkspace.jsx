@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { hasActiveOverlay, useDialogLifecycle } from "@shared/components/ui/index.js";
+import { useComplaintMessages } from "../../hooks/useComplaintMessages.js";
 import { ComplaintGuestCommunicationPanel } from "./ComplaintGuestCommunicationPanel.jsx";
+import { InternalConversationPane } from "./InternalConversationPane.jsx";
 
 function useIsMobileViewport() {
   const getMatches = () => {
@@ -31,12 +33,14 @@ function useIsMobileViewport() {
 }
 
 export function ComplaintMessagesWorkspace({
+  token,
   complaint,
   userRole,
   busyAction,
   commFieldErrors = {},
   onSendGuestCommunication,
   onDismissAwaitingCommunication,
+  onLogout,
 }) {
   const canAccessGuestEmail = userRole === "MANAGEMENT" || userRole === "FRONT_DESK";
   const hasAwaitingFollowUp = Boolean(
@@ -63,6 +67,13 @@ export function ComplaintMessagesWorkspace({
   const guestEmailPanelId = useId();
 
   const effectiveTab = canAccessGuestEmail ? activeTab : "internal";
+
+  const internalMessages = useComplaintMessages({
+    token,
+    complaintId: complaint?.id,
+    active: open && effectiveTab === "internal",
+    onLogout,
+  });
 
   const handleClose = useCallback(() => {
     setOpen(false);
@@ -286,37 +297,35 @@ export function ComplaintMessagesWorkspace({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto overscroll-contain bg-[var(--bg-elevated)]">
-          {/* Internal Conversation placeholder (Phase S4B — API integration belongs to S4C) */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-elevated)]">
+          {/* Internal Conversation — independently scrollable history with pinned composer */}
           <div
             id={internalPanelId}
             role={canAccessGuestEmail ? "tabpanel" : undefined}
             aria-labelledby={canAccessGuestEmail ? internalTabId : undefined}
             hidden={effectiveTab !== "internal"}
-            className="flex h-full min-h-[260px] flex-col items-center justify-center px-6 py-10 text-center"
+            className={effectiveTab === "internal" ? "flex min-h-0 flex-1 flex-col" : ""}
           >
-            <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-tertiary)]">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.6}
-                className="h-5 w-5"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M3.75 5.25A2.25 2.25 0 0 1 6 3h8a2.25 2.25 0 0 1 2.25 2.25v6A2.25 2.25 0 0 1 14 13.5H8.5l-3.75 3v-3H6a2.25 2.25 0 0 1-2.25-2.25v-6Z"
-                />
-              </svg>
-            </div>
-            <p className="text-[14px] font-medium text-[var(--text-primary)]">
-              Internal conversation will be available here.
-            </p>
-            <p className="mt-1 text-[12px] text-[var(--text-tertiary)]">
-              Staff only · Never shown to guest
-            </p>
+            <InternalConversationPane
+              messages={internalMessages.messages}
+              hasLoadedInitial={internalMessages.hasLoadedInitial}
+              loadingInitial={internalMessages.loadingInitial}
+              loadingOlder={internalMessages.loadingOlder}
+              sending={internalMessages.sending}
+              loadError={internalMessages.loadError}
+              sendError={internalMessages.sendError}
+              pollError={internalMessages.pollError}
+              accessLost={internalMessages.accessLost}
+              hasOlder={internalMessages.hasOlder}
+              permissions={internalMessages.permissions}
+              draft={internalMessages.draft}
+              fieldError={internalMessages.fieldError}
+              prependCount={internalMessages.prependCount}
+              onDraftChange={internalMessages.setDraft}
+              onLoadOlder={internalMessages.loadOlder}
+              onSend={internalMessages.sendMessage}
+              onRetryInitial={internalMessages.retryInitial}
+            />
           </div>
 
           {/* Guest Email — mounted strictly for MANAGEMENT and FRONT_DESK only; kept mounted across tab switches to preserve drafts & idempotency */}
@@ -326,7 +335,7 @@ export function ComplaintMessagesWorkspace({
               role="tabpanel"
               aria-labelledby={guestEmailTabId}
               hidden={effectiveTab !== "guest-email"}
-              className="px-4 py-4"
+              className="flex-1 overflow-y-auto overscroll-contain px-4 py-4"
             >
               <ComplaintGuestCommunicationPanel
                 embedded
