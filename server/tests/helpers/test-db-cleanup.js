@@ -154,6 +154,23 @@ export async function cleanTestDatabase(prisma, { envMap = process.env } = {}) {
     await tx.guestCommunication.deleteMany();
     await tx.notification.deleteMany();
     await tx.feedback.deleteMany();
+
+    await tx.$executeRawUnsafe(
+      `ALTER TABLE "ComplaintMessage" DISABLE TRIGGER "ComplaintMessage_prevent_update_delete_trg"`
+    );
+    await tx.$executeRawUnsafe(
+      `ALTER TABLE "ComplaintMessage" DISABLE TRIGGER "ComplaintMessage_prevent_truncate_trg"`
+    );
+
+    await tx.complaintMessage.deleteMany();
+
+    await tx.$executeRawUnsafe(
+      `ALTER TABLE "ComplaintMessage" ENABLE TRIGGER "ComplaintMessage_prevent_update_delete_trg"`
+    );
+    await tx.$executeRawUnsafe(
+      `ALTER TABLE "ComplaintMessage" ENABLE TRIGGER "ComplaintMessage_prevent_truncate_trg"`
+    );
+
     await tx.complaintUpdate.deleteMany();
     await tx.complaintStatusHistory.deleteMany();
     await tx.complaintResolution.deleteMany();

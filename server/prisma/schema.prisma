@@ -107,6 +107,7 @@ model Department {
   staffAccounts       StaffAccount[]
   assignmentsFrom     ComplaintAssignment[] @relation("AssignmentFromDepartment")
   assignmentsTo       ComplaintAssignment[] @relation("AssignmentToDepartment")
+  complaintMessages   ComplaintMessage[]
 
   @@index([isActive, isAssignable, sortOrder])
 }
@@ -156,6 +157,7 @@ model Complaint {
   updates        ComplaintUpdate[]
   statusHistory  ComplaintStatusHistory[]
   communications GuestCommunication[]
+  messages       ComplaintMessage[]
   notifications  Notification[]
 
   @@index([createdAt])
@@ -191,6 +193,7 @@ model StaffAccount {
   updatesAuthored      ComplaintUpdate[]
   statusChangesMade    ComplaintStatusHistory[]
   communicationsSent   GuestCommunication[]
+  complaintMessages    ComplaintMessage[]
   feedbackActivities   FeedbackActivity[]
   auditEvents          AuditEvent[]
   complaintsAnonymised    Complaint[]              @relation("ComplaintAnonymisedBy")
@@ -216,7 +219,9 @@ model ComplaintAssignment {
   reason              String?
   assignedAt          DateTime     @default(now())
   endedAt             DateTime?
+  messages            ComplaintMessage[]
 
+  @@unique([id, complaintId])
   @@index([complaintId, assignedAt])
   @@index([toDepartmentKey, endedAt])
 }
@@ -293,6 +298,28 @@ model GuestCommunication {
   @@unique([sentByAccountId, clientRequestId])
   @@unique([notificationId, complaintId])
   @@index([complaintId, createdAt])
+}
+
+model ComplaintMessage {
+  id                  String               @id @default(uuid())
+  complaintId         String
+  complaint           Complaint            @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+  assignmentId        String?
+  assignment          ComplaintAssignment? @relation(fields: [assignmentId, complaintId], references: [id, complaintId], onDelete: Restrict)
+  authorAccountId     String
+  authorAccount       StaffAccount         @relation(fields: [authorAccountId], references: [id], onDelete: Restrict)
+  authorRole          StaffRole
+  authorDepartmentKey String?
+  authorDepartment    Department?          @relation(fields: [authorDepartmentKey], references: [key], onDelete: Restrict)
+  authorLabel         String
+  body                String
+  clientRequestId     String
+  createdAt           DateTime             @default(now())
+
+  @@unique([authorAccountId, clientRequestId])
+  @@index([complaintId, createdAt, id])
+  @@index([complaintId, assignmentId, createdAt, id])
+  @@index([assignmentId])
 }
 
 model Feedback {

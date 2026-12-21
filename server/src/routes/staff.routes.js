@@ -43,11 +43,21 @@ import {
   listNotifications,
   retryNotification,
 } from "../controllers/staff-notification.controller.js";
+import {
+  getComplaintMessages,
+  postComplaintMessage,
+} from "../controllers/complaint-message.controller.js";
 import { requireAuth, requirePasswordChanged, requireRole } from "../middlewares/auth.js";
-import { guestCommunicationRateLimiter } from "../middlewares/rateLimitter.js";
+import {
+  complaintMessagePollRateLimiter,
+  complaintMessageRateLimiter,
+  guestCommunicationRateLimiter,
+} from "../middlewares/rateLimitter.js";
 
 export function createStaffRouter({
   guestCommunicationLimiter = guestCommunicationRateLimiter,
+  messageCreateLimiter = complaintMessageRateLimiter,
+  messagePollLimiter = complaintMessagePollRateLimiter,
 } = {}) {
   const router = Router();
 
@@ -69,6 +79,18 @@ router.post(
   "/complaints/:id/updates",
   requireRole("DEPARTMENT", "FRONT_DESK", "MANAGEMENT"),
   createProgressUpdate
+);
+router.get(
+  "/complaints/:id/messages",
+  requireRole("DEPARTMENT", "FRONT_DESK", "MANAGEMENT"),
+  messagePollLimiter,
+  getComplaintMessages
+);
+router.post(
+  "/complaints/:id/messages",
+  requireRole("DEPARTMENT", "FRONT_DESK", "MANAGEMENT"),
+  messageCreateLimiter,
+  postComplaintMessage
 );
 
 router.post("/complaints/:id/assign", requireRole("MANAGEMENT"), assignComplaint);
