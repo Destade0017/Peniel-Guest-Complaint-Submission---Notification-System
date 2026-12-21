@@ -17,6 +17,8 @@ services:
         value: Africa/Lagos
       - key: CLIENT_ORIGIN
         sync: false
+      - key: STAFF_CLIENT_ORIGIN
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: RESEND_API_KEY
@@ -27,31 +29,43 @@ services:
         sync: false
       - key: MANAGEMENT_CC_EMAILS
         sync: false
-      - key: DEPT_MAINTENANCE_EMAIL
+      - key: DEPT_PPCM_EMAIL
         sync: false
-      - key: DEPT_MAINTENANCE_HEAD_EMAIL
-        sync: false
-      - key: DEPT_HOUSEKEEPING_EMAIL
-        sync: false
-      - key: DEPT_HOUSEKEEPING_HEAD_EMAIL
-        sync: false
-      - key: DEPT_RESERVATIONS_EMAIL
-        sync: false
-      - key: DEPT_RESERVATIONS_HEAD_EMAIL
-        sync: false
-      - key: DEPT_FINANCE_EMAIL
-        sync: false
-      - key: DEPT_FINANCE_HEAD_EMAIL
+      - key: DEPT_PPCM_HEAD_EMAIL
         sync: false
       - key: DEPT_OPERATIONS_EMAIL
         sync: false
       - key: DEPT_OPERATIONS_HEAD_EMAIL
         sync: false
+      - key: DEPT_IT_EMAIL
+        sync: false
+      - key: DEPT_IT_HEAD_EMAIL
+        sync: false
       - key: DEPT_SECURITY_EMAIL
         sync: false
       - key: DEPT_SECURITY_HEAD_EMAIL
         sync: false
-      - key: DEPT_FACILITIES_EMAIL
+      - key: DEPT_ACCOUNTS_EMAIL
         sync: false
-      - key: DEPT_FACILITIES_HEAD_EMAIL
+      - key: DEPT_ACCOUNTS_HEAD_EMAIL
+        sync: false
+      - key: DEPT_AUDIT_EMAIL
+        sync: false
+      - key: DEPT_AUDIT_HEAD_EMAIL
+        sync: false
+      - key: DEPT_FOOD_AND_BEVERAGE_EMAIL
+        sync: false
+      - key: DEPT_FOOD_AND_BEVERAGE_HEAD_EMAIL
+        sync: false
+      - key: DEPT_LAUNDRY_EMAIL
+        sync: false
+      - key: DEPT_LAUNDRY_HEAD_EMAIL
+        sync: false
+      - key: DEPT_HOUSEKEEPING_EMAIL
+        sync: false
+      - key: DEPT_HOUSEKEEPING_HEAD_EMAIL
+        sync: false
+      - key: DEPT_FACILITY_EMAIL
+        sync: false
+      - key: DEPT_FACILITY_HEAD_EMAIL
         sync: false
