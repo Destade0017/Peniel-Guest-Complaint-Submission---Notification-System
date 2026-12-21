@@ -84,6 +84,13 @@ function mockJsonResponse(body, status = 200) {
   };
 }
 
+async function openGuestEmailTab(user) {
+  const launcher = await screen.findByRole("button", { name: /Messages/i });
+  await user.click(launcher);
+  const guestTab = await screen.findByRole("tab", { name: /Guest Email/i });
+  await user.click(guestTab);
+}
+
 describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -126,7 +133,11 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
       />
     );
 
+    expect(await screen.findByText("PNL-20261216-COM001")).toBeInTheDocument();
+    // Only one Guest Email interface exists inside the floating Messages workspace
+    await openGuestEmailTab(user);
     expect(await screen.findByText("Inspection scheduled for 3 PM")).toBeInTheDocument();
+    expect(screen.getAllByRole("region", { name: "Guest Communication" })).toHaveLength(1);
     expect(screen.getByText("Sent Guest Communications (1)")).toBeInTheDocument();
 
     // Verify internal note from complaint.updates NEVER appears inside the Guest Communication section
@@ -179,6 +190,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
       />
     );
 
+    await openGuestEmailTab(user);
     expect(await screen.findByText("Inspection scheduled for 3 PM")).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Email Subject/i), "Front Desk check-in");
     await user.type(
@@ -214,6 +226,12 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     );
 
     await screen.findByText("PNL-20261216-COM001");
+    await user.click(screen.getByRole("button", { name: /Messages/i }));
+    expect(
+      await screen.findByText("Internal conversation will be available here.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "Message sections" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Guest Email/i })).not.toBeInTheDocument();
     expect(screen.queryByText("Guest Communication")).not.toBeInTheDocument();
     expect(screen.queryByText("Inspection scheduled for 3 PM")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send Guest Email" })).not.toBeInTheDocument();
@@ -260,6 +278,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
       />
     );
 
+    await openGuestEmailTab(user);
     const subjectInput = await screen.findByLabelText(/Email Subject/i);
     const bodyInput = screen.getByLabelText(/Message to Guest/i);
 
@@ -344,6 +363,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
       />
     );
 
+    await openGuestEmailTab(user);
     const subjectInput = await screen.findByLabelText(/Email Subject/i);
     const bodyInput = screen.getByLabelText(/Message to Guest/i);
 
@@ -400,8 +420,11 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     );
 
     // 1. 409 conflict on dismissal
+    await openGuestEmailTab(user);
     await user.click(await screen.findByRole("button", { name: "Dismiss Reminder" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", {
+      name: /Dismiss awaiting communication reminder/i,
+    });
     expect(dialog).toHaveTextContent(/does not send an email or message to the guest/i);
     await user.click(within(dialog).getByRole("button", { name: "Dismiss Reminder" }));
 
@@ -419,14 +442,18 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
 
     // 2. 403 does not log out
     await user.click(screen.getByRole("button", { name: "Dismiss Reminder" }));
-    const dialog2 = await screen.findByRole("dialog");
+    const dialog2 = await screen.findByRole("dialog", {
+      name: /Dismiss awaiting communication reminder/i,
+    });
     await user.click(within(dialog2).getByRole("button", { name: "Dismiss Reminder" }));
     expect(await screen.findByText("Forbidden.")).toBeInTheDocument();
     expect(onLogout).not.toHaveBeenCalled();
 
     // 3. Successful dismissal updates complaint detail and removes banner
     await user.click(screen.getByRole("button", { name: "Dismiss Reminder" }));
-    const dialog3 = await screen.findByRole("dialog");
+    const dialog3 = await screen.findByRole("dialog", {
+      name: /Dismiss awaiting communication reminder/i,
+    });
     await user.click(within(dialog3).getByRole("button", { name: "Dismiss Reminder" }));
     expect(
       await screen.findByText("Awaiting guest communication reminder dismissed.")
@@ -457,8 +484,11 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
       />
     );
 
+    await openGuestEmailTab(user);
     await user.click(await screen.findByRole("button", { name: "Dismiss Reminder" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", {
+      name: /Dismiss awaiting communication reminder/i,
+    });
     await user.click(within(dialog).getByRole("button", { name: "Dismiss Reminder" }));
 
     await waitFor(() => {
@@ -510,6 +540,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
       />
     );
 
+    await openGuestEmailTab(user);
     const subjectInput = await screen.findByLabelText(/Email Subject/i);
     const bodyInput = screen.getByLabelText(/Message to Guest/i);
 
@@ -545,6 +576,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
   });
 
   it("blocks sending guest communications and hides recipient emails in history on anonymised complaints", async () => {
+    const user = userEvent.setup();
     const anonymised = buildComplaint({
       status: "CLOSED",
       guestName: null,
@@ -568,6 +600,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
       />
     );
 
+    await openGuestEmailTab(user);
     expect(await screen.findByText("Guest communication unavailable")).toBeInTheDocument();
     expect(
       screen.getByText(/Guest email is unavailable because this complaint has been anonymised/i)
@@ -616,6 +649,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     );
 
     await screen.findByText("Complaint A");
+    await openGuestEmailTab(user);
     await user.type(screen.getByLabelText(/Email Subject/i), "Draft for A");
     await user.type(screen.getByLabelText(/Message to Guest/i), "Message belonging only to A.");
     await user.click(screen.getByRole("button", { name: "Send Guest Email" }));
@@ -634,6 +668,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     );
 
     expect(await screen.findByText("Complaint B")).toBeInTheDocument();
+    await openGuestEmailTab(user);
     // Draft from A must NOT leak into B
     expect(screen.getByLabelText(/Email Subject/i)).toHaveValue("");
     expect(screen.getByLabelText(/Message to Guest/i)).toHaveValue("");
@@ -647,5 +682,114 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     expect(
       screen.queryByText("Guest communication queued for email delivery.")
     ).not.toBeInTheDocument();
+  });
+
+  it("Phase S4B: preserves Guest Email drafts across tab switches and close/reopen, and closes nested ConfirmDialog before Messages workspace on Escape", async () => {
+    const user = userEvent.setup();
+    const initial = buildComplaint({ awaitingGuestCommunication: true });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: initial }));
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const launcher = await screen.findByRole("button", { name: /Messages/i });
+    expect(launcher).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("dialog", { name: "Messages" })).not.toBeInTheDocument();
+
+    // Open -> defaults to Internal Conversation placeholder
+    await user.click(launcher);
+    expect(launcher).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Internal conversation will be available here.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Messages" })).not.toHaveAttribute("aria-modal");
+
+    // Switch to Guest Email, enter draft, switch back to Internal, return -> draft preserved
+    await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
+    await user.type(screen.getByLabelText(/Email Subject/i), "Preserved subject");
+    await user.type(screen.getByLabelText(/Message to Guest/i), "Preserved body text.");
+
+    await user.click(screen.getByRole("tab", { name: /Internal Conversation/i }));
+    expect(screen.getByText("Internal conversation will be available here.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
+    expect(screen.getByLabelText(/Email Subject/i)).toHaveValue("Preserved subject");
+    expect(screen.getByLabelText(/Message to Guest/i)).toHaveValue("Preserved body text.");
+
+    // Open nested Dismiss Reminder ConfirmDialog -> first Escape closes ONLY the ConfirmDialog
+    await user.click(screen.getByRole("button", { name: "Dismiss Reminder" }));
+    expect(
+      await screen.findByRole("dialog", { name: /Dismiss awaiting communication reminder/i })
+    ).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: /Dismiss awaiting communication reminder/i })
+      ).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole("dialog", { name: "Messages" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Email Subject/i)).toHaveValue("Preserved subject");
+
+    // Second Escape closes Messages workspace and restores focus to launcher
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Messages" })).not.toBeInTheDocument();
+    expect(launcher).toHaveFocus();
+
+    // Reopen on the same complaint -> draft still preserved
+    await user.click(launcher);
+    await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
+    expect(screen.getByLabelText(/Email Subject/i)).toHaveValue("Preserved subject");
+    expect(screen.getByLabelText(/Message to Guest/i)).toHaveValue("Preserved body text.");
+  });
+
+  it("Phase S4B: uses modal bottom sheet semantics with body scroll lock on mobile (< 768px)", async () => {
+    const user = userEvent.setup();
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: query === "(max-width: 767px)",
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+        mockJsonResponse({ data: buildComplaint() })
+      );
+
+      render(
+        <StaffComplaintDetailPage
+          token="fd-jwt"
+          user={FRONT_DESK_USER}
+          complaintId="cmp-1"
+          onBack={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      );
+
+      const launcher = await screen.findByRole("button", { name: /Messages/i });
+      await user.click(launcher);
+
+      const mobileDialog = screen.getByRole("dialog", { name: "Messages" });
+      expect(mobileDialog).toHaveAttribute("aria-modal", "true");
+      expect(document.body.style.overflow).toBe("hidden");
+
+      await user.click(screen.getByRole("button", { name: "Close messages" }));
+      expect(screen.queryByRole("dialog", { name: "Messages" })).not.toBeInTheDocument();
+      expect(document.body.style.overflow).toBe("");
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

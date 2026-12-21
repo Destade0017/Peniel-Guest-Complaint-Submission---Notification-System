@@ -41,15 +41,25 @@ export function ComplaintGuestCommunicationPanel({
   onSendGuestCommunication,
   onDismissAwaitingCommunication,
   embedded = false,
+  draftStoreRef = null,
 }) {
   const isAuthorisedRole = userRole === "MANAGEMENT" || userRole === "FRONT_DESK";
-  const [subject, setSubject] = useState("");
-  const [bodyText, setBodyText] = useState("");
+  const [subject, setSubject] = useState(() => draftStoreRef?.current?.subject || "");
+  const [bodyText, setBodyText] = useState(() => draftStoreRef?.current?.bodyText || "");
   const [localErrors, setLocalErrors] = useState({});
   const [dismissConfirmOpen, setDismissConfirmOpen] = useState(false);
 
   // Stable idempotency snapshot bound to normalized payload: { id, subject, bodyText }
-  const pendingRequestRef = useRef(null);
+  const pendingRequestRef = useRef(draftStoreRef?.current?.pendingRequest || null);
+
+  function syncDraftStore(nextSubject, nextBodyText, nextPending) {
+    if (!draftStoreRef) return;
+    draftStoreRef.current = {
+      subject: nextSubject,
+      bodyText: nextBodyText,
+      pendingRequest: nextPending,
+    };
+  }
 
   if (!isAuthorisedRole) {
     return null;
@@ -98,6 +108,7 @@ export function ComplaintGuestCommunicationPanel({
       subject: trimmedSubject,
       bodyText: trimmedBody,
     };
+    syncDraftStore(subject, bodyText, pendingRequestRef.current);
 
     const res = await onSendGuestCommunication({
       subject: trimmedSubject,
@@ -109,6 +120,7 @@ export function ComplaintGuestCommunicationPanel({
       setSubject("");
       setBodyText("");
       pendingRequestRef.current = null;
+      syncDraftStore("", "", null);
     }
   }
 
@@ -219,7 +231,9 @@ export function ComplaintGuestCommunicationPanel({
               error={localErrors.subject || commFieldErrors.subject}
               placeholder="e.g. Update on your room maintenance request"
               onChange={(e) => {
-                setSubject(e.target.value);
+                const next = e.target.value;
+                setSubject(next);
+                syncDraftStore(next, bodyText, pendingRequestRef.current);
                 setLocalErrors((prev) => ({ ...prev, subject: undefined }));
               }}
             />
@@ -235,7 +249,9 @@ export function ComplaintGuestCommunicationPanel({
               error={localErrors.bodyText || commFieldErrors.bodyText}
               placeholder="Write a clear, courteous update for the guest..."
               onChange={(e) => {
-                setBodyText(e.target.value);
+                const next = e.target.value;
+                setBodyText(next);
+                syncDraftStore(subject, next, pendingRequestRef.current);
                 setLocalErrors((prev) => ({ ...prev, bodyText: undefined }));
               }}
             />

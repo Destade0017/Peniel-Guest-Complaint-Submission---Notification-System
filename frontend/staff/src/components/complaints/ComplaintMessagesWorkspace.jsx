@@ -53,6 +53,8 @@ export function ComplaintMessagesWorkspace({
   const internalTabRef = useRef(null);
   const guestEmailTabRef = useRef(null);
   const wasOpenRef = useRef(false);
+  // Preserves Guest Email draft & content-bound idempotency snapshot across close/reopen on the same complaint
+  const guestEmailDraftRef = useRef({ subject: "", bodyText: "", pendingRequest: null });
 
   const titleId = useId();
   const internalTabId = useId();
@@ -176,13 +178,13 @@ export function ComplaintMessagesWorkspace({
         />
       )}
 
-      {/* Floating communication workspace — kept mounted while on the same complaint to preserve unsent drafts & idempotency context */}
+      {/* Floating communication workspace — unmounted when closed to avoid duplicate/hidden DOM; Guest Email draft & idempotency preserved via guestEmailDraftRef */}
+      {open && (
       <div
         ref={setPanelRef}
         id={titleId}
-        hidden={!open}
         role="dialog"
-        aria-modal={open && isMobile ? "true" : undefined}
+        aria-modal={isMobile ? "true" : undefined}
         aria-labelledby={`${titleId}-heading`}
         tabIndex={-1}
         className={[
@@ -328,6 +330,7 @@ export function ComplaintMessagesWorkspace({
             >
               <ComplaintGuestCommunicationPanel
                 embedded
+                draftStoreRef={guestEmailDraftRef}
                 complaint={complaint}
                 userRole={userRole}
                 busyAction={busyAction}
@@ -339,6 +342,7 @@ export function ComplaintMessagesWorkspace({
           )}
         </div>
       </div>
+      )}
     </>
   );
 }
