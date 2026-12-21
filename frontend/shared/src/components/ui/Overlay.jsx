@@ -90,7 +90,11 @@ function unregisterOverlay(entry) {
   }
 }
 
-function useDialogLifecycle(open, onClose) {
+export function hasActiveOverlay() {
+  return overlayStack.length > 0;
+}
+
+export function useDialogLifecycle(open, onClose) {
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;

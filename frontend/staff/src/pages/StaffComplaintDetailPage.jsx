@@ -23,7 +23,7 @@ import {
 import { ComplaintDetailHeader } from "../components/complaints/ComplaintDetailHeader.jsx";
 import { ComplaintOverviewCard } from "../components/complaints/ComplaintOverviewCard.jsx";
 import { ComplaintWorkflowActions } from "../components/complaints/ComplaintWorkflowActions.jsx";
-import { ComplaintGuestCommunicationPanel } from "../components/complaints/ComplaintGuestCommunicationPanel.jsx";
+import { ComplaintMessagesWorkspace } from "../components/complaints/ComplaintMessagesWorkspace.jsx";
 import { ComplaintEscalationPanel } from "../components/complaints/ComplaintEscalationPanel.jsx";
 import { ComplaintTrackingControls } from "../components/complaints/ComplaintTrackingControls.jsx";
 import { ComplaintAnonymisationPanel } from "../components/complaints/ComplaintAnonymisationPanel.jsx";
@@ -257,7 +257,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-20">
       <ComplaintDetailHeader complaint={complaint} userRole={user?.role} onBack={onBack} />
 
       {actionSuccess && (
@@ -397,39 +397,6 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           />
 
           {(user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") && (
-            <ComplaintGuestCommunicationPanel
-              key={`guest-comm-${complaint.id}`}
-              complaint={complaint}
-              userRole={user?.role}
-              busyAction={busyAction}
-              commFieldErrors={commFieldErrors}
-              onSendGuestCommunication={(payload) =>
-                runMutation(
-                  "send-guest-comm",
-                  () => sendStaffGuestCommunication(token, complaintId, payload),
-                  {
-                    successMessage: (result) =>
-                      result?.duplicate
-                        ? "Guest communication was already queued for this request."
-                        : "Guest communication queued for email delivery.",
-                    target: "guest-comm",
-                    refetchAfter: true,
-                  }
-                )
-              }
-              onDismissAwaitingCommunication={() =>
-                runMutation(
-                  "dismiss-awaiting",
-                  () => dismissStaffAwaitingCommunication(token, complaintId),
-                  {
-                    successMessage: "Awaiting guest communication reminder dismissed.",
-                  }
-                )
-              }
-            />
-          )}
-
-          {(user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") && (
             <ComplaintEscalationPanel
               key={`escalation-${complaint.id}`}
               complaint={complaint}
@@ -513,6 +480,43 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           )}
         </div>
       </div>
+
+      <ComplaintMessagesWorkspace
+        key={`messages-${complaint.id}`}
+        complaint={complaint}
+        userRole={user?.role}
+        busyAction={busyAction}
+        commFieldErrors={commFieldErrors}
+        onSendGuestCommunication={
+          user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK"
+            ? (payload) =>
+                runMutation(
+                  "send-guest-comm",
+                  () => sendStaffGuestCommunication(token, complaintId, payload),
+                  {
+                    successMessage: (result) =>
+                      result?.duplicate
+                        ? "Guest communication was already queued for this request."
+                        : "Guest communication queued for email delivery.",
+                    target: "guest-comm",
+                    refetchAfter: true,
+                  }
+                )
+            : undefined
+        }
+        onDismissAwaitingCommunication={
+          user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK"
+            ? () =>
+                runMutation(
+                  "dismiss-awaiting",
+                  () => dismissStaffAwaitingCommunication(token, complaintId),
+                  {
+                    successMessage: "Awaiting guest communication reminder dismissed.",
+                  }
+                )
+            : undefined
+        }
+      />
     </div>
   );
 }
