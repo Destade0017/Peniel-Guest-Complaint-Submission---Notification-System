@@ -206,6 +206,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
   });
 
   it("never renders guest communication history, composer, or dismissal controls for DEPARTMENT users even with unexpected payload fields", async () => {
+    const user = userEvent.setup();
     const unexpectedPayload = buildComplaint({
       awaitingGuestCommunication: true,
       email: "tunde@example.com",
@@ -380,6 +381,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     expect(getCount).toBe(2);
 
     await user.click(screen.getByRole("button", { name: "Refresh Complaint" }));
+    await openGuestEmailTab(user);
     expect(await screen.findByText("Saved guest email")).toBeInTheDocument();
     expect(postCount).toBe(1);
     expect(getCount).toBe(3);

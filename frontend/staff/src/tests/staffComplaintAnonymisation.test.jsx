@@ -312,6 +312,8 @@ describe("Phase 9C-4C-3B — Management Guest PII Anonymisation", () => {
     expect(screen.getByText("Guest PII permanently anonymised")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Anonymise Guest PII" })).not.toBeInTheDocument();
     expect(screen.getByText("Tracking controls unavailable")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Messages/i }));
+    await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
     expect(screen.getByText("Guest communication unavailable")).toBeInTheDocument();
   });
 
