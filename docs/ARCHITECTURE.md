@@ -75,6 +75,7 @@ flowchart TB
 | D8 | Guest emails composed by staff go through the same outbox, with a client-supplied idempotency key for duplicate protection | C (mechanism R) |
 | D9 | Audit events are protected against ordinary modification and deletion via both application-level and PostgreSQL-level safeguards (tested), without claiming triggers stop privileged DBAs (`ON DELETE RESTRICT`, Q-13, C8) | C *(trigger pending Phase 3 migration)* |
 | D10 | Departments are stored in a `Department` database table (`isActive`, `isAssignable`, `isLegacy`, TECH-1); recipient addresses stay in env/config | C *(implemented in Phase 2A)* |
+| D11 | Complaint-scoped shared internal conversation uses a dedicated `ComplaintMessage` model separate from `ComplaintUpdate` private notes, with backend-enforced assignment-period visibility for `DEPARTMENT` and visibility-aware HTTP polling (no WebSockets/Redis) | C *(policy approved Phase S2; technical design pending Phase S3)* |
 
 ## 5. Notifications
 

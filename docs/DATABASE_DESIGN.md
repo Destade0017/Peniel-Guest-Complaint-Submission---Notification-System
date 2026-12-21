@@ -56,6 +56,7 @@ erDiagram
 | PostgreSQL `BEFORE UPDATE OR DELETE` trigger on `"AuditEvent"` (**C8**) | **[C, Audit protection]** | Database-level protection against ordinary modification/deletion of audit records (tested; does not stop privileged DBAs). |
 | `Complaint.trackingTokenExpiresAt` nullable (or active-vs-terminal expiry alignment) | **[C, Q-17]** | Phase 2A retained `trackingTokenExpiresAt DateTime` (`NOT NULL` from v1). Supporting *"valid while active; expire 30 days after closure or rejection"* cleanly requires making `trackingTokenExpiresAt` nullable (`NULL` while active, set to `now + 30d` on `CLOSED`/`REJECTED`) or enforcing expiry only on terminal complaints. |
 | Optional `StaffAlert` table | **[R, ALERT-MECHANISM]** | Deferred from Phase 2A; add only if in-app alert persistence is chosen alongside/instead of email notifications. |
+| Dedicated `ComplaintMessage` table | **[C policy / R schema — COMM-2, COMM-3, COMM-4]** | Preferred architecture (NOT YET IMPLEMENTED) to store shared complaint-scoped internal conversation messages separately from `ComplaintUpdate` private internal notes and `GuestCommunication` emails, preserving `ON DELETE RESTRICT`, shared-account attribution, and strict assignment-period visibility for `DEPARTMENT`. Technical schema details (assignment-period linkage, `replyTo`, `clientRequestId` idempotency, retention/audit metadata, terminal-state rules, and polling cursor/indexes) are deferred to **Phase S3** (`COMM-S3-DESIGN`). |
 
 ### 2.3 Relationship Rules **[E][C]**
 

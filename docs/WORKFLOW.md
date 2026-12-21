@@ -53,7 +53,8 @@ Rules:
 
 | Action | Actors | Effect | Source |
 |---|---|---|---|
-| Internal note / action taken | MGMT, FD (any state); assigned DEPT (active states only) | Stored as `INTERNAL`; never guest-visible; ordinary internal notes must **not** trigger `awaitingGuestCommunication` (**Q-8**) | C |
+| Internal note / action taken | MGMT, FD (any state); assigned DEPT (active states only) | Stored as `INTERNAL` `ComplaintUpdate`; private to MGMT/FD (or authoring DEPT's own notes); never guest-visible; must **not** trigger `awaitingGuestCommunication` (**Q-8**) | C (COMM-4) |
+| Shared internal conversation message | MGMT, FD (all periods); currently assigned DEPT (own active assignment period only; terminal rules finalised in S3) | Separate from `ComplaintUpdate` (preferred `ComplaintMessage` model); shared-account attributed; never sends guest emails or triggers `awaitingGuestCommunication`; backend-enforced reassignment privacy (**COMM-2**, **COMM-3**) | C (COMM-2, COMM-3, COMM-4) |
 | Guest-visible update | MGMT, FD (any state, incl. post-close/reject) | Shown on tracking page; no automatic email (**Q-10**); used for guest-facing rejection explanations (**Q-18**) | C (Q-14a, WF-4) |
 | Guest email | MGMT, FD (any state, incl. post-close/reject) | Recorded in communication history; delivered via outbox; clears `awaitingGuestCommunication` and updates `lastGuestCommunicationAt` on `SENT`; does **not** reopen terminal complaints | C (WF-4, Q-8) |
 | Dismiss `awaitingGuestCommunication` | MGMT, FD | Clears flag when guest communication is unnecessary; recorded in `AuditEvent` | C (Q-8) |

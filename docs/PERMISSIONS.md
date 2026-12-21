@@ -30,6 +30,10 @@ Labels: **[C]** confirmed · **[E]** existing · **[R]** recommended (not approv
 | Reject complaint (SUBMITTED only, reason required) | ✅ | ❌ | ❌ | C (W-1) |
 | Start work (ASSIGNED → IN_PROGRESS) | ✅ (R) | ❌ | ✅ assigned | C (R for Mgmt) |
 | Add internal note / action taken (incl. post-close for Mgmt/FD) | ✅ | ✅ | ✅ assigned (active only) | C (Q-14a, WF-4) |
+| View private `ComplaintUpdate` internal notes & Management Attention Requests authored by MGMT/FD | ✅ | ✅ | ❌ | C (COMM-4) |
+| View shared **Internal Conversation** (`ComplaintMessage`) history | ✅ (all periods) | ✅ (all periods) | ✅ (own **active** assignment period only) | C (COMM-2, COMM-3) |
+| Post shared **Internal Conversation** message (non-guest-visible, no email/flag trigger) | ✅ | ✅ | ✅ assigned (terminal rules finalised in S3) | C (COMM-2) |
+| View prior assignment period's shared messages after reassignment | ✅ | ✅ | ❌ (backend-enforced) | C (COMM-3) |
 | Publish guest-visible update (incl. post-close for Mgmt/FD) | ✅ | ✅ | ❌ (Q-14a) | C (Q-14a, WF-4) |
 | Submit proposed resolution | ❌ (PERM-3) | ❌ | ✅ assigned | C (PERM-3) |
 | Approve or return proposed resolution | ✅ | ❌ | ❌ | C |

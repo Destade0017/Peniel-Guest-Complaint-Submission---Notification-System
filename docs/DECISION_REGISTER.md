@@ -66,12 +66,24 @@
 | **MIG-3** | Preserve legacy MD5 tracking hashes. Do not treat them as modern secure credentials or silently convert them; require a new secure tracking link through the approved recovery process where legacy tracking cannot be supported securely. | Phase 2B approval |
 | **MIG-4** | Do **not** fabricate historical assignment, resolution, staff-action, or timestamp records. Preserve existing historical data and distinguish it from activity recorded by the upgraded system. | Phase 2B approval |
 
+### 1.6 Communication Workspace & Internal Conversation (Approved — Phase S2, 2026-12-21)
+
+| ID | Approved Decision | Source |
+|---|---|---|
+| **COMM-1** | Complaint details provides a single floating **Messages** button opening a compact, Apple-inspired, Botanical Alabaster floating communication panel with two sections: **Internal Conversation** and **Guest Email** (minimal controls; no unnecessary tabs/menus). | Phase S2 approval |
+| **COMM-2** | One shared internal conversation per complaint supporting WhatsApp-like bubbles, replies, short conversational messages, and persistent history for `MANAGEMENT`, `FRONT_DESK`, and the currently assigned `DEPARTMENT`. Attribution uses shared staff accounts/roles only (never individual employees). Internal messages never send guest emails or trigger `awaitingGuestCommunication` (**Q-8**, **Q-10**). | Phase S2 approval |
+| **COMM-3** | **Backend-enforced assignment-period visibility:** `MANAGEMENT` and `FRONT_DESK` see the full conversation history across reassignments. The currently assigned `DEPARTMENT` sees only messages created during its own active assignment period. Reassigned-away departments lose access; newly assigned departments cannot see prior assignment periods' messages. | Phase S2 approval |
+| **COMM-4** | Existing `ComplaintUpdate` private internal notes (including `MANAGEMENT`/`FRONT_DESK` notes and `FRONT_DESK` Management Attention Requests) and `GUEST_VISIBLE` progress updates remain strictly separate from shared conversation messages. Existing `ComplaintUpdate` visibility rules must **not** be weakened. A dedicated **`ComplaintMessage`** model is the preferred architecture (schema design deferred to Phase S3). | Phase S2 approval |
+| **COMM-5** | **Guest Email** remains a separate section inside the floating panel, reusing existing composition, history, validation, idempotency, and outbox delivery behaviour. Strictly `MANAGEMENT` and `FRONT_DESK` only; `DEPARTMENT` receives neither access nor guest contact PII (**Q-14b**). | Phase S2 approval |
+| **COMM-6** | Automatic message updates use lightweight HTTP polling only while the communication panel is open and the browser tab is visible, preserving unsent drafts across refreshes. No WebSockets, Redis, or extra real-time infrastructure. | Phase S2 approval |
+
 ---
 
 ## 2. Superseded Prior Recommendations **[SUPERSEDED]**
 
-| ID | Earlier Recommendation (v2.1) | Replaced By (v2.2) |
+| ID | Earlier Recommendation (v2.1) | Replaced By (v2.2 / Phase S2) |
 |---|---|---|
+| **PRD §3 (v2.2) "No chat"** | **[R]** Recommending no chat functionality in the system. | **Partially superseded by Phase S2 `COMM-1` / `COMM-2` [C]:** Complaint-scoped shared internal staff conversation (`MANAGEMENT`, `FRONT_DESK`, currently assigned `DEPARTMENT`) is now approved. External chat channels (SMS/WhatsApp), uploads, AI classification, multi-property, Redis, and microservices remain out of scope. |
 | **MIG-4 (v2.1)** | Inserting a synthetic `SYSTEM` `"Legacy record"` status-history row for legacy complaints. | **Superseded by Phase 2B MIG-4 [C]:** Do not fabricate historical records. |
 | **PERM-2 (v2.1)** | Allowing all staff roles (including departments) to change feedback statuses. | **Superseded by Phase 2B PERM-2 [C]:** Management and Front Desk change statuses; departments view and add internal notes only. |
 | **Q-8 (v2.1)** | Triggering `awaitingGuestCommunication` on every departmental internal note. | **Superseded by Phase 2B Q-8 [C]:** Meaningful progress/resolution events trigger it; ordinary internal notes must not trigger it. |
@@ -89,3 +101,4 @@
 | **PROD-ENV** | **[Q] Open** | Production `DEPT_*_EMAIL` / `DEPT_*_HEAD_EMAIL` addresses for all 10 assignable departments and read-only production database preflight inspection. | Production deployment |
 | **ESCALATION-THRESHOLD** | **[R] Optional** | Any optional configurable internal escalation threshold (Decision 5) has no set value and must never be presented as an approved SLA. | Optional Phase 4/6 config |
 | **ALERT-MECHANISM** | **[R] Technical** | Whether Front Desk departmental-update notifications and Management escalation notifications use email outbox rows, a `StaffAlert` DB table, or both (Phase 2A deferred `StaffAlert`). | Phase 4/6 notification design |
+| **COMM-S3-DESIGN** | **[Q] Phase S3** | Unresolved technical design for `ComplaintMessage`: (1) representing and linking assignment periods to messages (`assignmentId` FK vs timestamp window), (2) enforcing assignment-history visibility in backend queries (incl. legacy complaints with zero assignment rows), (3) `clientRequestId` idempotency and rate limiting, (4) message retention, immutability, and `AuditEvent` payload policy, (5) terminal-complaint (`CLOSED`/`REJECTED`) read/write rules per role, and (6) lightweight incremental polling endpoint contract (`after` cursor, limits, pagination, `replyTo` structure). | Phase S3 backend & schema design |

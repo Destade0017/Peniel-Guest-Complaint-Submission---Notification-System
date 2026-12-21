@@ -37,7 +37,7 @@ Peniel Serviced Apartments needs one system where guests report complaints and g
 
 ## 3. Non-goals (this release)
 
-**[C]** No public staff registration. No individual employee accounts. No guest-selected urgency or priority field (**Q-15**). No automatic deletion or anonymisation in v1 (**Q-13**). No advanced analytics, staff performance rankings, or automated SLA reporting in v1 (**Q-7**, **Q-9**). **[R]** No chat, uploads, SMS/WhatsApp, AI classification, multi-property support, Redis/queues, or microservices.
+**[C]** No public staff registration. No individual employee accounts. No guest-selected urgency or priority field (**Q-15**). No automatic deletion or anonymisation in v1 (**Q-13**). No advanced analytics, staff performance rankings, or automated SLA reporting in v1 (**Q-7**, **Q-9**). **[R]** No uploads, SMS/WhatsApp, AI classification, multi-property support, Redis/queues, or microservices. *(Historical note: the earlier **[R]** recommendation "No chat" is superseded solely for complaint-scoped internal staff conversation by **COMM-1 / COMM-2 [C]**; see `DECISION_REGISTER.md`.)*
 
 ## 4. Users and roles
 
@@ -157,6 +157,14 @@ Categories **suggest** a department only; they never auto-assign. Management ret
 - **[C]** Notifications may relate to a complaint, a feedback record, or neither for account-related events (**DB-1**).
 - **[E]** Emails are never sent before the record is saved. An email-provider failure never loses a complaint.
 
+### 10.4 Staff Communication Workspace **[C, Phase S2 — COMM-1 to COMM-6]**
+- **[C, COMM-1]** On the Staff Complaint Details page, provide one floating **Messages** launcher opening a compact, Apple-inspired floating communication panel styled with the Botanical Alabaster design system and minimal controls. The panel contains two distinct sections: **Internal Conversation** and **Guest Email**.
+- **[C, COMM-2]** **Internal Conversation:** One shared, WhatsApp-like conversation per complaint where `MANAGEMENT`, `FRONT_DESK`, and the currently assigned `DEPARTMENT` participate according to their permissions, supporting short conversational messages, replies, and persistent history. Messages are attributable to shared staff accounts and roles (never individual employees) and must **never** send guest emails or trigger `awaitingGuestCommunication` (**Q-8**, **Q-10**).
+- **[C, COMM-3]** **Assignment-period visibility (backend-enforced):** `MANAGEMENT` and `FRONT_DESK` view the complete conversation history across all assignments. The currently assigned `DEPARTMENT` sees only messages created during its **own active assignment period**. Upon reassignment, the previous department loses access, and the newly assigned department cannot view messages from prior assignment periods.
+- **[C, COMM-4]** **Strict separation from private notes & updates:** Existing `ComplaintUpdate` private internal notes (including `MANAGEMENT`/`FRONT_DESK` notes and `FRONT_DESK` Management Attention Requests) and `GUEST_VISIBLE` progress updates remain separate from the shared conversation. Existing `ComplaintUpdate` visibility rules must **not** be weakened to implement shared chat.
+- **[C, COMM-5]** **Guest Email:** Remains a separate section inside the same floating panel, reusing existing composition, history, validation, idempotency, and outbox notification behaviour. Accessible strictly to `MANAGEMENT` and `FRONT_DESK`; `DEPARTMENT` never sees Guest Email controls, history, or guest contact information (**Q-14b**).
+- **[C, COMM-6]** **Automatic updates:** Use lightweight HTTP polling only while the panel is open and the browser tab is visible, preserving unsent drafts during refreshes. No WebSockets, Redis, or additional real-time infrastructure.
+
 ## 11. Authentication and account management
 
 - **[C]** Shared accounts per department or role, each with unique credentials. No public registration.
@@ -197,3 +205,4 @@ Summarised here; normative detail is in `ARCHITECTURE.md` and `ACCEPTANCE_CRITER
 | PROD-ENV | Production email addresses for the 10 assignable departments and read-only production DB preflight | Production launch |
 | ESCALATION-THRESHOLD | Optional configurable internal escalation threshold (no value set; never presented as an approved SLA) | Optional Phase 4/6 config |
 | ALERT-MECHANISM | Technical choice of email outbox vs `StaffAlert` table (or both) for internal Front Desk / Management notifications | Phase 4/6 notification design |
+| COMM-S3-DESIGN | Technical design of `ComplaintMessage` (assignment-period linkage, reassignment-history filtering incl. legacy complaints, idempotency, retention/audit, terminal-state rules, and polling endpoint design) | Phase S3 backend & schema design |
