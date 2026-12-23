@@ -3,7 +3,6 @@ import {
   ApiError,
   acknowledgeStaffComplaintEscalation,
   addStaffProgressUpdate,
-  anonymiseStaffComplaint,
   approveStaffComplaintResolution,
   assignStaffComplaint,
   dismissStaffAwaitingCommunication,
@@ -26,7 +25,6 @@ import { ComplaintWorkflowActions } from "../components/complaints/ComplaintWork
 import { ComplaintMessagesWorkspace } from "../components/complaints/ComplaintMessagesWorkspace.jsx";
 import { ComplaintEscalationPanel } from "../components/complaints/ComplaintEscalationPanel.jsx";
 import { ComplaintTrackingControls } from "../components/complaints/ComplaintTrackingControls.jsx";
-import { ComplaintAnonymisationPanel } from "../components/complaints/ComplaintAnonymisationPanel.jsx";
 import { ComplaintTimelinePanel } from "../components/complaints/ComplaintTimelinePanel.jsx";
 import { Alert, Button, Card, CardContent, Skeleton } from "@shared/components/ui/index.js";
 
@@ -323,7 +321,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           />
         </div>
 
-        {/* Supporting workflow column: actions, authorized guest communications, escalation, tracking & anonymisation */}
+        {/* Supporting workflow column: actions, authorized guest communications, escalation & tracking */}
         <div className="min-w-0 space-y-6 xl:col-span-5">
           <ComplaintWorkflowActions
             key={`workflow-${complaint.id}`}
@@ -458,20 +456,6 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
                     refetchAfter: true,
                   }
                 )
-              }
-            />
-          )}
-
-          {user?.role === "MANAGEMENT" && (
-            <ComplaintAnonymisationPanel
-              key={`anonymisation-${complaint.id}`}
-              complaint={complaint}
-              userRole={user?.role}
-              busyAction={busyAction}
-              onAnonymise={() =>
-                runMutation("anonymise", () => anonymiseStaffComplaint(token, complaintId), {
-                  successMessage: "Guest PII has been permanently anonymised.",
-                })
               }
             />
           )}

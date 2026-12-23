@@ -65,7 +65,7 @@ Labels: **[C]** confirmed · **[E]** existing · **[R]** recommended (not approv
 | View audit log | ✅ | ❌ | ❌ | C (PERM-5) |
 | Modify or delete audit records | ❌ | ❌ | ❌ | C (C8) |
 | View / manually retry failed notifications | ✅ | ❌ | ❌ | C (PERM-5) |
-| Initiate controlled PII anonymisation | ✅ | ❌ | ❌ | C (Q-13) |
+| Initiate controlled PII anonymisation *(backend API retained; not exposed in Staff Portal UI per Phase S4G)* | ✅ | ❌ | ❌ | C (Q-13) |
 | Management reporting & CSV export | ✅ | ❌ | ❌ | C (Q-7) |
 
 ## 6. Guest (public) access

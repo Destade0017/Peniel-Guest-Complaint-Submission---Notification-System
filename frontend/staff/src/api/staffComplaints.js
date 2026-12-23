@@ -244,14 +244,3 @@ export async function regenerateStaffComplaintTrackingToken(token, id) {
   );
   return body.data;
 }
-
-export async function anonymiseStaffComplaint(token, id) {
-  const body = await requestJson(
-    `/api/v1/staff/complaints/${encodeURIComponent(id)}/anonymise`,
-    {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-    }
-  );
-  return body.data;
-}

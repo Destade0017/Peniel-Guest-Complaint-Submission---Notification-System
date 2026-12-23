@@ -186,7 +186,7 @@ Categories **suggest** a department only; they never auto-assign. Management ret
 - **[C]** Audit records identify the **shared account and role**, the action, the record and the timestamp. They never claim to identify an individual employee.
 - **[C]** Covered actions: submission, review, assignment and reassignment, status transitions, internal notes, proposed resolutions, approvals and returns, rejections, guest emails, escalation requests, feedback actions, account administration and login events.
 - **[C]** Audit records are never exposed to guests.
-- **[C]** No ordinary hard deletion and no automatic deletion or anonymisation in v1 (**Q-13**). Management can initiate controlled PII anonymisation while preserving audit records and operational history.
+- **[C]** No ordinary hard deletion and no automatic deletion or anonymisation in v1 (**Q-13**). Controlled PII anonymisation remains supported at the backend/database policy level while preserving audit records and operational history *(not exposed as a Staff Portal UI control per Phase S4G)*.
 - **[C]** Audit records are protected against ordinary modification and deletion via **both application-level and PostgreSQL-level safeguards** (tested), without claiming database triggers prevent privileged database administrators from modifying records (**PERM-5 / C8**).
 - **[C]** Management alone can view audit logs (**PERM-5**).
 - **[Q-13b]** Automated retention rules must wait for Peniel's formal retention policy and applicable data-protection requirements.
