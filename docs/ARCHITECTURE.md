@@ -71,11 +71,11 @@ flowchart TB
 | D4 | Worker runs in-process in the always-on web service (single instance) | E; R to keep |
 | D5 | Management-approved assignment: category gives a *suggested* department; the *assigned* department is set only by Management | C |
 | D6 | Every state change is one transaction writing entity, history, audit event and outbox rows, with optimistic concurrency | R |
-| D7 | Internal and guest-visible updates are distinguished by an explicit visibility field; public projections whitelist fields | C (field design R) |
+| D7 | Internal and guest-visible updates are distinguished by an explicit visibility field; public projections whitelist fields. Application-level retirement (**COMM-7**) rejects new `INTERNAL` creation inside `addComplaintProgressUpdate()` while keeping the schema and historical `INTERNAL` rows intact (and `requestManagementAttention()` continues writing `[Management Attention Request]` rows directly) | C |
 | D8 | Guest emails composed by staff go through the same outbox, with a client-supplied idempotency key for duplicate protection | C (mechanism R) |
 | D9 | Audit events are protected against ordinary modification and deletion via both application-level and PostgreSQL-level safeguards (tested), without claiming triggers stop privileged DBAs (`ON DELETE RESTRICT`, Q-13, C8) | C *(trigger pending Phase 3 migration)* |
 | D10 | Departments are stored in a `Department` database table (`isActive`, `isAssignable`, `isLegacy`, TECH-1); recipient addresses stay in env/config | C *(implemented in Phase 2A)* |
-| D11 | Complaint-scoped shared internal conversation uses a dedicated `ComplaintMessage` model separate from `ComplaintUpdate` private notes, with backend-enforced assignment-period visibility for `DEPARTMENT` and visibility-aware HTTP polling (no WebSockets/Redis) | C *(policy approved Phase S2; technical design pending Phase S3)* |
+| D11 | Complaint-scoped shared internal conversation uses a dedicated `ComplaintMessage` model separate from `ComplaintUpdate` historical private notes, with backend-enforced assignment-period visibility for `DEPARTMENT` and visibility-aware HTTP polling (no WebSockets/Redis). `ComplaintMessage` is the sole channel for new staff-to-staff internal complaint communication (**COMM-7**) | C *(implemented in Phase S3B / S4C; `INTERNAL` retirement enforced in Phase S5B–S5D)* |
 
 ## 5. Notifications
 

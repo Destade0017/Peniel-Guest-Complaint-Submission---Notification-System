@@ -136,10 +136,25 @@ describe("Phase 8B-5 — Controlled Guest PII Anonymisation (Q-13)", () => {
       (
         await request(app)
           .post(`/api/v1/staff/complaints/${complaintId}/updates`)
-          .set("Authorization", `Bearer ${facilityToken}`)
-          .send({ message: "Technician inspected condensate drain line.", visibility: "INTERNAL" })
+          .set("Authorization", `Bearer ${mgmtToken}`)
+          .send({
+            message: "Our technician is inspecting the air conditioner drain line.",
+            visibility: "GUEST_VISIBLE",
+          })
       ).status
     ).toBe(201);
+
+    await prisma.complaintUpdate.create({
+      data: {
+        complaintId,
+        authorAccountId: facility.id,
+        authorRole: "DEPARTMENT",
+        authorLabel: facility.displayName,
+        visibility: "INTERNAL",
+        kind: "NOTE",
+        message: "Historical technician note: inspected condensate drain line.",
+      },
+    });
 
     expect(
       (

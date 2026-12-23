@@ -690,15 +690,28 @@ export async function addComplaintProgressUpdate(
     throw new AppError("Please correct the highlighted fields.", 400, errors);
   }
 
-  let effectiveVisibility;
   if (scope === "DEPARTMENT") {
     if (parsed.data.visibility === "GUEST_VISIBLE") {
-      throw new AppError("Departments may only add internal notes.", 403);
+      throw new AppError("Departments cannot publish guest-visible updates.", 403);
     }
-    effectiveVisibility = "INTERNAL";
-  } else {
-    effectiveVisibility = parsed.data.visibility || "INTERNAL";
+    throw new AppError(
+      "Private internal notes have been retired. Use the complaint Internal Conversation instead.",
+      403
+    );
   }
+
+  if (parsed.data.visibility !== "GUEST_VISIBLE") {
+    throw new AppError(
+      "Only guest-visible tracking updates can be created here. Use Internal Conversation for staff communication.",
+      400,
+      {
+        visibility:
+          "Only guest-visible tracking updates can be created here. Use Internal Conversation for staff communication.",
+      }
+    );
+  }
+
+  const effectiveVisibility = "GUEST_VISIBLE";
 
   const effectiveKind = parsed.data.kind || "NOTE";
 

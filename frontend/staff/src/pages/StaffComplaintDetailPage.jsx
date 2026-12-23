@@ -303,7 +303,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
-        {/* Main content column: complaint details, narrative, internal notes, timeline & audit history */}
+        {/* Main content column: complaint details, narrative, activity history */}
         <div className="min-w-0 space-y-6 xl:col-span-7">
           <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
 
@@ -315,10 +315,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             noteFieldErrors={noteFieldErrors}
             onAddUpdate={(payload) =>
               runMutation("add-update", () => addStaffProgressUpdate(token, complaintId, payload), {
-                successMessage:
-                  payload.visibility === "GUEST_VISIBLE"
-                    ? "Guest-visible update posted."
-                    : "Internal note added.",
+                successMessage: "Guest-visible update posted.",
                 target: "note",
                 refetchAfter: true,
               })

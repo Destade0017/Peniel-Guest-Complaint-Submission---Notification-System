@@ -53,15 +53,16 @@ Rules:
 
 | Action | Actors | Effect | Source |
 |---|---|---|---|
-| Internal note / action taken | MGMT, FD (any state); assigned DEPT (active states only) | Stored as `INTERNAL` `ComplaintUpdate`; private to MGMT/FD (or authoring DEPT's own notes); never guest-visible; must **not** trigger `awaitingGuestCommunication` (**Q-8**) | C (COMM-4) |
-| Shared internal conversation message | MGMT, FD (all periods); currently assigned DEPT (own active assignment period only; terminal rules finalised in S3) | Separate from `ComplaintUpdate` (preferred `ComplaintMessage` model); shared-account attributed; never sends guest emails or triggers `awaitingGuestCommunication`; backend-enforced reassignment privacy (**COMM-2**, **COMM-3**) | C (COMM-2, COMM-3, COMM-4) |
-| Guest-visible update | MGMT, FD (any state, incl. post-close/reject) | Shown on tracking page; no automatic email (**Q-10**); used for guest-facing rejection explanations (**Q-18**) | C (Q-14a, WF-4) |
-| Guest email | MGMT, FD (any state, incl. post-close/reject) | Recorded in communication history; delivered via outbox; clears `awaitingGuestCommunication` and updates `lastGuestCommunicationAt` on `SENT`; does **not** reopen terminal complaints | C (WF-4, Q-8) |
+| Historical private internal note (`ComplaintUpdate`, `INTERNAL`) | Read-only (creation retired for all roles) | Historical rows preserved read-only under existing privacy rules; new creation blocked in UI and `addComplaintProgressUpdate()` | C (COMM-4, COMM-7) |
+| Shared internal conversation message (`ComplaintMessage`) | MGMT, FD (all periods); currently assigned DEPT (own active assignment period; read-only on final `CLOSED` assignment) | Separate from `ComplaintUpdate`; shared-account attributed; never sends guest emails or triggers `awaitingGuestCommunication`; backend-enforced reassignment privacy (**COMM-2**, **COMM-3**) | C (COMM-2, COMM-3, COMM-7) |
+| Management Attention Request | FD only (`requestManagementAttention()`) | Persists `[Management Attention Request]` `INTERNAL` note + `INTERNAL_COMPLAINT_ESCALATED` notification + audit event; displayed solely inside `ComplaintEscalationPanel` for `MANAGEMENT` and `FRONT_DESK` | C (Q-9, COMM-7) |
+| Guest-visible update (`ComplaintUpdate`, `GUEST_VISIBLE`) | MGMT, FD (any state, incl. post-close/reject) | Shown on tracking page; no automatic email (**Q-10**); used for guest-facing rejection explanations (**Q-18**) | C (Q-14a, WF-4, COMM-7) |
+| Guest email (`GuestCommunication`) | MGMT, FD (any state, incl. post-close/reject) | Recorded in communication history; delivered via outbox; clears `awaitingGuestCommunication` and updates `lastGuestCommunicationAt` on `SENT`; does **not** reopen terminal complaints | C (WF-4, Q-8, COMM-5) |
 | Dismiss `awaitingGuestCommunication` | MGMT, FD | Clears flag when guest communication is unnecessary; recorded in `AuditEvent` | C (Q-8) |
 | Escalation flag | FD, MGMT | Flags complaint for Management review and notifies Management; no automatic reassignment, disciplinary action, or invented SLA deadline | C (Q-9) |
 | Regenerate / revoke tracking token | MGMT, FD (not DEPT) | Invalidates previous token; active while open, expires 30 days after `CLOSED`/`REJECTED` | C (PERM-4, Q-17) |
 
-Allowed in which states **[C, WF-4]**: Front Desk and Management may add internal notes, post guest-visible updates, and send guest emails in any state including `CLOSED` and `REJECTED` (without reopening the complaint). Departments may add internal notes only while the complaint is actively assigned to them and not terminal.
+Allowed in which states **[C, WF-4, COMM-7]**: Front Desk and Management may post guest-visible updates and send guest emails in any state including `CLOSED` and `REJECTED` (without reopening the complaint). New private `ComplaintUpdate` `INTERNAL` notes are retired for all roles (**COMM-7**); staff-to-staff internal discussion uses `ComplaintMessage` (**Internal Conversation**). Feedback internal notes (`FeedbackActivity`, §4 below) are unchanged.
 
 ## 4. Feedback lifecycle **[C, W-3, PERM-1, PERM-2]**
 

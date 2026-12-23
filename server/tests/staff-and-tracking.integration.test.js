@@ -143,13 +143,18 @@ describe("Staff auth, RBAC, status workflow, updates, and guest tracking", () =>
     expect(inProgRes.status).toBe(200);
     expect(inProgRes.body.data.status).toBe("IN_PROGRESS");
 
-    // Add guest-facing progress update (Management only per Q-14a) + internal note (Department)
-    const deptNoteRes = await request(app)
+    // Internal ComplaintUpdate notes are retired for DEPARTMENT (403 per COMM-7); Management posts GUEST_VISIBLE updates
+    const deptNoteOmitted = await request(app)
       .post(`/api/v1/staff/complaints/${complaintId}/updates`)
       .set("Authorization", `Bearer ${facilityToken}`)
       .send({ message: "Internal technician diagnostic note." });
-    expect(deptNoteRes.status).toBe(201);
-    expect(deptNoteRes.body.data.visibility).toBe("INTERNAL");
+    expect(deptNoteOmitted.status).toBe(403);
+
+    const deptNoteInternal = await request(app)
+      .post(`/api/v1/staff/complaints/${complaintId}/updates`)
+      .set("Authorization", `Bearer ${facilityToken}`)
+      .send({ visibility: "INTERNAL", message: "Internal technician diagnostic note." });
+    expect(deptNoteInternal.status).toBe(403);
 
     const updateRes = await request(app)
       .post(`/api/v1/staff/complaints/${complaintId}/updates`)

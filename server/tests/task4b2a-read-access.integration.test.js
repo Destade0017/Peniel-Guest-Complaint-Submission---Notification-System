@@ -344,16 +344,26 @@ describe("Task 4B-2A — Secure Complaint Read Access & Role-Specific Projection
     expect(body.resolutions).toHaveLength(1);
     expect(body.resolutions[0].summary).toBe("Replaced worn sink washer and tested for leaks.");
 
-    // POST /updates response for DEPARTMENT strips phone, email, and authorAccountId
-    const postNoteRes = await request(app)
+    // POST /updates is retired for DEPARTMENT (403 per COMM-7)
+    const deptPostNoteRes = await request(app)
       .post(`/api/v1/staff/complaints/${complaintId}/updates`)
       .set("Authorization", `Bearer ${maintToken}`)
       .send({ message: "Replaced worn sink washer and verified zero leaks." });
-    expect(postNoteRes.status).toBe(201);
-    expect(postNoteRes.body.data.visibility).toBe("INTERNAL");
-    expect(postNoteRes.body.data.authorAccountId).toBeUndefined();
-    expect(postNoteRes.body.data.phone).toBeUndefined();
-    expect(postNoteRes.body.data.email).toBeUndefined();
+    expect(deptPostNoteRes.status).toBe(403);
+
+    // POST /updates (GUEST_VISIBLE) for MANAGEMENT returns safe projection without authorAccountId/phone/email
+    const mgmtPostUpdateRes = await request(app)
+      .post(`/api/v1/staff/complaints/${complaintId}/updates`)
+      .set("Authorization", `Bearer ${mgmtToken}`)
+      .send({
+        visibility: "GUEST_VISIBLE",
+        message: "Our technician has completed the sink repair.",
+      });
+    expect(mgmtPostUpdateRes.status).toBe(201);
+    expect(mgmtPostUpdateRes.body.data.visibility).toBe("GUEST_VISIBLE");
+    expect(mgmtPostUpdateRes.body.data.authorAccountId).toBeUndefined();
+    expect(mgmtPostUpdateRes.body.data.phone).toBeUndefined();
+    expect(mgmtPostUpdateRes.body.data.email).toBeUndefined();
   });
 
   it("fails closed for unexpected roles at service level and preserves guest tracking response contract", async () => {

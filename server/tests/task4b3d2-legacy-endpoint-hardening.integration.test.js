@@ -318,7 +318,7 @@ describe("Task 4B-3D-2 — Legacy Endpoint Hardening (PATCH /status & POST /upda
 
       const notifCountBefore = await prisma.notification.count({ where: { complaintId } });
 
-      // Wrong department receives 404
+      // All DEPARTMENT POST /updates calls are rejected with 403 (INTERNAL retired per COMM-7)
       expect(
         (
           await request(app)
@@ -326,9 +326,8 @@ describe("Task 4B-3D-2 — Legacy Endpoint Hardening (PATCH /status & POST /upda
             .set("Authorization", `Bearer ${hkToken}`)
             .send({ message: "Housekeeping cannot note here." })
         ).status
-      ).toBe(404);
+      ).toBe(403);
 
-      // Department explicitly requesting GUEST_VISIBLE receives 403
       expect(
         (
           await request(app)
@@ -338,26 +337,78 @@ describe("Task 4B-3D-2 — Legacy Endpoint Hardening (PATCH /status & POST /upda
         ).status
       ).toBe(403);
 
-      // Assigned department omitting visibility defaults to INTERNAL, omits authorAccountId, writes audit
-      const deptInternalText = "DEPT_INTERNAL_SECRET: Ordered replacement transformer.";
-      const deptRes = await request(app)
+      expect(
+        (
+          await request(app)
+            .post(`/api/v1/staff/complaints/${complaintId}/updates`)
+            .set("Authorization", `Bearer ${facilityToken}`)
+            .send({ message: "Omitted visibility internal note must be retired." })
+        ).status
+      ).toBe(403);
+
+      expect(
+        (
+          await request(app)
+            .post(`/api/v1/staff/complaints/${complaintId}/updates`)
+            .set("Authorization", `Bearer ${facilityToken}`)
+            .send({ visibility: "INTERNAL", message: "Explicit internal note must be retired." })
+        ).status
+      ).toBe(403);
+
+      // Front Desk & Management are rejected with 400 (errors.visibility) when omitting visibility or requesting INTERNAL
+      const fdOmitted = await request(app)
         .post(`/api/v1/staff/complaints/${complaintId}/updates`)
-        .set("Authorization", `Bearer ${facilityToken}`)
-        .set("X-Request-Id", "req-upd-dept")
-        .send({ message: deptInternalText });
+        .set("Authorization", `Bearer ${frontDeskToken}`)
+        .send({ message: "Omitted visibility should fail." });
+      expect(fdOmitted.status).toBe(400);
+      expect(fdOmitted.body.errors?.visibility).toBeTruthy();
 
-      expect(deptRes.status).toBe(201);
-      expect(deptRes.body.data.visibility).toBe("INTERNAL");
-      expect(deptRes.body.data.authorAccountId).toBeUndefined();
-      expect(deptRes.body.data.phone).toBeUndefined();
-      expect(deptRes.body.data.email).toBeUndefined();
+      const fdInternal = await request(app)
+        .post(`/api/v1/staff/complaints/${complaintId}/updates`)
+        .set("Authorization", `Bearer ${frontDeskToken}`)
+        .send({ visibility: "INTERNAL", message: "Explicit internal note should fail." });
+      expect(fdInternal.status).toBe(400);
+      expect(fdInternal.body.errors?.visibility).toBeTruthy();
 
-      // Audit failure rolls back update creation
+      const mgmtInternal = await request(app)
+        .post(`/api/v1/staff/complaints/${complaintId}/updates`)
+        .set("Authorization", `Bearer ${mgmtToken}`)
+        .send({ visibility: "INTERNAL", message: "Management internal note should fail." });
+      expect(mgmtInternal.status).toBe(400);
+      expect(mgmtInternal.body.errors?.visibility).toBeTruthy();
+
+      // Seed historical INTERNAL rows directly to verify guest tracking never leaks them
+      const deptInternalText = "DEPT_INTERNAL_SECRET: Ordered replacement transformer.";
+      const fdInternalText = "FD_INTERNAL_SECRET: Guest called reception.";
+      await prisma.complaintUpdate.createMany({
+        data: [
+          {
+            complaintId,
+            authorAccountId: facilityAcct.id,
+            authorRole: "DEPARTMENT",
+            authorLabel: facilityAcct.displayName,
+            visibility: "INTERNAL",
+            kind: "NOTE",
+            message: deptInternalText,
+          },
+          {
+            complaintId,
+            authorAccountId: frontDesk.id,
+            authorRole: "FRONT_DESK",
+            authorLabel: frontDesk.displayName,
+            visibility: "INTERNAL",
+            kind: "NOTE",
+            message: fdInternalText,
+          },
+        ],
+      });
+
+      // Audit failure rolls back GUEST_VISIBLE update creation
       await expect(
         addComplaintProgressUpdate(
-          facilityAcct,
+          mgmt,
           complaintId,
-          { message: "This update must roll back cleanly." },
+          { visibility: "GUEST_VISIBLE", message: "This update must roll back cleanly." },
           {
             auditRecorder: async () => {
               throw new Error("Simulated update audit failure");
@@ -365,24 +416,20 @@ describe("Task 4B-3D-2 — Legacy Endpoint Hardening (PATCH /status & POST /upda
           }
         )
       ).rejects.toThrow("Simulated update audit failure");
-      expect(await prisma.complaintUpdate.count({ where: { complaintId } })).toBe(1);
+      expect(await prisma.complaintUpdate.count({ where: { complaintId } })).toBe(2);
 
-      // Front Desk & Management can post both INTERNAL and GUEST_VISIBLE updates
-      const fdInternal = await request(app)
-        .post(`/api/v1/staff/complaints/${complaintId}/updates`)
-        .set("Authorization", `Bearer ${frontDeskToken}`)
-        .send({ visibility: "INTERNAL", message: "FD_INTERNAL_SECRET: Guest called reception." });
-      expect(fdInternal.status).toBe(201);
-      expect(fdInternal.body.data.visibility).toBe("INTERNAL");
-      expect(fdInternal.body.data.authorAccountId).toBeUndefined();
-
+      // Front Desk CAN post GUEST_VISIBLE updates (safe projection omits authorAccountId/phone/email)
       const fdPublicText = "Front Desk update: our technician is replacing the vanity light today.";
       const fdPublic = await request(app)
         .post(`/api/v1/staff/complaints/${complaintId}/updates`)
         .set("Authorization", `Bearer ${frontDeskToken}`)
+        .set("X-Request-Id", "req-upd-fd")
         .send({ visibility: "GUEST_VISIBLE", message: fdPublicText });
       expect(fdPublic.status).toBe(201);
       expect(fdPublic.body.data.visibility).toBe("GUEST_VISIBLE");
+      expect(fdPublic.body.data.authorAccountId).toBeUndefined();
+      expect(fdPublic.body.data.phone).toBeUndefined();
+      expect(fdPublic.body.data.email).toBeUndefined();
 
       // Close complaint via v2 workflow
       await request(app)
@@ -394,7 +441,7 @@ describe("Task 4B-3D-2 — Legacy Endpoint Hardening (PATCH /status & POST /upda
         .set("Authorization", `Bearer ${mgmtToken}`)
         .send({});
 
-      // Department cannot add updates to CLOSED complaint (400)
+      // Department cannot add updates to CLOSED complaint (403)
       expect(
         (
           await request(app)
@@ -402,9 +449,9 @@ describe("Task 4B-3D-2 — Legacy Endpoint Hardening (PATCH /status & POST /upda
             .set("Authorization", `Bearer ${facilityToken}`)
             .send({ message: "Trying to note after close." })
         ).status
-      ).toBe(400);
+      ).toBe(403);
 
-      // Management & Front Desk CAN post updates on CLOSED complaint without reopening it (WF-4)
+      // Management & Front Desk CAN post GUEST_VISIBLE updates on CLOSED complaint without reopening it (WF-4)
       const mgmtPostCloseText = "Management follow-up: please let us know if anything else arises.";
       const mgmtPostClose = await request(app)
         .post(`/api/v1/staff/complaints/${complaintId}/updates`)
@@ -412,17 +459,18 @@ describe("Task 4B-3D-2 — Legacy Endpoint Hardening (PATCH /status & POST /upda
         .send({ visibility: "GUEST_VISIBLE", message: mgmtPostCloseText });
       expect(mgmtPostClose.status).toBe(201);
 
+      // Front Desk INTERNAL on CLOSED complaint is rejected (400)
       const fdPostClose = await request(app)
         .post(`/api/v1/staff/complaints/${complaintId}/updates`)
         .set("Authorization", `Bearer ${frontDeskToken}`)
         .send({ visibility: "INTERNAL", message: "Post-close courtesy call logged." });
-      expect(fdPostClose.status).toBe(201);
+      expect(fdPostClose.status).toBe(400);
 
       expect((await prisma.complaint.findUnique({ where: { id: complaintId } })).status).toBe(
         "CLOSED"
       );
 
-      // Management & Front Desk CAN also post updates on REJECTED complaint without reopening it
+      // Management & Front Desk CAN also post GUEST_VISIBLE updates on REJECTED complaint without reopening it
       const { complaintId: rejectedId } = await submitFreshComplaint();
       await request(app)
         .post(`/api/v1/staff/complaints/${rejectedId}/reject`)
@@ -457,7 +505,7 @@ describe("Task 4B-3D-2 — Legacy Endpoint Hardening (PATCH /status & POST /upda
         notifCountBefore + 1
       );
 
-      // Guest tracking sees ONLY the 2 GUEST_VISIBLE updates and zero INTERNAL notes
+      // Guest tracking sees ONLY the 2 GUEST_VISIBLE updates and zero seeded historical INTERNAL notes
       const trackRes = await request(app).get(`/api/v1/tracking/token/${trackingToken}`);
       expect(trackRes.status).toBe(200);
       expect(trackRes.body.data.updates.map((u) => u.message)).toEqual([
@@ -467,11 +515,11 @@ describe("Task 4B-3D-2 — Legacy Endpoint Hardening (PATCH /status & POST /upda
       expect(JSON.stringify(trackRes.body)).not.toContain("DEPT_INTERNAL_SECRET");
       expect(JSON.stringify(trackRes.body)).not.toContain("FD_INTERNAL_SECRET");
 
-      // Audit events recorded for all 5 committed updates on complaintId, without message bodies
+      // Audit events recorded for the 2 committed GUEST_VISIBLE updates on complaintId, without message bodies
       const updateAudits = await prisma.auditEvent.findMany({
         where: { entityId: complaintId, action: "COMPLAINT_UPDATE_ADDED" },
       });
-      expect(updateAudits).toHaveLength(5);
+      expect(updateAudits).toHaveLength(2);
       expect(JSON.stringify(updateAudits)).not.toContain("DEPT_INTERNAL_SECRET");
     });
   });

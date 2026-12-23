@@ -29,8 +29,8 @@ Labels: **[C]** confirmed · **[E]** existing · **[R]** recommended (not approv
 | Approve assignment / assign / reassign | ✅ | ❌ | ❌ | C |
 | Reject complaint (SUBMITTED only, reason required) | ✅ | ❌ | ❌ | C (W-1) |
 | Start work (ASSIGNED → IN_PROGRESS) | ✅ (R) | ❌ | ✅ assigned | C (R for Mgmt) |
-| Add internal note / action taken (incl. post-close for Mgmt/FD) | ✅ | ✅ | ✅ assigned (active only) | C (Q-14a, WF-4) |
-| View private `ComplaintUpdate` internal notes & Management Attention Requests authored by MGMT/FD | ✅ | ✅ | ❌ | C (COMM-4) |
+| Add new private `ComplaintUpdate` internal note / action taken | ❌ retired | ❌ retired | ❌ retired | C (COMM-7) |
+| View historical private `ComplaintUpdate` internal notes & Management Attention Requests | ✅ | ✅ | Own historical notes only (no MGMT/FD notes or attention requests) | C (COMM-4, COMM-7) |
 | View shared **Internal Conversation** (`ComplaintMessage`) history | ✅ (all periods) | ✅ (all periods) | ✅ (own **active** assignment period only) | C (COMM-2, COMM-3) |
 | Post shared **Internal Conversation** message (non-guest-visible, no email/flag trigger) | ✅ | ✅ | ✅ assigned (terminal rules finalised in S3) | C (COMM-2) |
 | View prior assignment period's shared messages after reassignment | ✅ | ✅ | ❌ (backend-enforced) | C (COMM-3) |

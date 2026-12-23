@@ -130,7 +130,7 @@ Categories **suggest** a department only; they never auto-assign. Management ret
 
 ## 8. Complaint workflow (summary)
 
-**[C]** `SUBMITTED → ASSIGNED → IN_PROGRESS → RESOLUTION_SUBMITTED → CLOSED`, plus `REJECTED`. Management assigns, reassigns, rejects (with a recorded reason), approves or returns resolutions, and closes. Departments start work, add internal notes and propose resolutions. Full rules are in `WORKFLOW.md`.
+**[C]** `SUBMITTED → ASSIGNED → IN_PROGRESS → RESOLUTION_SUBMITTED → CLOSED`, plus `REJECTED`. Management assigns, reassigns, rejects (with a recorded reason), approves or returns resolutions, and closes. Departments start work, communicate internally via the complaint **Internal Conversation** (`ComplaintMessage`), and propose resolutions (new private `ComplaintUpdate` `INTERNAL` notes are retired per **COMM-7**). Full rules are in `WORKFLOW.md`.
 
 ## 9. Feedback workflow (summary)
 
@@ -157,11 +157,17 @@ Categories **suggest** a department only; they never auto-assign. Management ret
 - **[C]** Notifications may relate to a complaint, a feedback record, or neither for account-related events (**DB-1**).
 - **[E]** Emails are never sent before the record is saved. An email-provider failure never loses a complaint.
 
-### 10.4 Staff Communication Workspace **[C, Phase S2 — COMM-1 to COMM-6]**
+### 10.4 Staff Communication Workspace **[C, Phase S2 & S5B–S5D — COMM-1 to COMM-7]**
 - **[C, COMM-1]** On the Staff Complaint Details page, provide one floating **Messages** launcher opening a compact, Apple-inspired floating communication panel styled with the Botanical Alabaster design system and minimal controls. The panel contains two distinct sections: **Internal Conversation** and **Guest Email**.
 - **[C, COMM-2]** **Internal Conversation:** One shared, WhatsApp-like conversation per complaint where `MANAGEMENT`, `FRONT_DESK`, and the currently assigned `DEPARTMENT` participate according to their permissions, supporting short conversational messages, replies, and persistent history. Messages are attributable to shared staff accounts and roles (never individual employees) and must **never** send guest emails or trigger `awaitingGuestCommunication` (**Q-8**, **Q-10**).
 - **[C, COMM-3]** **Assignment-period visibility (backend-enforced):** `MANAGEMENT` and `FRONT_DESK` view the complete conversation history across all assignments. The currently assigned `DEPARTMENT` sees only messages created during its **own active assignment period**. Upon reassignment, the previous department loses access, and the newly assigned department cannot view messages from prior assignment periods.
-- **[C, COMM-4]** **Strict separation from private notes & updates:** Existing `ComplaintUpdate` private internal notes (including `MANAGEMENT`/`FRONT_DESK` notes and `FRONT_DESK` Management Attention Requests) and `GUEST_VISIBLE` progress updates remain separate from the shared conversation. Existing `ComplaintUpdate` visibility rules must **not** be weakened to implement shared chat.
+- **[C, COMM-4 / COMM-7]** **Distinction across communication & history record types:**
+  1. **Internal Conversation (`ComplaintMessage`):** Sole channel for new staff-to-staff complaint discussion inside the floating **Messages** workspace.
+  2. **Historical private internal notes (`ComplaintUpdate`, `INTERNAL`):** Creation is retired (**COMM-7**) in both UI and `addComplaintProgressUpdate()`. Existing historical rows remain preserved read-only under existing privacy boundaries.
+  3. **Guest-visible tracking updates (`ComplaintUpdate`, `GUEST_VISIBLE`):** Active for `MANAGEMENT` and `FRONT_DESK` only (including `CLOSED`/`REJECTED` per **WF-4** and **Q-18** rejection explanations); shown on the guest tracking page without sending an automatic email.
+  4. **Management Attention Requests:** Active Front Desk → Management escalation notes created via `requestManagementAttention()` (`[Management Attention Request]` prefix), displayed solely inside `ComplaintEscalationPanel` for `MANAGEMENT` and `FRONT_DESK`.
+  5. **Guest Email (`GuestCommunication`):** Separate section inside the floating **Messages** panel; strictly `MANAGEMENT` and `FRONT_DESK` only.
+  6. **Feedback internal notes (`FeedbackActivity`):** Separate feedback feature; completely unaffected by **COMM-7**.
 - **[C, COMM-5]** **Guest Email:** Remains a separate section inside the same floating panel, reusing existing composition, history, validation, idempotency, and outbox notification behaviour. Accessible strictly to `MANAGEMENT` and `FRONT_DESK`; `DEPARTMENT` never sees Guest Email controls, history, or guest contact information (**Q-14b**).
 - **[C, COMM-6]** **Automatic updates:** Use lightweight HTTP polling only while the panel is open and the browser tab is visible, preserving unsent drafts during refreshes. No WebSockets, Redis, or additional real-time infrastructure.
 

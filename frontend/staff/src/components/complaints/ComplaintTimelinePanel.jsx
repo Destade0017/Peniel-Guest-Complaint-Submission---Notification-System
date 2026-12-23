@@ -50,17 +50,22 @@ export function ComplaintTimelinePanel({
   onAddUpdate,
 }) {
   const isFullReadRole = userRole === "MANAGEMENT" || userRole === "FRONT_DESK";
-  const isDepartment = userRole === "DEPARTMENT";
-  const isTerminal = complaint.status === "CLOSED" || complaint.status === "REJECTED";
-  const canAddUpdate = isFullReadRole || (isDepartment && !isTerminal);
   const isBusy = Boolean(busyAction);
 
   const [message, setMessage] = useState("");
   const [kind, setKind] = useState("NOTE");
-  const [visibility, setVisibility] = useState("INTERNAL");
   const [localErrors, setLocalErrors] = useState({});
 
-  const updates = Array.isArray(complaint.updates) ? complaint.updates : [];
+  const updates = Array.isArray(complaint.updates)
+    ? complaint.updates.filter(
+        (u) =>
+          !(
+            u.authorRole === "FRONT_DESK" &&
+            typeof u.message === "string" &&
+            u.message.startsWith("[Management Attention Request]")
+          )
+      )
+    : [];
   const resolutions = Array.isArray(complaint.resolutions) ? complaint.resolutions : [];
   const statusHistory = isFullReadRole && Array.isArray(complaint.statusHistory)
     ? complaint.statusHistory
@@ -71,7 +76,7 @@ export function ComplaintTimelinePanel({
 
   async function handleUpdateSubmit(e) {
     e.preventDefault();
-    if (isBusy || !canAddUpdate) return;
+    if (isBusy || !isFullReadRole) return;
 
     const trimmed = message.trim();
     if (trimmed.length < 5) {
@@ -84,35 +89,38 @@ export function ComplaintTimelinePanel({
     }
 
     setLocalErrors({});
-    const effectiveVisibility = isDepartment ? "INTERNAL" : visibility;
     const res = await onAddUpdate({
       message: trimmed,
       kind,
-      visibility: effectiveVisibility,
+      visibility: "GUEST_VISIBLE",
     });
     if (res?.ok) {
       setMessage("");
       setKind("NOTE");
-      setVisibility("INTERNAL");
     }
   }
 
-  return (
-    <div className="space-y-6">
-      {/* Updates & Internal Notes */}
-      <Card className="rounded-xl">
-        <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-          <CardTitle>Updates &amp; Internal Notes</CardTitle>
-          <CardDescription>
-            {isDepartment
-              ? "Internal operational notes visible only to staff. Departments cannot publish guest-visible updates."
-              : "Record internal staff notes (never shown to guests) or guest-visible progress entries."}
-          </CardDescription>
-        </CardHeader>
+  const showHistorySubsections =
+    isFullReadRole && (statusHistory.length > 0 || assignments.length > 0);
 
-        <CardContent className="pt-5 space-y-5">
+  return (
+    <Card className="rounded-xl">
+      <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+        <CardTitle>Activity History</CardTitle>
+        <CardDescription>
+          {isFullReadRole
+            ? "Guest-visible tracking updates, historical staff notes, resolution proposals, and complaint history. Use Messages for internal staff conversation."
+            : "Historical updates and resolution proposals recorded for this complaint. Use Messages for internal staff conversation."}
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent className="pt-5 space-y-6">
+        {/* Updates & Historical Notes */}
+        <div className="space-y-4">
           {updates.length === 0 ? (
-            <p className="text-[14px] text-[var(--text-tertiary)]">No updates recorded yet.</p>
+            <p className="text-[14px] text-[var(--text-tertiary)]">
+              No tracking updates or historical notes recorded.
+            </p>
           ) : (
             <ol className="space-y-3">
               {updates.map((item) => {
@@ -132,7 +140,7 @@ export function ComplaintTimelinePanel({
                           {item.authorLabel || item.authorRole}
                         </span>
                         <Badge tone={isGuestVisible ? "info" : "neutral"} dot={false}>
-                          {isGuestVisible ? "Guest Visible" : "Internal"}
+                          {isGuestVisible ? "Guest Visible" : "Historical Internal Note"}
                         </Badge>
                         {item.kind && (
                           <Badge tone="neutral" dot={false}>
@@ -156,7 +164,7 @@ export function ComplaintTimelinePanel({
                     >
                       {isGuestVisible
                         ? "Visible on guest tracking page"
-                        : "Staff only · Never shown to guest"}
+                        : "Historical staff note · Read only · Never shown to guest"}
                     </p>
                   </li>
                 );
@@ -164,13 +172,13 @@ export function ComplaintTimelinePanel({
             </ol>
           )}
 
-          {canAddUpdate ? (
+          {isFullReadRole && (
             <form
               onSubmit={handleUpdateSubmit}
               noValidate
               className="space-y-4 border-t border-[var(--border-hairline)] pt-5"
             >
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="max-w-xs">
                 <Select
                   id="update-kind"
                   label="Update Type"
@@ -184,47 +192,23 @@ export function ComplaintTimelinePanel({
                     </option>
                   ))}
                 </Select>
-
-                {isFullReadRole && (
-                  <Select
-                    id="update-visibility"
-                    label="Visibility"
-                    value={visibility}
-                    disabled={isBusy}
-                    onChange={(e) => setVisibility(e.target.value)}
-                  >
-                    <option value="INTERNAL">Internal Note (Staff Only)</option>
-                    <option value="GUEST_VISIBLE">Guest-Visible Update</option>
-                  </Select>
-                )}
               </div>
 
-              <div
-                className={`rounded-lg border px-3 py-2 text-xs font-medium ${
-                  !isDepartment && visibility === "GUEST_VISIBLE"
-                    ? "border-[var(--semantic-info-border)] bg-[var(--semantic-info-bg)]/60 text-[var(--semantic-info-text)]"
-                    : "border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
-                }`}
-              >
-                {!isDepartment && visibility === "GUEST_VISIBLE"
-                  ? "Guest-visible entry — appears on the guest tracking page (does not send an automatic email)."
-                  : "Staff-only internal note — never shown or emailed to the guest."}
+              <div className="rounded-lg border border-[var(--semantic-info-border)] bg-[var(--semantic-info-bg)]/60 px-3 py-2 text-xs font-medium text-[var(--semantic-info-text)]">
+                Guest-visible tracking update — appears on the guest tracking page (does not send an
+                automatic email). Use Messages for internal staff conversation.
               </div>
 
               <Textarea
                 id="update-message"
-                label={isDepartment ? "Internal Note" : "Update Message"}
+                label="Guest-Visible Tracking Update"
                 required
                 rows={3}
                 value={message}
                 disabled={isBusy}
                 hint="5 to 1500 characters."
                 error={localErrors.message || noteFieldErrors.message}
-                placeholder={
-                  isDepartment
-                    ? "Record inspection findings or internal coordination notes..."
-                    : "Write an internal note or guest-visible progress entry..."
-                }
+                placeholder="Write a progress update or explanation to show on the guest tracking page..."
                 onChange={(e) => {
                   setMessage(e.target.value);
                   setLocalErrors({});
@@ -237,28 +221,18 @@ export function ComplaintTimelinePanel({
                 loading={busyAction === "add-update"}
                 disabled={isBusy}
               >
-                {isDepartment
-                  ? "Add Internal Note"
-                  : visibility === "GUEST_VISIBLE"
-                    ? "Post Guest-Visible Update"
-                    : "Add Internal Note"}
+                Post Guest-Visible Update
               </Button>
             </form>
-          ) : (
-            <p className="border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--text-tertiary)]">
-              Departments cannot add notes to closed or rejected complaints.
-            </p>
           )}
-        </CardContent>
-      </Card>
+        </div>
 
-      {/* Resolution Proposals */}
-      {resolutions.length > 0 && (
-        <Card>
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-            <CardTitle>Resolution Proposals</CardTitle>
-          </CardHeader>
-          <CardContent className="pt-5">
+        {/* Resolution Proposals */}
+        {resolutions.length > 0 && (
+          <section className="space-y-3 border-t border-[var(--border-hairline)] pt-5">
+            <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+              Resolution Proposals
+            </h3>
             <ol className="space-y-3">
               {resolutions.map((res) => (
                 <li
@@ -292,20 +266,20 @@ export function ComplaintTimelinePanel({
                 </li>
               ))}
             </ol>
-          </CardContent>
-        </Card>
-      )}
+          </section>
+        )}
 
-      {/* Status & Assignment Timelines — Management & Front Desk ONLY */}
-      {isFullReadRole && (statusHistory.length > 0 || assignments.length > 0) && (
-        <div className="grid grid-cols-1 gap-6">
-          <Card className="rounded-xl">
-            <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-              <CardTitle>Status History</CardTitle>
-            </CardHeader>
-            <CardContent className="pt-5">
+        {/* Status & Assignment Timelines — Management & Front Desk ONLY */}
+        {showHistorySubsections && (
+          <>
+            <section className="space-y-3 border-t border-[var(--border-hairline)] pt-5">
+              <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                Status History
+              </h3>
               {statusHistory.length === 0 ? (
-                <p className="text-[14px] text-[var(--text-tertiary)]">No status transitions yet.</p>
+                <p className="text-[14px] text-[var(--text-tertiary)]">
+                  No status transitions yet.
+                </p>
               ) : (
                 <ol className="space-y-3">
                   {statusHistory.map((entry) => (
@@ -318,7 +292,10 @@ export function ComplaintTimelinePanel({
                           {entry.fromStatus && (
                             <>
                               <StatusBadge status={entry.fromStatus} />
-                              <span aria-hidden="true" className="text-xs text-[var(--text-tertiary)]">
+                              <span
+                                aria-hidden="true"
+                                className="text-xs text-[var(--text-tertiary)]"
+                              >
                                 &rarr;
                               </span>
                             </>
@@ -339,16 +316,16 @@ export function ComplaintTimelinePanel({
                   ))}
                 </ol>
               )}
-            </CardContent>
-          </Card>
+            </section>
 
-          <Card className="rounded-xl">
-            <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-              <CardTitle>Assignment History</CardTitle>
-            </CardHeader>
-            <CardContent className="pt-5">
+            <section className="space-y-3 border-t border-[var(--border-hairline)] pt-5">
+              <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                Assignment History
+              </h3>
               {assignments.length === 0 ? (
-                <p className="text-[14px] text-[var(--text-tertiary)]">No assignments recorded yet.</p>
+                <p className="text-[14px] text-[var(--text-tertiary)]">
+                  No assignments recorded yet.
+                </p>
               ) : (
                 <ol className="space-y-3">
                   {assignments.map((a) => (
@@ -377,10 +354,10 @@ export function ComplaintTimelinePanel({
                   ))}
                 </ol>
               )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
-    </div>
+            </section>
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }

@@ -68,6 +68,14 @@ export function ComplaintEscalationPanel({
   const isAcknowledged = Boolean(
     complaint.escalationRequestedAt && complaint.escalationAcknowledgedAt
   );
+  const attentionHistory = Array.isArray(complaint.updates)
+    ? complaint.updates.filter(
+        (u) =>
+          u.authorRole === "FRONT_DESK" &&
+          typeof u.message === "string" &&
+          u.message.startsWith("[Management Attention Request]")
+      )
+    : [];
 
   // ─── MANAGEMENT: Formal Escalation & Acknowledgement ──────────────────────
   if (isManagement) {
@@ -188,6 +196,32 @@ export function ComplaintEscalationPanel({
                 </Button>
               </form>
             )}
+
+            {attentionHistory.length > 0 && (
+              <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
+                <h3 className="text-xs font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
+                  Front Desk Attention Requests ({attentionHistory.length})
+                </h3>
+                <ol className="space-y-2">
+                  {attentionHistory.map((item) => (
+                    <li
+                      key={item.id}
+                      className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3.5 py-2.5 text-[13px] text-[var(--text-primary)]"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                        <span className="font-medium text-[var(--text-secondary)]">
+                          {item.authorLabel || "Front Desk"}
+                        </span>
+                        <span>{formatDateTime(item.createdAt)}</span>
+                      </div>
+                      <p className="mt-1">
+                        {item.message.replace(/^\[Management Attention Request\]\s*/, "")}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
           </CardContent>
 
           <ConfirmDialog
@@ -217,15 +251,6 @@ export function ComplaintEscalationPanel({
   }
 
   // ─── FRONT DESK: Request Management Attention (NOT Formal Escalation) ────
-  const attentionHistory = Array.isArray(complaint.updates)
-    ? complaint.updates.filter(
-        (u) =>
-          u.authorRole === "FRONT_DESK" &&
-          typeof u.message === "string" &&
-          u.message.startsWith("[Management Attention Request]")
-      )
-    : [];
-
   async function handleAttentionSubmit(event) {
     event.preventDefault();
     if (isBusy) return;

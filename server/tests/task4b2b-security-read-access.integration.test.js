@@ -506,16 +506,13 @@ describe("Task 4B-2B — Comprehensive Complaint Read-Access Security Tests", ()
         "MAINT_RESOLUTION: Replaced sink washer and verified no leaks."
       );
 
-      // 3. POST /api/v1/staff/complaints/:id/updates
+      // 3. POST /api/v1/staff/complaints/:id/updates is retired (403) for DEPARTMENT (COMM-7)
       const postUpdateRes = await request(app)
         .post(`/api/v1/staff/complaints/${fixture.complaintId}/updates`)
         .set("Authorization", `Bearer ${maintToken}`)
         .send({ message: "MAINT_PROGRESS: Testing hot and cold water pressure now." });
-      expect(postUpdateRes.status).toBe(201);
-      assertNoForbiddenDepartmentFields(postUpdateRes.body.data, forbiddenStrings);
-      expect(postUpdateRes.body.data.message).toBe(
-        "MAINT_PROGRESS: Testing hot and cold water pressure now."
-      );
+      expect(postUpdateRes.status).toBe(403);
+      assertNoForbiddenDepartmentFields(postUpdateRes.body, forbiddenStrings);
 
       // 4. Legacy PATCH /api/v1/staff/complaints/:id/status is blocked (403) for DEPARTMENT
       const patchRes = await request(app)

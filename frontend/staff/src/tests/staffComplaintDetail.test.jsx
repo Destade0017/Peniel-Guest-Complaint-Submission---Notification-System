@@ -169,11 +169,11 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(screen.queryByRole("button", { name: "Reject Complaint" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start Work" })).not.toBeInTheDocument();
 
-    // Post GUEST_VISIBLE update
+    // Post GUEST_VISIBLE update (no Visibility select; always GUEST_VISIBLE)
+    expect(screen.queryByLabelText("Visibility")).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Update Type"), "PROGRESS");
-    await user.selectOptions(screen.getByLabelText("Visibility"), "GUEST_VISIBLE");
     await user.type(
-      screen.getByLabelText(/Update Message/i),
+      screen.getByLabelText(/Guest-Visible Tracking Update/i),
       "Front Desk spoke with guest and confirmed inspection time."
     );
     await user.click(screen.getByRole("button", { name: "Post Guest-Visible Update" }));
@@ -188,35 +188,29 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     });
   });
 
-  it("enforces strict Department privacy restrictions, locks updates to INTERNAL, and blocks notes on terminal complaints", async () => {
-    const user = userEvent.setup();
+  it("enforces strict Department privacy restrictions, renders historical own-dept notes read-only, and hides update composer on active and terminal complaints", async () => {
     const activeComplaint = buildComplaint({
       status: "ASSIGNED",
       departmentKey: "FACILITY",
       rejectionReason: "Should never appear",
       escalationRequestedAt: "2026-12-16T09:00:00.000Z",
       awaitingGuestCommunication: true,
-    });
-    const afterNote = buildComplaint({
-      ...activeComplaint,
       updates: [
         {
-          id: "u-1",
+          id: "u-hist-1",
           authorRole: "DEPARTMENT",
           authorLabel: "Facility Department",
           visibility: "INTERNAL",
           kind: "NOTE",
-          message: "Technician scheduled for 2pm inspection.",
+          message: "Historical technician inspection note.",
           createdAt: "2026-12-16T10:00:00.000Z",
         },
       ],
     });
 
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(mockJsonResponse({ data: activeComplaint }))
-      .mockResolvedValueOnce(mockJsonResponse({ data: afterNote.updates[0] }, 201))
-      .mockResolvedValueOnce(mockJsonResponse({ data: afterNote }));
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ data: activeComplaint })
+    );
 
     const { unmount } = render(
       <StaffComplaintDetailPage
@@ -238,18 +232,25 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(screen.queryByText("Assignment History")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Visibility")).not.toBeInTheDocument();
 
-    // Add internal note -> always sends visibility: "INTERNAL"
-    await user.type(
-      screen.getByLabelText(/Internal Note/i),
-      "Technician scheduled for 2pm inspection."
-    );
-    await user.click(screen.getByRole("button", { name: "Add Internal Note" }));
-    expect(await screen.findByText("Technician scheduled for 2pm inspection.")).toBeInTheDocument();
-    expect(JSON.parse(fetchSpy.mock.calls[1][1].body).visibility).toBe("INTERNAL");
+    // Historical own-department note remains visible read-only
+    expect(screen.getByText("Historical technician inspection note.")).toBeInTheDocument();
+    expect(screen.getByText("Historical Internal Note")).toBeInTheDocument();
+    expect(
+      screen.getByText("Historical staff note · Read only · Never shown to guest")
+    ).toBeInTheDocument();
+
+    // No composer controls on active complaint for DEPARTMENT
+    expect(screen.queryByLabelText("Update Type")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Guest-Visible Tracking Update/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Internal Note/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Internal Note" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Post Guest-Visible Update" })
+    ).not.toBeInTheDocument();
 
     unmount();
 
-    // Terminal state: Department cannot add notes
+    // Terminal state: no composer and no retired closed-complaint note banner
     vi.restoreAllMocks();
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       mockJsonResponse({ data: buildComplaint({ status: "CLOSED", departmentKey: "FACILITY" }) })
@@ -268,8 +269,11 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     await screen.findByText("PNL-20261216-XYZ001");
     expect(screen.queryByRole("button", { name: "Add Internal Note" })).not.toBeInTheDocument();
     expect(
-      screen.getByText(/Departments cannot add notes to closed or rejected complaints/i)
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Post Guest-Visible Update" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Departments cannot add notes to closed or rejected complaints/i)
+    ).not.toBeInTheDocument();
   });
 
   it("supports Management assign, reassign, and reject (with confirmation) workflows", async () => {
@@ -628,7 +632,7 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it("allows MANAGEMENT and FRONT_DESK to add INTERNAL notes on CLOSED and REJECTED complaints", async () => {
+  it("allows MANAGEMENT and FRONT_DESK to post GUEST_VISIBLE updates on CLOSED and REJECTED complaints without an Add Internal Note composer", async () => {
     const user = userEvent.setup();
     const closedComplaint = buildComplaint({ status: "CLOSED" });
     const rejectedComplaint = buildComplaint({ status: "REJECTED", rejectionReason: "Duplicate" });
@@ -650,14 +654,19 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       />
     );
 
-    await screen.findByRole("button", { name: "Add Internal Note" });
-    await user.type(screen.getByLabelText(/Update Message/i), "Post-closure audit follow-up note.");
-    await user.click(screen.getByRole("button", { name: "Add Internal Note" }));
-    expect(await screen.findByText("Internal note added.")).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Post Guest-Visible Update" });
+    expect(screen.queryByRole("button", { name: "Add Internal Note" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Visibility")).not.toBeInTheDocument();
+    await user.type(
+      screen.getByLabelText(/Guest-Visible Tracking Update/i),
+      "Post-closure follow-up shared on tracking page."
+    );
+    await user.click(screen.getByRole("button", { name: "Post Guest-Visible Update" }));
+    expect(await screen.findByText("Guest-visible update posted.")).toBeInTheDocument();
     expect(JSON.parse(mgmtSpy.mock.calls[1][1].body)).toEqual({
-      message: "Post-closure audit follow-up note.",
+      message: "Post-closure follow-up shared on tracking page.",
       kind: "NOTE",
-      visibility: "INTERNAL",
+      visibility: "GUEST_VISIBLE",
     });
 
     unmount();
@@ -680,14 +689,18 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       />
     );
 
-    await screen.findByRole("button", { name: "Add Internal Note" });
-    await user.type(screen.getByLabelText(/Update Message/i), "Guest notified of duplicate filing.");
-    await user.click(screen.getByRole("button", { name: "Add Internal Note" }));
-    expect(await screen.findByText("Internal note added.")).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Post Guest-Visible Update" });
+    expect(screen.queryByRole("button", { name: "Add Internal Note" })).not.toBeInTheDocument();
+    await user.type(
+      screen.getByLabelText(/Guest-Visible Tracking Update/i),
+      "We are handling this under your existing active reference."
+    );
+    await user.click(screen.getByRole("button", { name: "Post Guest-Visible Update" }));
+    expect(await screen.findByText("Guest-visible update posted.")).toBeInTheDocument();
     expect(JSON.parse(fdSpy.mock.calls[1][1].body)).toEqual({
-      message: "Guest notified of duplicate filing.",
+      message: "We are handling this under your existing active reference.",
       kind: "NOTE",
-      visibility: "INTERNAL",
+      visibility: "GUEST_VISIBLE",
     });
   });
 
@@ -839,9 +852,9 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
           id: "u-saved",
           authorRole: "MANAGEMENT",
           authorLabel: "Management Desk",
-          visibility: "INTERNAL",
+          visibility: "GUEST_VISIBLE",
           kind: "NOTE",
-          message: "Saved note before transient refetch failure.",
+          message: "Saved update before transient refetch failure.",
           createdAt: "2026-12-16T12:00:00.000Z",
         },
       ],
@@ -878,9 +891,9 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       />
     );
 
-    const textarea = await screen.findByLabelText(/Update Message/i);
-    await user.type(textarea, "Saved note before transient refetch failure.");
-    await user.click(screen.getByRole("button", { name: "Add Internal Note" }));
+    const textarea = await screen.findByLabelText(/Guest-Visible Tracking Update/i);
+    await user.type(textarea, "Saved update before transient refetch failure.");
+    await user.click(screen.getByRole("button", { name: "Post Guest-Visible Update" }));
 
     expect(
       await screen.findByText("Saved, but could not refresh timeline.")
@@ -893,14 +906,13 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     // Clicking Refresh Complaint retries ONLY GET, never re-POSTing the update
     await user.click(screen.getByRole("button", { name: "Refresh Complaint" }));
     expect(
-      await screen.findByText("Saved note before transient refetch failure.")
+      await screen.findByText("Saved update before transient refetch failure.")
     ).toBeInTheDocument();
     expect(postCount).toBe(1);
     expect(getCount).toBe(3);
   });
 
-  it("Phase 3E: clearly distinguishes staff-only internal notes from guest-visible updates in timeline and composer", async () => {
-    const user = userEvent.setup();
+  it("Phase S5B–S5D: consolidates Activity History, distinguishes historical INTERNAL notes from GUEST_VISIBLE updates, and keeps attention requests only in Formal Escalation", async () => {
     const complaintWithMixedUpdates = buildComplaint({
       status: "IN_PROGRESS",
       departmentKey: "FACILITY",
@@ -923,6 +935,15 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
           message: "Our technician is currently inspecting your room.",
           createdAt: "2026-12-16T09:30:00.000Z",
         },
+        {
+          id: "u-attn",
+          authorRole: "FRONT_DESK",
+          authorLabel: "Front Desk",
+          visibility: "INTERNAL",
+          kind: "NOTE",
+          message: "[Management Attention Request] Guest asked for duty manager callback.",
+          createdAt: "2026-12-16T09:45:00.000Z",
+        },
       ],
     });
 
@@ -940,20 +961,26 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       />
     );
 
-    expect(await screen.findByText("Internal technician diagnostic note.")).toBeInTheDocument();
-    expect(screen.getByText("Staff only · Never shown to guest")).toBeInTheDocument();
+    expect(await screen.findByText("Activity History")).toBeInTheDocument();
+    expect(screen.getByText("Internal technician diagnostic note.")).toBeInTheDocument();
+    expect(screen.getByText("Historical Internal Note")).toBeInTheDocument();
+    expect(
+      screen.getByText("Historical staff note · Read only · Never shown to guest")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Guest Visible")).toBeInTheDocument();
     expect(screen.getByText("Visible on guest tracking page")).toBeInTheDocument();
 
-    // Composer defaults to Staff-only internal note banner
-    expect(
-      screen.getByText("Staff-only internal note — never shown or emailed to the guest.")
-    ).toBeInTheDocument();
+    // Management Attention Request appears ONLY inside Formal Escalation, not duplicated in Activity History
+    expect(screen.getAllByText(/Guest asked for duty manager callback/i)).toHaveLength(1);
+    const escalationRegion = screen.getByRole("region", { name: "Formal Escalation" });
+    expect(escalationRegion).toHaveTextContent("Front Desk Attention Requests (1)");
+    expect(escalationRegion).toHaveTextContent("Guest asked for duty manager callback.");
 
-    // Switching visibility to GUEST_VISIBLE updates the composer notice
-    await user.selectOptions(screen.getByLabelText("Visibility"), "GUEST_VISIBLE");
+    // Composer is strictly guest-visible with no Visibility select
+    expect(screen.queryByLabelText("Visibility")).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        "Guest-visible entry — appears on the guest tracking page (does not send an automatic email)."
+        "Guest-visible tracking update — appears on the guest tracking page (does not send an automatic email). Use Messages for internal staff conversation."
       )
     ).toBeInTheDocument();
   });

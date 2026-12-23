@@ -434,4 +434,67 @@ describe("Phase 9C-4C-2 — Formal Escalation & Front Desk Management Attention"
     expect(screen.queryByText("Complaint formally escalated.")).not.toBeInTheDocument();
     expect(screen.queryByText("Escalated A")).not.toBeInTheDocument();
   });
+
+  it("displays Front Desk attention requests exclusively in the escalation panel (never duplicated in Activity History) for both Management and Front Desk", async () => {
+    const withAttention = buildComplaint({
+      updates: [
+        {
+          id: "u-attn-shared",
+          authorRole: "FRONT_DESK",
+          authorLabel: "Front Desk",
+          visibility: "INTERNAL",
+          kind: "NOTE",
+          message: "[Management Attention Request] Guest requested urgent callback from manager.",
+          createdAt: "2026-12-16T11:30:00.000Z",
+        },
+      ],
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ data: withAttention })
+    );
+
+    const { unmount } = render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const mgmtSection = await screen.findByRole("region", { name: "Formal Escalation" });
+    expect(within(mgmtSection).getByText("Front Desk Attention Requests (1)")).toBeInTheDocument();
+    expect(
+      within(mgmtSection).getByText("Guest requested urgent callback from manager.")
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Guest requested urgent callback from manager/i)).toHaveLength(1);
+    expect(screen.queryByText(/\[Management Attention Request\]/i)).not.toBeInTheDocument();
+
+    unmount();
+
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ data: withAttention })
+    );
+
+    render(
+      <StaffComplaintDetailPage
+        token="fd-jwt"
+        user={FRONT_DESK_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const fdSection = await screen.findByRole("region", { name: "Management Attention" });
+    expect(within(fdSection).getByText("Previous Attention Requests (1)")).toBeInTheDocument();
+    expect(
+      within(fdSection).getByText("Guest requested urgent callback from manager.")
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Guest requested urgent callback from manager/i)).toHaveLength(1);
+    expect(screen.queryByText(/\[Management Attention Request\]/i)).not.toBeInTheDocument();
+  });
 });

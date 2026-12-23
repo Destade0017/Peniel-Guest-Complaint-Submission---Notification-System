@@ -411,12 +411,30 @@ describe("Task 6C-1 — Guest Communication & Awaiting-Communication Workflow", 
         ).status
       ).toBe(409);
 
-      // Internal note does NOT set flag
-      const noteRes = await request(app)
+      // Retired INTERNAL POST /updates is rejected (403 for DEPARTMENT, 400 for FRONT_DESK) and leaves flag false
+      const deptNoteRes = await request(app)
         .post(`/api/v1/staff/complaints/${c.id}/updates`)
         .set("Authorization", `Bearer ${facilityToken}`)
         .send({ message: "Internal note checking spare bulbs.", visibility: "INTERNAL" });
-      expect(noteRes.status).toBe(201);
+      expect(deptNoteRes.status).toBe(403);
+      const fdNoteRes = await request(app)
+        .post(`/api/v1/staff/complaints/${c.id}/updates`)
+        .set("Authorization", `Bearer ${frontDeskToken}`)
+        .send({ message: "Internal note checking spare bulbs.", visibility: "INTERNAL" });
+      expect(fdNoteRes.status).toBe(400);
+      expect(
+        (await prisma.complaint.findUnique({ where: { id: c.id } })).awaitingGuestCommunication
+      ).toBe(false);
+
+      // Internal Conversation message (ComplaintMessage) succeeds and does NOT set awaitingGuestCommunication
+      const msgRes = await request(app)
+        .post(`/api/v1/staff/complaints/${c.id}/messages`)
+        .set("Authorization", `Bearer ${facilityToken}`)
+        .send({
+          body: "Checking spare bulbs in storage.",
+          clientRequestId: `msg-${c.id}-1`,
+        });
+      expect(msgRes.status).toBe(201);
       expect(
         (await prisma.complaint.findUnique({ where: { id: c.id } })).awaitingGuestCommunication
       ).toBe(false);
