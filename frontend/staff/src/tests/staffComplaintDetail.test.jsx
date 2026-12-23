@@ -165,6 +165,10 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
 
     await screen.findByText("PNL-20261216-XYZ001");
     expect(screen.getByText("ngozi@example.com")).toBeInTheDocument();
+    expect(
+      screen.getByText(/guest-visible tracking updates below, request Management attention, or use Messages for internal staff conversation and guest email/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/record internal notes/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Assign Complaint" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reject Complaint" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start Work" })).not.toBeInTheDocument();

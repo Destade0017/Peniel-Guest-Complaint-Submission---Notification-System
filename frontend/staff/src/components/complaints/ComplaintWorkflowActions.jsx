@@ -626,8 +626,9 @@ export function ComplaintWorkflowActions({
   // ─── FRONT DESK ──────────────────────────────────────────────────────────
   return (
     <Alert tone="info" title="Front Desk View">
-      Management oversees assignment, rejection, and closure decisions. You can record internal
-      notes or guest-visible updates below.
+      Management oversees assignment, rejection, and closure decisions. You can post guest-visible
+      tracking updates below, request Management attention, or use Messages for internal staff
+      conversation and guest email.
     </Alert>
   );
 }

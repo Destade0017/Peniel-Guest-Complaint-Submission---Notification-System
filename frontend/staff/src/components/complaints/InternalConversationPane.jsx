@@ -242,7 +242,7 @@ export function InternalConversationPane({
                 <p className="mt-1 text-[12px] text-[var(--text-tertiary)]">
                   {permissions.canPost
                     ? "Start the internal conversation about this complaint."
-                    : getReadOnlyMessage(permissions.readOnlyReason)}
+                    : "No messages have been recorded for this complaint."}
                 </p>
               </div>
             ) : (
@@ -300,16 +300,17 @@ export function InternalConversationPane({
         )}
       </div>
 
-      {/* Bottom sticky composer or read-only bar */}
+      {/* Bottom sticky composer or read-only bar (omitted completely on access loss or initial load error) */}
+      {!accessLost && (hasLoadedInitial || loadingInitial) && (
       <div className="shrink-0 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3">
-        {!accessLost && hasLoadedInitial && !permissions.canPost ? (
+        {hasLoadedInitial && !permissions.canPost ? (
           <p
             role="status"
             className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-center text-[12px] text-[var(--text-secondary)]"
           >
             {getReadOnlyMessage(permissions.readOnlyReason)}
           </p>
-        ) : accessLost || !hasLoadedInitial ? (
+        ) : !hasLoadedInitial ? (
           <div className="h-9" aria-hidden="true" />
         ) : (
           <form onSubmit={handleSubmit} noValidate className="space-y-2">
@@ -384,6 +385,7 @@ export function InternalConversationPane({
           </form>
         )}
       </div>
+      )}
     </div>
   );
 }

@@ -128,10 +128,10 @@ export function ComplaintTimelinePanel({
                 return (
                   <li
                     key={item.id}
-                    className={`rounded-xl border border-l-[3px] p-4 space-y-2 ${
+                    className={`relative overflow-hidden rounded-xl border p-4 pl-[18px] space-y-2 before:content-[''] before:absolute before:inset-y-0 before:left-0 before:w-[3px] ${
                       isGuestVisible
-                        ? "border-[var(--semantic-info-border)] border-l-[var(--semantic-info-text)] bg-[var(--semantic-info-bg)]/50"
-                        : "border-[var(--border-hairline)] border-l-[var(--text-secondary)] bg-[var(--bg-subtle)]/75"
+                        ? "border-[var(--semantic-info-border)] bg-[var(--semantic-info-bg)]/50 before:bg-[var(--semantic-info-text)]"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 before:bg-[var(--text-secondary)]"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">

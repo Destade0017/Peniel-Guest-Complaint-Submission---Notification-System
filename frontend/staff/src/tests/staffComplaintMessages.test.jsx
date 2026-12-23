@@ -480,4 +480,65 @@ describe("Phase S4C — Internal Conversation API & Workspace Integration", () =
     expect(onLogout).toHaveBeenCalledWith("Your session has expired. Please sign in again.");
     u2();
   });
+
+  it("Phase S4F: renders legacy unavailable copy once and omits empty footer container on access loss", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/messages")) {
+        return Promise.resolve(
+          messagesPage([], { nextCursor: null }, {
+            canPost: false,
+            readOnlyReason: "LEGACY_NO_ASSIGNMENT_PERIOD",
+          })
+        );
+      }
+      return Promise.resolve(mockJson({ data: buildComplaint({ status: "IN_PROGRESS" }) }));
+    });
+
+    const { unmount } = render(
+      <StaffComplaintDetailPage
+        token="dept-jwt"
+        user={DEPT_USER}
+        complaintId="cmp-legacy"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    await user.click(await screen.findByRole("button", { name: /Messages/i }));
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(
+          "Messaging is unavailable until Management assigns or reassigns this complaint."
+        )
+      ).toHaveLength(1)
+    );
+    expect(screen.getByText("No messages have been recorded for this complaint.")).toBeInTheDocument();
+    unmount();
+
+    // Access-lost omits the bottom sticky footer container completely
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/messages")) {
+        return Promise.resolve(mockJson({ message: "Complaint not found." }, 404));
+      }
+      return Promise.resolve(mockJson({ data: buildComplaint({ status: "IN_PROGRESS" }) }));
+    });
+
+    render(
+      <StaffComplaintDetailPage
+        token="dept-jwt"
+        user={DEPT_USER}
+        complaintId="cmp-lost"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    await user.click(await screen.findByRole("button", { name: /Messages/i }));
+    expect(await screen.findByText("Conversation unavailable")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector(".shrink-0.border-t")).toBeNull();
+  });
 });
