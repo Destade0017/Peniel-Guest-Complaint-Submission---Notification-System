@@ -780,7 +780,7 @@ export async function addComplaintProgressUpdate(
 }
 
 function assertTrackingTokenManager(user) {
-  if (user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") return;
+  if (user?.role === "MANAGEMENT") return;
   throw new AppError("You do not have permission to manage tracking tokens.", 403);
 }
 

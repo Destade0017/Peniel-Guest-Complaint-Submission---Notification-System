@@ -14,6 +14,10 @@ import {
 } from "../src/utils/tracking-token.js";
 import { redactTrackingPath } from "../src/middlewares/requestId.js";
 import { logger } from "../src/utils/logger.js";
+import {
+  regenerateComplaintTrackingToken,
+  revokeComplaintTrackingToken,
+} from "../src/services/staff-complaint.service.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -222,8 +226,8 @@ describe("Phase 4A — Tracking Token Safety, Revocation, Regeneration & Log Red
     expect(rejExpired.status).toBe(404);
   });
 
-  it("enforces MANAGEMENT & FRONT_DESK permissions on revoke/regenerate, blocks DEPARTMENT with 403, keeps FRONT_DESK blocked on legacy complaint routes, and records safe AuditEvents", async () => {
-    const { mgmtToken, frontDeskToken, deptToken } = await seedActors();
+  it("enforces MANAGEMENT-only permissions on revoke/regenerate, blocks FRONT_DESK and DEPARTMENT with 403 (no DB/audit side effects), keeps direct service calls protected, and records safe AuditEvents", async () => {
+    const { mgmtToken, frontDeskToken, deptToken, frontDesk } = await seedActors();
     const { complaint, trackingToken } = await submitComplaint();
 
     // Add one INTERNAL and one GUEST_VISIBLE update to verify guest privacy remains intact
@@ -264,13 +268,48 @@ describe("Phase 4A — Tracking Token Safety, Revocation, Regeneration & Log Red
       .send({ status: "IN_PROGRESS" });
     expect(fdStatus.status).toBe(403);
 
-    // FRONT_DESK revokes active complaint token -> immediate 404 on tracking
+    // FRONT_DESK receives 403 on revoke and regenerate (HTTP route level) with zero DB or audit side effects
     const fdRevoke = await request(app)
       .post(`/api/v1/staff/complaints/${complaint.id}/tracking-token/revoke`)
       .set("Authorization", `Bearer ${frontDeskToken}`)
+      .set("X-Request-Id", "req-fd-revoke-denied");
+    expect(fdRevoke.status).toBe(403);
+
+    const fdRegen = await request(app)
+      .post(`/api/v1/staff/complaints/${complaint.id}/tracking-token/regenerate`)
+      .set("Authorization", `Bearer ${frontDeskToken}`)
+      .set("X-Request-Id", "req-fd-regen-denied");
+    expect(fdRegen.status).toBe(403);
+
+    // Defense-in-depth: direct service calls from FRONT_DESK also reject with 403
+    await expect(revokeComplaintTrackingToken(frontDesk, complaint.id)).rejects.toMatchObject({
+      statusCode: 403,
+    });
+    await expect(regenerateComplaintTrackingToken(frontDesk, complaint.id)).rejects.toMatchObject({
+      statusCode: 403,
+    });
+
+    // Confirm zero token mutations and zero TRACKING_TOKEN_* audit events from denied requests
+    const afterDenied = await prisma.complaint.findUnique({ where: { id: complaint.id } });
+    expect(afterDenied.trackingTokenHash).toBe(complaint.trackingTokenHash);
+    expect(afterDenied.trackingTokenRevokedAt).toBeNull();
+    expect(afterDenied.trackingTokenExpiresAt).toEqual(complaint.trackingTokenExpiresAt);
+    expect(
+      await prisma.auditEvent.count({
+        where: {
+          entityId: complaint.id,
+          action: { in: ["TRACKING_TOKEN_REVOKED", "TRACKING_TOKEN_REGENERATED"] },
+        },
+      })
+    ).toBe(0);
+
+    // MANAGEMENT revokes active complaint token -> immediate 404 on tracking
+    const mgmtRevoke = await request(app)
+      .post(`/api/v1/staff/complaints/${complaint.id}/tracking-token/revoke`)
+      .set("Authorization", `Bearer ${mgmtToken}`)
       .set("X-Request-Id", "req-revoke-1");
-    expect(fdRevoke.status).toBe(200);
-    expect(fdRevoke.body.data.trackingTokenRevokedAt).toBeTruthy();
+    expect(mgmtRevoke.status).toBe(200);
+    expect(mgmtRevoke.body.data.trackingTokenRevokedAt).toBeTruthy();
 
     const revokedTrack = await request(app).get(`/api/v1/tracking/token/${trackingToken}`);
     expect(revokedTrack.status).toBe(404);
@@ -293,15 +332,22 @@ describe("Phase 4A — Tracking Token Safety, Revocation, Regeneration & Log Red
     expect(newActiveTrack.body.data.updates).toHaveLength(1);
     expect(newActiveTrack.body.data.updates[0].message).toBe("Public guest update");
 
-    // Regenerate on CLOSED complaint sets ~30-day expiry; revoke blocks immediately
+    // Regenerate on CLOSED complaint sets ~30-day expiry (MANAGEMENT only; FRONT_DESK rejected with 403)
     await prisma.complaint.update({
       where: { id: complaint.id },
       data: { status: "CLOSED", closedAt: new Date() },
     });
+    expect(
+      (
+        await request(app)
+          .post(`/api/v1/staff/complaints/${complaint.id}/tracking-token/regenerate`)
+          .set("Authorization", `Bearer ${frontDeskToken}`)
+      ).status
+    ).toBe(403);
     const beforeTerminalRegen = Date.now();
     const terminalRegen = await request(app)
       .post(`/api/v1/staff/complaints/${complaint.id}/tracking-token/regenerate`)
-      .set("Authorization", `Bearer ${frontDeskToken}`);
+      .set("Authorization", `Bearer ${mgmtToken}`);
     expect(terminalRegen.status).toBe(200);
     const terminalExpiry = new Date(terminalRegen.body.data.trackingTokenExpiresAt).getTime();
     const expectedMin = beforeTerminalRegen + TERMINAL_TRACKING_TOKEN_TTL_DAYS * DAY_MS - 5000;
@@ -342,7 +388,7 @@ describe("Phase 4A — Tracking Token Safety, Revocation, Regeneration & Log Red
       "TRACKING_TOKEN_REVOKED",
       "TRACKING_TOKEN_REGENERATED",
     ]);
-    expect(audits[1].actorRole).toBe("FRONT_DESK");
+    expect(audits[1].actorRole).toBe("MANAGEMENT");
     expect(audits[1].requestId).toBe("req-revoke-1");
     expect(audits[2].actorRole).toBe("MANAGEMENT");
     expect(audits[2].requestId).toBe("req-regen-1");

@@ -113,7 +113,7 @@ Categories **suggest** a department only; they never auto-assign. Management ret
 
 - **[C]** Tracking uses secure, unpredictable bearer tokens for now, protected against exposure through logs, referrers, and other avoidable leakage, alongside Content Security Policy protections (**Q-6 / Q-12**). A reference number alone is never authentication.
 - **[C]** Tracking links remain valid while complaints are active and **expire 30 days after closure or rejection** (**Q-17**).
-- **[C]** Management and Front Desk can revoke and regenerate tracking tokens; regenerating a token invalidates the previous token. Departments cannot manage tracking tokens (**PERM-4**).
+- **[C]** **Management alone** can revoke and regenerate tracking tokens; regenerating a token invalidates the previous token. Front Desk and Departments cannot manage tracking tokens (**PERM-4**, updated Phase S4H-2).
 - **[C]** Guests see status, guest-visible updates and the approved resolution only. Internal notes, internal rejection reasons (**Q-18**), audit records, staff identities beyond role labels, and assignment internals are never exposed.
 - **[C]** Replace manual reference + email lookup with **secure tracking-link recovery by email** (**Q-6**).
 - **[C]** Legacy MD5 tracking hashes are preserved but never treated as modern secure credentials; guests require a new secure tracking link via the approved recovery process (**MIG-3**).

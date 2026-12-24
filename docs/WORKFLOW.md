@@ -60,7 +60,7 @@ Rules:
 | Guest email (`GuestCommunication`) | MGMT, FD (any state, incl. post-close/reject) | Recorded in communication history; delivered via outbox; clears `awaitingGuestCommunication` and updates `lastGuestCommunicationAt` on `SENT`; does **not** reopen terminal complaints | C (WF-4, Q-8, COMM-5) |
 | Dismiss `awaitingGuestCommunication` | MGMT, FD | Clears flag when guest communication is unnecessary; recorded in `AuditEvent` | C (Q-8) |
 | Escalation flag | FD, MGMT | Flags complaint for Management review and notifies Management; no automatic reassignment, disciplinary action, or invented SLA deadline | C (Q-9) |
-| Regenerate / revoke tracking token | MGMT, FD (not DEPT) | Invalidates previous token; active while open, expires 30 days after `CLOSED`/`REJECTED` | C (PERM-4, Q-17) |
+| Regenerate / revoke tracking token | MGMT only (not FD or DEPT) | Invalidates previous token; active while open, expires 30 days after `CLOSED`/`REJECTED` | C (PERM-4, Q-17, Phase S4H-2) |
 
 Allowed in which states **[C, WF-4, COMM-7]**: Front Desk and Management may post guest-visible updates and send guest emails in any state including `CLOSED` and `REJECTED` (without reopening the complaint). New private `ComplaintUpdate` `INTERNAL` notes are retired for all roles (**COMM-7**); staff-to-staff internal discussion uses `ComplaintMessage` (**Internal Conversation**). Feedback internal notes (`FeedbackActivity`, §4 below) are unchanged.
 

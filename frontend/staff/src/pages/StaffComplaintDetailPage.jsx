@@ -431,7 +431,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             />
           )}
 
-          {(user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") && (
+          {user?.role === "MANAGEMENT" && (
             <ComplaintTrackingControls
               key={`tracking-controls-${complaint.id}`}
               complaint={complaint}

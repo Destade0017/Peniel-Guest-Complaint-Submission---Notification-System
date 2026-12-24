@@ -31,7 +31,7 @@ export function ComplaintTrackingControls({
   onRevokeTrackingToken,
   onRegenerateTrackingToken,
 }) {
-  const isAuthorisedRole = userRole === "MANAGEMENT" || userRole === "FRONT_DESK";
+  const isAuthorisedRole = userRole === "MANAGEMENT";
   const [revokeConfirmOpen, setRevokeConfirmOpen] = useState(false);
   const [regenerateConfirmOpen, setRegenerateConfirmOpen] = useState(false);
   // In-memory-only one-time regenerated tracking link; cleared on unmount, complaint switch, or revoke

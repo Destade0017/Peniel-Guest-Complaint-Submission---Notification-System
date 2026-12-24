@@ -104,12 +104,12 @@ router.post("/complaints/:id/resolutions/return", requireRole("MANAGEMENT"), ret
 
 router.post(
   "/complaints/:id/tracking-token/revoke",
-  requireRole("MANAGEMENT", "FRONT_DESK"),
+  requireRole("MANAGEMENT"),
   revokeTrackingToken
 );
 router.post(
   "/complaints/:id/tracking-token/regenerate",
-  requireRole("MANAGEMENT", "FRONT_DESK"),
+  requireRole("MANAGEMENT"),
   regenerateTrackingToken
 );
 router.post(

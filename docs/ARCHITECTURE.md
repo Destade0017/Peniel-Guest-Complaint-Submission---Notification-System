@@ -94,7 +94,7 @@ flowchart TB
 | Input validation | Zod on every endpoint; category allowlist; 16 kb body limit | [C] Block and feedback validated on the server |
 | Authentication | bcrypt; JWT 12h; account re-checked per request; production refuses the default secret | [C] session revocation (`tokenVersion`), login lockout, forced password change after reset (**AUTH-1**); [C] bearer-token auth for now + CSP, reconsider `httpOnly` cookies when shared custom-domain infra supports it (**Q-12**); [R] JWT secret ≥32 chars |
 | Authorization | Role middleware + department scope check | [C] full matrix in `PERMISSIONS.md`, enforced server-side |
-| Tracking tokens | 256-bit, SHA-256 at rest | [C] active while open, expire 30 days after closure/rejection (**Q-17**); [C] revoke/regenerate by Management & Front Desk (**PERM-4**); [C] replace manual lookup with secure email recovery (**Q-6**); [C] protect against log/referrer leakage + CSP; [R] token in body not URL path |
+| Tracking tokens | 256-bit, SHA-256 at rest | [C] active while open, expire 30 days after closure/rejection (**Q-17**); [C] revoke/regenerate by Management only (**PERM-4**, Phase S4H-2); [C] replace manual lookup with secure email recovery (**Q-6**); [C] protect against log/referrer leakage + CSP; [R] token in body not URL path |
 | Rate limiting | In-memory per IP on submit, login, tracking | [R] also feedback submit and guest-email send; [C] per-account login lockout (**AUTH-1**) |
 | Logging | JSON logs with request id; no stack traces to clients | [C] protect tracking tokens from log leakage; never log secrets, tokens, or unnecessary guest PII |
 | CORS/headers | Single `CLIENT_ORIGIN`; Helmet; basic Vercel headers | [C] apply appropriate CSP protections on the SPA (**Q-12**) |

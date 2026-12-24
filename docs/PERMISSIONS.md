@@ -41,7 +41,7 @@ Labels: **[C]** confirmed · **[E]** existing · **[R]** recommended (not approv
 | Compose / send guest email (incl. post-close/reject) | ✅ | ✅ | ❌ | C (WF-4) |
 | Dismiss `awaitingGuestCommunication` flag (audited) | ✅ | ✅ | ❌ | C (Q-8) |
 | Flag complaint for Management escalation | ✅ | ✅ | ❌ (R) | C (Q-9) |
-| Regenerate / revoke guest tracking token | ✅ | ✅ | ❌ | C (PERM-4) |
+| Regenerate / revoke guest tracking token | ✅ | ❌ | ❌ | C (PERM-4, Phase S4H-2) |
 | Access after reassignment away | ✅ (all) | ✅ (all) | ❌ (Q-14c) | C |
 
 ## 4. Feedback permission matrix **[C, PERM-1 / PERM-2 / W-3]**

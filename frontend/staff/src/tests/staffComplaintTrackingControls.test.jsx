@@ -100,7 +100,7 @@ describe("Phase 9C-4C-3A — Guest Tracking Token Controls", () => {
     window.history.replaceState({}, "", "/");
   });
 
-  it("allows Management and Front Desk to regenerate and revoke tokens with confirmation, refreshes detail, copies URL, and never persists raw URLs", async () => {
+  it("allows Management only to regenerate and revoke tokens with confirmation, refreshes detail, copies URL, and never persists raw URLs", async () => {
     const user = userEvent.setup();
     const writeTextSpy = vi
       .spyOn(navigator.clipboard, "writeText")
@@ -138,7 +138,7 @@ describe("Phase 9C-4C-3A — Guest Tracking Token Controls", () => {
       )
       .mockResolvedValueOnce(mockJsonResponse({ data: initial }));
 
-    const { rerender, unmount } = render(
+    const { unmount } = render(
       <StaffComplaintDetailPage
         token="mgmt-jwt"
         user={MGMT_USER}
@@ -194,55 +194,45 @@ describe("Phase 9C-4C-3A — Guest Tracking Token Controls", () => {
     expect(revokeInit.method).toBe("POST");
     expect(revokeInit.body).toBeUndefined();
 
-    // 3. Front Desk can also see and use both controls
-    vi.restoreAllMocks();
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: initial }));
-    rerender(
-      <StaffComplaintDetailPage
-        token="fd-jwt"
-        user={FRONT_DESK_USER}
-        complaintId="cmp-1"
-        onBack={vi.fn()}
-        onLogout={vi.fn()}
-      />
-    );
-    const fdSection = await screen.findByRole("region", { name: "Guest Tracking Token Controls" });
-    expect(
-      within(fdSection).getByRole("button", { name: "Revoke Tracking Link" })
-    ).toBeInTheDocument();
-    expect(
-      within(fdSection).getByRole("button", { name: "Regenerate Tracking Link" })
-    ).toBeInTheDocument();
-
     unmount();
   });
 
-  it("never renders tracking controls for DEPARTMENT users even with unexpected tracking fields injected", async () => {
+  it("never renders tracking controls for FRONT_DESK or DEPARTMENT users even with unexpected tracking fields injected", async () => {
     const contaminated = buildComplaint({
       trackingTokenRevokedAt: "2026-12-16T09:00:00.000Z",
       trackingTokenExpiresAt: "2027-01-15T09:00:00.000Z",
     });
 
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: contaminated }));
+    for (const restrictedUser of [FRONT_DESK_USER, DEPT_USER]) {
+      vi.restoreAllMocks();
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+        mockJsonResponse({ data: contaminated })
+      );
 
-    render(
-      <StaffComplaintDetailPage
-        token="dept-jwt"
-        user={DEPT_USER}
-        complaintId="cmp-1"
-        onBack={vi.fn()}
-        onLogout={vi.fn()}
-      />
-    );
+      const { unmount } = render(
+        <StaffComplaintDetailPage
+          token="restricted-jwt"
+          user={restrictedUser}
+          complaintId="cmp-1"
+          onBack={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      );
 
-    await screen.findByText("PNL-20261216-TRK001");
-    expect(
-      screen.queryByRole("region", { name: "Guest Tracking Token Controls" })
-    ).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Revoke Tracking Link/i })).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /Regenerate Tracking Link/i })
-    ).not.toBeInTheDocument();
+      await screen.findByText("PNL-20261216-TRK001");
+      expect(
+        screen.queryByRole("region", { name: "Guest Tracking Token Controls" })
+      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Revoke Tracking Link/i })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Regenerate Tracking Link/i })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(/New one-time guest tracking link generated/i)
+      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      unmount();
+    }
   });
 
   it("shows terminal 30-day policy notice on CLOSED complaints and disables controls on anonymised complaints", async () => {
