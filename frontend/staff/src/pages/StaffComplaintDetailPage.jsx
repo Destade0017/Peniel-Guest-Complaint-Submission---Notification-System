@@ -160,16 +160,18 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
       if (resolvedSuccessMessage) setActionSuccess(resolvedSuccessMessage);
       return { ok: true, data: result };
     } catch (err) {
-      if (!isCurrent()) return { ok: false };
+      if (!isCurrent()) return { ok: false, hasFieldErrors: false };
+      let hasFieldErrors = false;
       if (err instanceof ApiError) {
         if (err.status === 401) {
           onLogout?.("Your session has expired. Please sign in again.");
-          return { ok: false };
+          return { ok: false, hasFieldErrors: false };
         }
         if (err.status === 409) {
           setIsConflictError(true);
         }
         if (err.status === 400 && err.errors && typeof err.errors === "object") {
+          hasFieldErrors = true;
           if (target === "note") {
             setNoteFieldErrors(err.errors);
           } else if (target === "guest-comm") {
@@ -184,7 +186,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
       } else {
         setActionError("We could not reach the server. Please try again.");
       }
-      return { ok: false };
+      return { ok: false, hasFieldErrors };
     } finally {
       if (isCurrent()) {
         busyActionRef.current = "";

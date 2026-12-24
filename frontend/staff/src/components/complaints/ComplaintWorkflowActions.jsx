@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
   ConfirmDialog,
+  Modal,
   Select,
   Textarea,
 } from "@shared/components/ui/index.js";
@@ -36,13 +37,14 @@ export function ComplaintWorkflowActions({
   const isBusy = Boolean(busyAction);
   const status = complaint.status;
 
-  // Management — Assign
+  // Management — Assign / Approve modal
   const suggestedDefault = CANONICAL_KEYS.has(complaint.suggestedDepartmentKey)
     ? complaint.suggestedDepartmentKey
     : "";
   const [assignDept, setAssignDept] = useState(suggestedDefault);
   const [assignNote, setAssignNote] = useState("");
   const [assignErrors, setAssignErrors] = useState({});
+  const [approveModalOpen, setApproveModalOpen] = useState(false);
 
   // Management — Reassign
   const [reassignDept, setReassignDept] = useState("");
@@ -75,7 +77,7 @@ export function ComplaintWorkflowActions({
   if (userRole === "MANAGEMENT") {
     if (status === "SUBMITTED") {
       async function handleAssignSubmit(e) {
-        e.preventDefault();
+        e?.preventDefault?.();
         if (isBusy) return;
         const errs = {};
         if (!assignDept) errs.departmentKey = "Select a target department.";
@@ -92,12 +94,14 @@ export function ComplaintWorkflowActions({
           note: assignNote.trim() || undefined,
         });
         if (res?.ok) {
+          setApproveModalOpen(false);
           setAssignNote("");
+        } else if (!res?.hasFieldErrors) {
+          setApproveModalOpen(false);
         }
       }
 
-      function handleRejectRequest(e) {
-        e.preventDefault();
+      async function confirmReject() {
         if (isBusy) return;
         const trimmed = rejectReason.trim();
         if (!trimmed) {
@@ -109,122 +113,158 @@ export function ComplaintWorkflowActions({
           return;
         }
         setRejectErrors({});
-        setRejectConfirmOpen(true);
-      }
-
-      async function confirmReject() {
-        const res = await onReject({ reason: rejectReason.trim() });
-        setRejectConfirmOpen(false);
+        const res = await onReject({ reason: trimmed });
         if (res?.ok) {
+          setRejectConfirmOpen(false);
           setRejectReason("");
+        } else if (!res?.hasFieldErrors) {
+          setRejectConfirmOpen(false);
         }
       }
 
       return (
-        <div className="space-y-4">
-          <Card className="rounded-xl">
-            <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-              <CardTitle>Assign to Department</CardTitle>
-              <CardDescription>
-                Approve departmental assignment and notify the assigned operational team.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-5">
-              <form onSubmit={handleAssignSubmit} noValidate className="space-y-4">
-                <Select
-                  id="assign-department"
-                  label="Target Department"
-                  required
-                  value={assignDept}
-                  disabled={isBusy}
-                  error={assignErrors.departmentKey || actionFieldErrors.departmentKey}
-                  onChange={(e) => {
-                    setAssignDept(e.target.value);
-                    setAssignErrors((prev) => ({ ...prev, departmentKey: undefined }));
+        <section
+          aria-label="Complaint Review Actions"
+          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)]"
+        >
+          <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+            Complaint Review
+          </h2>
+
+          <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <Button
+              type="button"
+              variant="primary"
+              disabled={isBusy}
+              className="w-full sm:flex-1"
+              onClick={() => {
+                setAssignErrors({});
+                setApproveModalOpen(true);
+              }}
+            >
+              Approve Complaint
+            </Button>
+            <Button
+              type="button"
+              variant="dangerSoft"
+              disabled={isBusy}
+              className="w-full sm:flex-1"
+              onClick={() => {
+                setRejectErrors({});
+                setRejectConfirmOpen(true);
+              }}
+            >
+              Reject Complaint
+            </Button>
+          </div>
+
+          <Modal
+            open={approveModalOpen}
+            onClose={
+              busyAction === "assign"
+                ? undefined
+                : () => {
+                    setApproveModalOpen(false);
+                    setAssignErrors({});
+                  }
+            }
+            title="Approve & assign complaint"
+            description="Select the operational department responsible for this complaint. The assigned team will be notified."
+            footer={
+              <>
+                <Button
+                  variant="secondary"
+                  disabled={busyAction === "assign"}
+                  onClick={() => {
+                    setApproveModalOpen(false);
+                    setAssignErrors({});
                   }}
                 >
-                  <option value="">Select department...</option>
-                  {CANONICAL_DEPARTMENT_OPTIONS.map((d) => (
-                    <option key={d.value} value={d.value}>
-                      {d.label}
-                    </option>
-                  ))}
-                </Select>
-
-                <Textarea
-                  id="assign-note"
-                  label="Assignment Note (Optional)"
-                  rows={2}
-                  value={assignNote}
-                  disabled={isBusy}
-                  error={assignErrors.note || actionFieldErrors.note}
-                  placeholder="Optional internal guidance for the assigned department..."
-                  onChange={(e) => {
-                    setAssignNote(e.target.value);
-                    setAssignErrors((prev) => ({ ...prev, note: undefined }));
-                  }}
-                />
-
+                  Cancel
+                </Button>
                 <Button
                   type="submit"
-                  variant="amber"
+                  form="approve-complaint-form"
+                  variant="primary"
                   loading={busyAction === "assign"}
                   disabled={isBusy}
                 >
-                  Assign Complaint
+                  Approve &amp; Assign
                 </Button>
-              </form>
-            </CardContent>
-          </Card>
+              </>
+            }
+          >
+            <form
+              id="approve-complaint-form"
+              onSubmit={handleAssignSubmit}
+              noValidate
+              className="space-y-4"
+            >
+              <Select
+                id="assign-department"
+                label="Target Department"
+                required
+                value={assignDept}
+                disabled={isBusy}
+                error={assignErrors.departmentKey || actionFieldErrors.departmentKey}
+                onChange={(e) => {
+                  setAssignDept(e.target.value);
+                  setAssignErrors((prev) => ({ ...prev, departmentKey: undefined }));
+                }}
+              >
+                <option value="">Select department...</option>
+                {CANONICAL_DEPARTMENT_OPTIONS.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </Select>
 
-          <Card>
-            <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-              <CardTitle>Reject Complaint</CardTitle>
-              <CardDescription>
-                Permanently reject this submitted complaint. The internal reason is never shown to
-                guests.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-5">
-              <form onSubmit={handleRejectRequest} noValidate className="space-y-4">
-                <Textarea
-                  id="reject-reason"
-                  label="Internal Rejection Reason"
-                  required
-                  rows={3}
-                  value={rejectReason}
-                  disabled={isBusy}
-                  error={rejectErrors.reason || actionFieldErrors.reason}
-                  placeholder="State why this complaint is being rejected..."
-                  onChange={(e) => {
-                    setRejectReason(e.target.value);
-                    setRejectErrors({});
-                  }}
-                />
-
-                <Button
-                  type="submit"
-                  variant="danger"
-                  loading={busyAction === "reject"}
-                  disabled={isBusy}
-                >
-                  Reject Complaint
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
+              <Textarea
+                id="assign-note"
+                label="Assignment Note (Optional)"
+                rows={2}
+                value={assignNote}
+                disabled={isBusy}
+                error={assignErrors.note || actionFieldErrors.note}
+                placeholder="Optional internal guidance for the assigned department..."
+                onChange={(e) => {
+                  setAssignNote(e.target.value);
+                  setAssignErrors((prev) => ({ ...prev, note: undefined }));
+                }}
+              />
+            </form>
+          </Modal>
 
           <ConfirmDialog
             open={rejectConfirmOpen}
-            onClose={() => setRejectConfirmOpen(false)}
+            onClose={() => {
+              setRejectConfirmOpen(false);
+              setRejectErrors({});
+            }}
             onConfirm={confirmReject}
             title="Reject this complaint?"
             description="Rejected complaints are terminal and cannot be reopened. The rejection reason remains internal and is never exposed to the guest."
             confirmLabel="Confirm Rejection"
             confirmVariant="danger"
             loading={busyAction === "reject"}
-          />
-        </div>
+          >
+            <Textarea
+              id="reject-reason"
+              label="Internal Rejection Reason"
+              required
+              rows={3}
+              value={rejectReason}
+              disabled={isBusy}
+              error={rejectErrors.reason || actionFieldErrors.reason}
+              placeholder="State why this complaint is being rejected..."
+              onChange={(e) => {
+                setRejectReason(e.target.value);
+                setRejectErrors({});
+              }}
+            />
+          </ConfirmDialog>
+        </section>
       );
     }
 

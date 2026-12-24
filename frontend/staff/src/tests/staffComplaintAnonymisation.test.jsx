@@ -163,7 +163,7 @@ describe("Phase S4G — Guest PII Anonymisation Removed from Staff Portal", () =
       />
     );
 
-    expect(await screen.findByRole("button", { name: "Assign Complaint" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Approve Complaint" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reject Complaint" })).toBeInTheDocument();
     expectNoAnonymisationControls();
   });

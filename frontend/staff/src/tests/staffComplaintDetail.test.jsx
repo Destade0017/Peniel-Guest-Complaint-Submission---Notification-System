@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StaffComplaintDetailPage } from "../pages/StaffComplaintDetailPage.jsx";
 
@@ -169,7 +169,7 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       screen.getByText(/guest-visible tracking updates below, request Management attention, or use Messages for internal staff conversation and guest email/i)
     ).toBeInTheDocument();
     expect(screen.queryByText(/record internal notes/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Assign Complaint" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve Complaint" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reject Complaint" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start Work" })).not.toBeInTheDocument();
 
@@ -302,14 +302,23 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       />
     );
 
-    await screen.findByRole("button", { name: "Assign Complaint" });
+    const reviewSection = await screen.findByRole("region", { name: "Complaint Review Actions" });
+    expect(within(reviewSection).getByRole("button", { name: "Approve Complaint" })).toBeInTheDocument();
+    expect(within(reviewSection).getByRole("button", { name: "Reject Complaint" })).toBeInTheDocument();
+    // Explanatory text and inputs stay hidden until an action is selected
+    expect(screen.queryByLabelText(/Target Department/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Assignment Note/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Internal Rejection Reason/i)).not.toBeInTheDocument();
 
-    // Assign
-    await user.selectOptions(screen.getByLabelText(/Target Department/i), "FACILITY");
-    await user.type(screen.getByLabelText(/Assignment Note/i), "Please inspect today.");
-    await user.click(screen.getByRole("button", { name: "Assign Complaint" }));
+    // Approve (Assign) via Modal
+    await user.click(within(reviewSection).getByRole("button", { name: "Approve Complaint" }));
+    const approveDialog = await screen.findByRole("dialog");
+    await user.selectOptions(within(approveDialog).getByLabelText(/Target Department/i), "FACILITY");
+    await user.type(within(approveDialog).getByLabelText(/Assignment Note/i), "Please inspect today.");
+    await user.click(within(approveDialog).getByRole("button", { name: "Approve & Assign" }));
 
     expect(await screen.findByText("Complaint assigned to department.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(String(fetchSpy.mock.calls[1][0])).toContain("/api/v1/staff/complaints/cmp-1/assign");
     expect(JSON.parse(fetchSpy.mock.calls[1][1].body)).toEqual({
       departmentKey: "FACILITY",
@@ -330,7 +339,7 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
 
     unmount();
 
-    // Reject with ConfirmDialog
+    // Reject with ConfirmDialog + mandatory rejection reason validation
     vi.restoreAllMocks();
     const rejected = buildComplaint({ status: "REJECTED", rejectionReason: "Duplicate report." });
     const rejectSpy = vi
@@ -348,13 +357,22 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       />
     );
 
-    await screen.findByLabelText(/Internal Rejection Reason/i);
-    await user.type(screen.getByLabelText(/Internal Rejection Reason/i), "Duplicate report.");
+    await screen.findByRole("button", { name: "Reject Complaint" });
+    expect(screen.queryByLabelText(/Internal Rejection Reason/i)).not.toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "Reject Complaint" }));
 
-    // ConfirmDialog opens
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Confirm Rejection" }));
+    // ConfirmDialog opens with mandatory reason input
+    const rejectDialog = await screen.findByRole("dialog");
+    expect(within(rejectDialog).getByLabelText(/Internal Rejection Reason/i)).toBeInTheDocument();
+
+    // Empty submit blocked client-side without calling fetch
+    await user.click(within(rejectDialog).getByRole("button", { name: "Confirm Rejection" }));
+    expect(within(rejectDialog).getByText("Rejection reason is required.")).toBeInTheDocument();
+    expect(rejectSpy).toHaveBeenCalledTimes(1);
+
+    await user.type(within(rejectDialog).getByLabelText(/Internal Rejection Reason/i), "Duplicate report.");
+    await user.click(within(rejectDialog).getByRole("button", { name: "Confirm Rejection" }));
 
     expect(await screen.findByText("Complaint has been rejected.")).toBeInTheDocument();
     expect(String(rejectSpy.mock.calls[1][0])).toContain("/api/v1/staff/complaints/cmp-1/reject");
@@ -577,22 +595,25 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       />
     );
 
-    await screen.findByRole("button", { name: "Assign Complaint" });
-    await user.selectOptions(screen.getByLabelText(/Target Department/i), "FACILITY");
-    await user.type(screen.getByLabelText(/Assignment Note/i), "Draft note kept on error");
+    await screen.findByRole("button", { name: "Approve Complaint" });
+    await user.click(screen.getByRole("button", { name: "Approve Complaint" }));
+    const approveDlg = await screen.findByRole("dialog");
+    await user.selectOptions(within(approveDlg).getByLabelText(/Target Department/i), "FACILITY");
+    await user.type(within(approveDlg).getByLabelText(/Assignment Note/i), "Draft note kept on error");
 
-    // 400 validation error maps field error and preserves entered note
-    await user.click(screen.getByRole("button", { name: "Assign Complaint" }));
-    expect(await screen.findByText("Note contains disallowed text.")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Assignment Note/i)).toHaveValue("Draft note kept on error");
+    // 400 validation error keeps modal open, maps field error, and preserves entered note
+    await user.click(within(approveDlg).getByRole("button", { name: "Approve & Assign" }));
+    expect(await within(approveDlg).findByText("Note contains disallowed text.")).toBeInTheDocument();
+    expect(within(approveDlg).getByLabelText(/Assignment Note/i)).toHaveValue("Draft note kept on error");
 
-    // 403 does not log out
-    await user.click(screen.getByRole("button", { name: "Assign Complaint" }));
+    // 403 closes modal so page-level error shows without logging out
+    await user.click(within(approveDlg).getByRole("button", { name: "Approve & Assign" }));
     expect(await screen.findByText("Forbidden action.")).toBeInTheDocument();
     expect(onLogout).not.toHaveBeenCalled();
 
-    // 409 shows conflict alert + Refresh Complaint button
-    await user.click(screen.getByRole("button", { name: "Assign Complaint" }));
+    // 409 closes modal so conflict alert + Refresh Complaint button are accessible
+    await user.click(screen.getByRole("button", { name: "Approve Complaint" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve & Assign" }));
     expect(await screen.findByText("Complaint was modified concurrently.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Refresh Complaint" }));
     expect(await screen.findByRole("button", { name: "Reassign Complaint" })).toBeInTheDocument();
@@ -813,8 +834,10 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     );
 
     await screen.findByText("Complaint A Subject");
-    await user.selectOptions(screen.getByLabelText(/Target Department/i), "FACILITY");
-    await user.click(screen.getByRole("button", { name: "Assign Complaint" }));
+    await user.click(screen.getByRole("button", { name: "Approve Complaint" }));
+    const approveDlgA = await screen.findByRole("dialog");
+    await user.selectOptions(within(approveDlgA).getByLabelText(/Target Department/i), "FACILITY");
+    await user.click(within(approveDlgA).getByRole("button", { name: "Approve & Assign" }));
 
     await waitFor(() => {
       expect(typeof resolveMutationA).toBe("function");
@@ -842,7 +865,7 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(screen.getByText("Complaint B Subject")).toBeInTheDocument();
     expect(screen.queryByText("Complaint A Subject")).not.toBeInTheDocument();
     expect(screen.queryByText("Complaint assigned to department.")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Assign Complaint" })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Approve Complaint" })).not.toBeDisabled();
   });
 
   it("LOW-1: clears draft, shows non-destructive refresh warning, and retries only GET when POST /updates succeeds but detail refetch fails", async () => {
