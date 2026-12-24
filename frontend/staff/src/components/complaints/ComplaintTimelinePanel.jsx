@@ -147,8 +147,8 @@ export function ComplaintTimelinePanel({
   return (
     <Card className="rounded-xl">
       <CardHeader className="border-b border-[var(--border-hairline)] pb-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="min-w-0">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+          <div className="min-w-0 flex-1">
             <CardTitle className="text-[16px]">Activity History</CardTitle>
             <CardDescription>
               {isFullReadRole
@@ -162,6 +162,7 @@ export function ComplaintTimelinePanel({
               type="button"
               variant={composerOpen ? "ghost" : "secondary"}
               size="sm"
+              className="shrink-0 self-start"
               aria-expanded={composerOpen}
               aria-controls={composerPanelId}
               disabled={isBusy}

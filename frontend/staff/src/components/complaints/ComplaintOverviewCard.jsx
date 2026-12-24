@@ -33,6 +33,17 @@ export function ComplaintOverviewCard({ complaint, userRole }) {
     ? complaint.assignments.find((a) => !a.endedAt) || null
     : complaint.currentAssignment || null;
 
+  const showAssignedDate = Boolean(activeAssignment?.assignedAt);
+  const showSuggestedDept = Boolean(
+    isFullReadRole && complaint.suggestedDepartmentKey && !complaint.departmentKey
+  );
+  const hasTrailingMeta = showAssignedDate || showSuggestedDept;
+  const gridColsClass = isFullReadRole
+    ? "sm:grid-cols-3"
+    : showAssignedDate
+      ? "sm:grid-cols-2"
+      : "sm:grid-cols-3";
+
   return (
     <Card className="rounded-xl">
       <CardContent className="pt-5 sm:pt-6 space-y-5">
@@ -60,7 +71,7 @@ export function ComplaintOverviewCard({ complaint, userRole }) {
           <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
             Guest &amp; Stay
           </h3>
-          <dl className="grid grid-cols-2 gap-x-5 gap-y-3 text-[13px] sm:grid-cols-3">
+          <dl className={`grid grid-cols-2 gap-x-5 gap-y-3 text-[13px] ${gridColsClass}`}>
             <div className="col-span-2 sm:col-span-1">
               <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
                 Guest Name
@@ -90,7 +101,7 @@ export function ComplaintOverviewCard({ complaint, userRole }) {
 
             {isFullReadRole && (
               <>
-                <div className="col-span-2 sm:col-span-2">
+                <div className={`col-span-2 ${hasTrailingMeta ? "sm:col-span-1" : "sm:col-span-2"}`}>
                   <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
                     Guest Email
                   </dt>
@@ -110,7 +121,7 @@ export function ComplaintOverviewCard({ complaint, userRole }) {
               </>
             )}
 
-            {activeAssignment?.assignedAt && (
+            {showAssignedDate && (
               <div className="col-span-2 sm:col-span-1">
                 <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
                   Assigned
@@ -121,7 +132,7 @@ export function ComplaintOverviewCard({ complaint, userRole }) {
               </div>
             )}
 
-            {isFullReadRole && complaint.suggestedDepartmentKey && !complaint.departmentKey && (
+            {showSuggestedDept && (
               <div className="col-span-2 sm:col-span-1">
                 <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
                   Suggested Department

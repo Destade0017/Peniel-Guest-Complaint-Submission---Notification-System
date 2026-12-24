@@ -304,14 +304,14 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
+      <div className="xl:flow-root" data-testid="complaint-detail-layout">
         {/* 1. Complaint Summary & Description */}
-        <div className="min-w-0 xl:col-span-7 xl:col-start-1 xl:row-start-1">
+        <div className="min-w-0 mb-6 xl:float-left xl:w-[calc(58.333333%-12px)]">
           <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
         </div>
 
-        {/* 2. Primary Workflow Actions */}
-        <div className="min-w-0 xl:col-span-5 xl:col-start-8 xl:row-start-1">
+        {/* 2. Primary Workflow & Secondary Administrative Controls */}
+        <div className="min-w-0 mb-6 space-y-6 xl:mb-0 xl:float-right xl:w-[calc(41.666667%-12px)]">
           <ComplaintWorkflowActions
             key={`workflow-${complaint.id}`}
             complaint={complaint}
@@ -379,10 +379,81 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
               )
             }
           />
+
+          {hasSecondaryControls && (
+            <>
+              <ComplaintEscalationPanel
+                key={`escalation-${complaint.id}`}
+                complaint={complaint}
+                userRole={user?.role}
+                busyAction={busyAction}
+                escalationFieldErrors={escalationFieldErrors}
+                onEscalate={(payload) =>
+                  runMutation("escalate", () => escalateStaffComplaint(token, complaintId, payload), {
+                    successMessage: "Complaint formally escalated.",
+                    target: "escalation",
+                  })
+                }
+                onAcknowledgeEscalation={() =>
+                  runMutation(
+                    "acknowledge-escalation",
+                    () => acknowledgeStaffComplaintEscalation(token, complaintId),
+                    {
+                      successMessage: "Formal escalation acknowledged.",
+                      target: "escalation",
+                    }
+                  )
+                }
+                onRequestManagementAttention={(payload) =>
+                  runMutation(
+                    "request-attention",
+                    () => requestStaffManagementAttention(token, complaintId, payload),
+                    {
+                      successMessage: (result) =>
+                        result?.duplicate
+                          ? "Management attention request was already recorded."
+                          : "Management attention requested.",
+                      target: "escalation",
+                      extractDetail: (result) => result?.complaint || null,
+                    }
+                  )
+                }
+              />
+
+              {user?.role === "MANAGEMENT" && (
+                <ComplaintTrackingControls
+                  key={`tracking-controls-${complaint.id}`}
+                  complaint={complaint}
+                  userRole={user?.role}
+                  busyAction={busyAction}
+                  onRevokeTrackingToken={() =>
+                    runMutation(
+                      "revoke-token",
+                      () => revokeStaffComplaintTrackingToken(token, complaintId),
+                      {
+                        successMessage: "Guest tracking link revoked.",
+                        refetchAfter: true,
+                      }
+                    )
+                  }
+                  onRegenerateTrackingToken={() =>
+                    runMutation(
+                      "regenerate-token",
+                      () => regenerateStaffComplaintTrackingToken(token, complaintId),
+                      {
+                        successMessage: "New guest tracking link generated.",
+                        refetchAfter: true,
+                      }
+                    )
+                  }
+                />
+              )}
+            </>
+          )}
         </div>
 
         {/* 3. Activity History */}
-        <div className="min-w-0 xl:col-span-7 xl:col-start-1 xl:row-start-2">
+        <div className="min-w-0 xl:float-left xl:clear-left xl:w-[calc(58.333333%-12px)]">
           <ComplaintTimelinePanel
             key={`timeline-${complaint.id}`}
             complaint={complaint}
@@ -398,78 +469,6 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             }
           />
         </div>
-
-        {/* 4. Secondary Administrative Controls */}
-        {hasSecondaryControls && (
-          <div className="min-w-0 space-y-6 xl:col-span-5 xl:col-start-8 xl:row-start-2">
-            <ComplaintEscalationPanel
-              key={`escalation-${complaint.id}`}
-              complaint={complaint}
-              userRole={user?.role}
-              busyAction={busyAction}
-              escalationFieldErrors={escalationFieldErrors}
-              onEscalate={(payload) =>
-                runMutation("escalate", () => escalateStaffComplaint(token, complaintId, payload), {
-                  successMessage: "Complaint formally escalated.",
-                  target: "escalation",
-                })
-              }
-              onAcknowledgeEscalation={() =>
-                runMutation(
-                  "acknowledge-escalation",
-                  () => acknowledgeStaffComplaintEscalation(token, complaintId),
-                  {
-                    successMessage: "Formal escalation acknowledged.",
-                    target: "escalation",
-                  }
-                )
-              }
-              onRequestManagementAttention={(payload) =>
-                runMutation(
-                  "request-attention",
-                  () => requestStaffManagementAttention(token, complaintId, payload),
-                  {
-                    successMessage: (result) =>
-                      result?.duplicate
-                        ? "Management attention request was already recorded."
-                        : "Management attention requested.",
-                    target: "escalation",
-                    extractDetail: (result) => result?.complaint || null,
-                  }
-                )
-              }
-            />
-
-            {user?.role === "MANAGEMENT" && (
-              <ComplaintTrackingControls
-                key={`tracking-controls-${complaint.id}`}
-                complaint={complaint}
-                userRole={user?.role}
-                busyAction={busyAction}
-                onRevokeTrackingToken={() =>
-                  runMutation(
-                    "revoke-token",
-                    () => revokeStaffComplaintTrackingToken(token, complaintId),
-                    {
-                      successMessage: "Guest tracking link revoked.",
-                      refetchAfter: true,
-                    }
-                  )
-                }
-                onRegenerateTrackingToken={() =>
-                  runMutation(
-                    "regenerate-token",
-                    () => regenerateStaffComplaintTrackingToken(token, complaintId),
-                    {
-                      successMessage: "New guest tracking link generated.",
-                      refetchAfter: true,
-                    }
-                  )
-                }
-              />
-            )}
-          </div>
-        )}
       </div>
 
       <ComplaintMessagesWorkspace

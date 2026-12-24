@@ -150,9 +150,10 @@ describe("Phase 9C-4C-3A — Guest Tracking Token Controls", () => {
 
     const section = await screen.findByRole("region", { name: "Guest Tracking Token Controls" });
 
-    // Compact by default: action buttons hidden until explicit disclosure
+    // Compact by default: action buttons hidden until explicit disclosure with visible secondary styling
     const manageBtn = within(section).getByRole("button", { name: "Manage Access" });
     expect(manageBtn).toHaveAttribute("aria-expanded", "false");
+    expect(manageBtn).toHaveClass("border-[var(--border-control)]");
     expect(
       within(section).queryByRole("button", { name: "Regenerate Tracking Link" })
     ).not.toBeInTheDocument();

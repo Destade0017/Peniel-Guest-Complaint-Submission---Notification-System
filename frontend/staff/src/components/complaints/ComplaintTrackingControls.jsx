@@ -97,8 +97,9 @@ export function ComplaintTrackingControls({
         {!isAnonymised && (
           <Button
             type="button"
-            variant="ghost"
+            variant="secondary"
             size="sm"
+            className="shrink-0"
             aria-expanded={controlsExpanded}
             aria-controls="tracking-token-controls-panel"
             onClick={() => setControlsExpanded((prev) => !prev)}

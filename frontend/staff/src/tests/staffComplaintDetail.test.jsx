@@ -1234,14 +1234,22 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
 
     expectPrecedes(subject, description);
     expectPrecedes(description, approveBtn);
-    expectPrecedes(approveBtn, activityHeading);
-    expectPrecedes(activityHeading, escalationRegion);
+    expectPrecedes(approveBtn, escalationRegion);
     expectPrecedes(escalationRegion, trackingRegion);
+    expectPrecedes(trackingRegion, activityHeading);
 
-    // Verify grid layout classes and no CSS order-* overrides on layout slots
-    const gridContainer = description.closest(".grid");
-    expect(gridContainer).toHaveClass("grid-cols-1", "xl:grid-cols-12");
-    for (const slot of gridContainer.children) {
+    // Verify independent two-column desktop flow (7/5 proportions) and zero CSS order-* overrides
+    const layoutContainer = screen.getByTestId("complaint-detail-layout");
+    expect(layoutContainer).toHaveClass("xl:flow-root");
+    expect(layoutContainer.children).toHaveLength(3);
+    expect(layoutContainer.children[0]).toHaveClass("xl:float-left", "xl:w-[calc(58.333333%-12px)]");
+    expect(layoutContainer.children[1]).toHaveClass("xl:float-right", "xl:w-[calc(41.666667%-12px)]");
+    expect(layoutContainer.children[2]).toHaveClass(
+      "xl:float-left",
+      "xl:clear-left",
+      "xl:w-[calc(58.333333%-12px)]"
+    );
+    for (const slot of layoutContainer.children) {
       expect(slot.className).not.toMatch(/\border-/);
     }
     unmountMgmt();
@@ -1290,13 +1298,13 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
     const fdSubject = await screen.findByRole("heading", { level: 1, name: submitted.subject });
     const fdDescription = screen.getByRole("region", { name: "Complaint Description" });
     const fdNotice = screen.getByText("Front Desk View");
-    const fdActivity = screen.getByText("Activity History");
     const fdAttention = screen.getByRole("region", { name: "Management Attention" });
+    const fdActivity = screen.getByText("Activity History");
 
     expectPrecedes(fdSubject, fdDescription);
     expectPrecedes(fdDescription, fdNotice);
-    expectPrecedes(fdNotice, fdActivity);
-    expectPrecedes(fdActivity, fdAttention);
+    expectPrecedes(fdNotice, fdAttention);
+    expectPrecedes(fdAttention, fdActivity);
   });
 
   it("updates CLOSED and REJECTED Management terminal copy to reference Messages instead of retired internal notes", async () => {
@@ -1761,5 +1769,127 @@ describe("Phase S4H-6D — Visual Polish & Button Hierarchy Consistency", () => 
       expect(cta).not.toHaveClass("bg-[var(--brand-brass-ink)]");
       unmount();
     }
+  });
+});
+
+describe("Phase S4H-6F — Chromium Review Fixes (M-1, L-1 to L-4)", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("L-1: uses CSS-generated header separators instead of literal middot text nodes", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({
+        data: buildComplaint({ status: "ASSIGNED", departmentKey: "FACILITY" }),
+      })
+    );
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const deptMeta = await screen.findByText(/Department:/i);
+    const metaRow = deptMeta.parentElement;
+    expect(metaRow.textContent).not.toContain("·");
+    expect(deptMeta.className).toContain("sm:before:content-['·']");
+  });
+
+  it("L-2: keeps Post Guest Update non-shrinking inside a non-wrapping horizontal sm+ header", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({
+        data: buildComplaint({ status: "IN_PROGRESS", departmentKey: "FACILITY" }),
+      })
+    );
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const toggleBtn = await screen.findByRole("button", { name: "Post Guest Update" });
+    expect(toggleBtn).toHaveClass("shrink-0", "self-start");
+    expect(toggleBtn.parentElement).toHaveClass("sm:flex-row", "sm:items-start", "sm:justify-between");
+  });
+
+  it("L-4: balances Guest & Stay metadata columns to avoid an isolated third row", async () => {
+    // Management with active assignment (6 fields -> 3 + 3)
+    const assigned = buildComplaint({
+      status: "ASSIGNED",
+      departmentKey: "FACILITY",
+      assignments: [
+        {
+          id: "a-1",
+          toDepartmentKey: "FACILITY",
+          assignedAt: "2026-12-16T08:15:00.000Z",
+          endedAt: null,
+        },
+      ],
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: assigned }));
+
+    const { unmount: unmount1 } = render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    const emailEl1 = await screen.findByText("ngozi@example.com");
+    expect(emailEl1.parentElement).toHaveClass("sm:col-span-1");
+    expect(emailEl1.parentElement).not.toHaveClass("sm:col-span-2");
+    unmount1();
+
+    // Management without Assigned or Suggested Department (5 fields -> 3 + (2+1))
+    const closedNoMeta = buildComplaint({
+      status: "CLOSED",
+      departmentKey: "FACILITY",
+      suggestedDepartmentKey: null,
+      assignments: [],
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: closedNoMeta }));
+
+    const { unmount: unmount2 } = render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    const emailEl2 = await screen.findByText("ngozi@example.com");
+    expect(emailEl2.parentElement).toHaveClass("sm:col-span-2");
+    unmount2();
+
+    // Department with Assigned date (4 fields -> 2 + 2)
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: assigned }));
+    render(
+      <StaffComplaintDetailPage
+        token="dept-jwt"
+        user={DEPT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    const guestStay = await screen.findByRole("region", { name: "Guest & Stay" });
+    expect(guestStay.querySelector("dl")).toHaveClass("sm:grid-cols-2");
   });
 });

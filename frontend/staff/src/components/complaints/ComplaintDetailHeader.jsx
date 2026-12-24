@@ -61,14 +61,15 @@ export function ComplaintDetailHeader({ complaint, userRole, onBack }) {
               {complaint.subject}
             </h1>
 
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--text-secondary)]">
-              {categoryDisplay && (
-                <>
-                  <span>{categoryDisplay}</span>
-                  <span aria-hidden="true">&middot;</span>
-                </>
-              )}
-              <span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+              {categoryDisplay && <span>{categoryDisplay}</span>}
+              <span
+                className={
+                  categoryDisplay
+                    ? "sm:before:content-['·'] sm:before:mr-3 sm:before:text-[var(--text-tertiary)]"
+                    : undefined
+                }
+              >
                 {complaint.departmentKey ? (
                   <>
                     Department:{" "}
@@ -80,8 +81,7 @@ export function ComplaintDetailHeader({ complaint, userRole, onBack }) {
                   <strong className="font-medium text-[var(--text-primary)]">Unassigned</strong>
                 )}
               </span>
-              <span aria-hidden="true">&middot;</span>
-              <span>
+              <span className="sm:before:content-['·'] sm:before:mr-3 sm:before:text-[var(--text-tertiary)]">
                 Submitted{" "}
                 <time
                   dateTime={complaint.createdAt || undefined}
