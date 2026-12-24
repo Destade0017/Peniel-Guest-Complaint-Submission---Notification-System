@@ -237,23 +237,38 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     );
 
     await screen.findByText("Page 1 of 3 (45 total)");
+    expect(screen.queryByText(/Rows per page/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Complaints per page/i)).not.toBeInTheDocument();
+    expect(String(fetchSpy.mock.calls[0][0])).toContain("pageSize=20");
 
     // Advance to page 2
     await user.click(screen.getByRole("button", { name: "Next" }));
     await screen.findByText("Page 2 of 3 (45 total)");
     expect(String(fetchSpy.mock.calls[1][0])).toContain("page=2");
+    expect(String(fetchSpy.mock.calls[1][0])).toContain("pageSize=20");
+
+    // Return to page 1 via Previous
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    await screen.findByText("Page 1 of 3 (45 total)");
+    expect(String(fetchSpy.mock.calls[2][0])).toContain("page=1");
+    expect(String(fetchSpy.mock.calls[2][0])).toContain("pageSize=20");
+
+    // Advance to page 2 again before filtering
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText("Page 2 of 3 (45 total)");
 
     // Select status filter -> must reset page to 1
     await user.selectOptions(screen.getByLabelText("Filter by status"), "IN_PROGRESS");
     await screen.findByText("Page 1 of 3 (45 total)");
-    const statusCallUrl = String(fetchSpy.mock.calls[2][0]);
+    const statusCallUrl = String(fetchSpy.mock.calls[4][0]);
     expect(statusCallUrl).toContain("status=IN_PROGRESS");
     expect(statusCallUrl).toContain("page=1");
+    expect(statusCallUrl).toContain("pageSize=20");
 
     // Select department filter -> keeps status and stays at page 1
     await user.selectOptions(screen.getByLabelText("Filter by department"), "FACILITY");
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(4));
-    const deptCallUrl = String(fetchSpy.mock.calls[3][0]);
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(6));
+    const deptCallUrl = String(fetchSpy.mock.calls[5][0]);
     expect(deptCallUrl).toContain("status=IN_PROGRESS");
     expect(deptCallUrl).toContain("departmentKey=FACILITY");
     expect(deptCallUrl).toContain("page=1");
@@ -261,7 +276,7 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     // Paginate to page 2 -> preserves both status and departmentKey
     await user.click(screen.getByRole("button", { name: "Next" }));
     await screen.findByText("Page 2 of 3 (45 total)");
-    const page2FilteredUrl = String(fetchSpy.mock.calls[4][0]);
+    const page2FilteredUrl = String(fetchSpy.mock.calls[6][0]);
     expect(page2FilteredUrl).toContain("status=IN_PROGRESS");
     expect(page2FilteredUrl).toContain("departmentKey=FACILITY");
     expect(page2FilteredUrl).toContain("page=2");

@@ -36,7 +36,7 @@ export const CANONICAL_DEPARTMENT_OPTIONS = Object.freeze([
   { value: "FACILITY", label: "Facility" },
 ]);
 
-const PAGE_SIZE_OPTIONS = Object.freeze([10, 20, 50]);
+const DEFAULT_PAGE_SIZE = 20;
 
 const DEPARTMENT_LABELS = Object.freeze(
   Object.fromEntries(CANONICAL_DEPARTMENT_OPTIONS.map((d) => [d.value, d.label]))
@@ -126,14 +126,13 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
   const [complaints, setComplaints] = useState([]);
   const [pagination, setPagination] = useState({
     page: 1,
-    pageSize: 20,
+    pageSize: DEFAULT_PAGE_SIZE,
     total: 0,
     totalPages: 1,
   });
   const [statusFilter, setStatusFilter] = useState("");
   const [deptFilter, setDeptFilter] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -155,7 +154,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
       status: statusFilter || undefined,
       departmentKey: canFilterByDepartment && deptFilter ? deptFilter : undefined,
       page,
-      pageSize,
+      pageSize: DEFAULT_PAGE_SIZE,
     })
       .then(({ items, pagination: nextPagination }) => {
         if (cancelled || activeRequestIdRef.current !== reqId) return;
@@ -180,7 +179,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
     return () => {
       cancelled = true;
     };
-  }, [token, canFilterByDepartment, statusFilter, deptFilter, page, pageSize, reloadNonce, onLogout]);
+  }, [token, canFilterByDepartment, statusFilter, deptFilter, page, reloadNonce, onLogout]);
 
   function handleStatusChange(nextValue) {
     if (loadingRef.current) return;
@@ -191,14 +190,6 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
   function handleDepartmentChange(nextValue) {
     if (loadingRef.current) return;
     setDeptFilter(nextValue);
-    setPage(1);
-  }
-
-  function handlePageSizeChange(nextValue) {
-    if (loadingRef.current) return;
-    const parsed = Number(nextValue);
-    if (!PAGE_SIZE_OPTIONS.includes(parsed)) return;
-    setPageSize(parsed);
     setPage(1);
   }
 
@@ -366,10 +357,10 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
       <Card className="rounded-xl" role="region" aria-label="Filter complaints">
         <CardContent className="pt-5">
           <div
-            className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:items-end ${
+            className={`grid grid-cols-1 gap-3 lg:items-end ${
               canFilterByDepartment
-                ? "lg:grid-cols-[1fr_1fr_160px_auto]"
-                : "lg:grid-cols-[1fr_180px_auto]"
+                ? "sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]"
+                : "sm:grid-cols-[1fr_auto] sm:items-end"
             }`}
           >
             <Select
@@ -405,21 +396,6 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                 ))}
               </Select>
             )}
-
-            <Select
-              id="complaints-page-size"
-              label="Rows per page"
-              aria-label="Complaints per page"
-              value={String(pageSize)}
-              disabled={loading}
-              onChange={(e) => handlePageSizeChange(e.target.value)}
-            >
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <option key={size} value={String(size)}>
-                  {size} per page
-                </option>
-              ))}
-            </Select>
 
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
               {hasActiveFilters && (
