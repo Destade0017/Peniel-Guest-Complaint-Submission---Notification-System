@@ -353,9 +353,7 @@ export default function StaffApp() {
         >
         {!showStaffShell && (
           <div className="mb-8 flex flex-col items-center text-center">
-            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3 shadow-[var(--shadow-xs)]">
-              <BrandLogo size="md" alt="Peniel Serviced Apartments" />
-            </div>
+            <BrandLogo size="lg" alt="Peniel Serviced Apartments" />
             <p className="mt-5 text-[11px] font-semibold tracking-[0.16em] text-[var(--brand-brass-ink)] uppercase">
               Peniel Serviced Apartments
             </p>
