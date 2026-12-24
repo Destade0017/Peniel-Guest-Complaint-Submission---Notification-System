@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@source "../../shared/src";
+@import "../../shared/src/styles/tokens.css";
+
+:root {
+  --font-editorial: "Newsreader", Georgia, "Times New Roman", serif;
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+}
