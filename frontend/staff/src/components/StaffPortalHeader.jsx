@@ -12,6 +12,7 @@ const SECTION_TITLES = Object.freeze({
   feedback: "Feedback",
   accounts: "Staff Accounts",
   notifications: "Notifications",
+  settings: "Settings",
   account: "Account Security",
 });
 

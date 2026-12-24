@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchStaffMe, staffLogin } from "./api/staffAuth.js";
+import { executeStaffPasswordChange, fetchStaffMe, staffLogin } from "./api/staffAuth.js";
 import { StaffPortalHeader } from "./components/StaffPortalHeader.jsx";
 import { StaffLoginPage } from "./pages/StaffLoginPage.jsx";
 import { StaffChangePasswordPage } from "./pages/StaffChangePasswordPage.jsx";
+import { StaffSettingsPage } from "./pages/StaffSettingsPage.jsx";
 import { StaffDashboardPage } from "./pages/StaffDashboardPage.jsx";
 import { StaffComplaintDetailPage } from "./pages/StaffComplaintDetailPage.jsx";
 import { StaffFeedbackListPage } from "./pages/StaffFeedbackListPage.jsx";
@@ -56,6 +57,9 @@ function parseStaffRoute(pathname) {
   }
   if (path === "/change-password" || path === "/change-password/") {
     return { kind: "change-password" };
+  }
+  if (path === "/settings" || path === "/settings/") {
+    return { kind: "settings" };
   }
 
   const complaintMatch = path.match(/^\/complaints\/([^/]+)\/?$/);
@@ -187,6 +191,7 @@ export default function StaffApp() {
       parsed.kind === "complaint-detail" ||
       parsed.kind === "feedback-list" ||
       parsed.kind === "feedback-detail" ||
+      parsed.kind === "settings" ||
       (user?.role === "MANAGEMENT" &&
         (parsed.kind === "accounts-list" ||
           parsed.kind === "account-detail" ||
@@ -214,7 +219,7 @@ export default function StaffApp() {
     [navigate]
   );
 
-  async function handlePasswordChanged({ newPassword }) {
+  async function handlePasswordChanged({ newPassword, stayOnCurrentRoute = false }) {
     const sessionGen = authSessionGenRef.current;
     const navGen = routeChangeGenRef.current;
     const expectedUserId = staffUser?.id;
@@ -224,11 +229,11 @@ export default function StaffApp() {
     const isStaleSession = () =>
       authSessionGenRef.current !== sessionGen || logoutInFlightRef.current;
 
-    if (isStaleSession()) return;
+    if (isStaleSession()) return false;
 
     if (!expectedUserId || !expectedEmail || !newPassword) {
       handleStaffLogout("Password updated successfully. Please sign in with your new password.");
-      return;
+      return false;
     }
 
     let replacementToken = "";
@@ -236,20 +241,20 @@ export default function StaffApp() {
 
     try {
       const reauth = await staffLogin(expectedEmail, newPassword);
-      if (isStaleSession()) return;
+      if (isStaleSession()) return false;
 
       if (!reauth || typeof reauth.token !== "string" || !reauth.token.trim()) {
         handleStaffLogout("Password updated successfully. Please sign in with your new password.");
-        return;
+        return false;
       }
 
       replacementToken = reauth.token.trim();
       refreshedUser = await fetchStaffMe(replacementToken);
-      if (isStaleSession()) return;
+      if (isStaleSession()) return false;
     } catch {
-      if (isStaleSession()) return;
+      if (isStaleSession()) return false;
       handleStaffLogout("Password updated successfully. Please sign in with your new password.");
-      return;
+      return false;
     }
 
     if (
@@ -258,10 +263,10 @@ export default function StaffApp() {
       refreshedUser.mustChangePassword
     ) {
       handleStaffLogout("Password updated. Please sign in again to continue.");
-      return;
+      return false;
     }
 
-    if (isStaleSession()) return;
+    if (isStaleSession()) return false;
 
     logoutInFlightRef.current = false;
     verifiedTokenRef.current = replacementToken;
@@ -272,17 +277,34 @@ export default function StaffApp() {
 
     if (wasMandatory) {
       navigate("/");
-      return;
+      return true;
+    }
+
+    if (stayOnCurrentRoute) {
+      return true;
     }
 
     if (routeChangeGenRef.current !== navGen) {
-      return;
+      return true;
     }
 
     const safeReturn = isSafeStaffReturnPath(previousStaffPathRef.current)
       ? previousStaffPathRef.current
       : "/";
     navigate(safeReturn);
+    return true;
+  }
+
+  function handleSettingsPasswordSubmit({ currentPassword, newPassword, clearFields }) {
+    return executeStaffPasswordChange({
+      token: staffToken,
+      currentPassword,
+      newPassword,
+      clearFields,
+      onPasswordChanged: handlePasswordChanged,
+      onLogout: handleStaffLogout,
+      stayOnCurrentRoute: true,
+    });
   }
 
   const parsed = parseStaffRoute(route.path);
@@ -296,9 +318,11 @@ export default function StaffApp() {
         ? "accounts"
         : parsed.kind === "notifications-list" || parsed.kind === "notification-detail"
           ? "notifications"
-          : parsed.kind === "change-password"
-            ? "account"
-            : "complaints";
+          : parsed.kind === "settings"
+            ? "settings"
+            : parsed.kind === "change-password"
+              ? "account"
+              : "complaints";
 
   function handleNavigateChangePassword() {
     if (isSafeStaffReturnPath(route.path)) {
@@ -391,6 +415,14 @@ export default function StaffApp() {
               mandatory
               onPasswordChanged={handlePasswordChanged}
               onLogout={handleStaffLogout}
+            />
+          ) : parsed.kind === "settings" ? (
+            <StaffSettingsPage
+              user={staffUser}
+              onSubmitPasswordChange={handleSettingsPasswordSubmit}
+              onLogout={() => handleStaffLogout()}
+              onNavigateAccounts={() => navigate("/accounts")}
+              onNavigateNotifications={() => navigate("/notifications")}
             />
           ) : parsed.kind === "change-password" ? (
             <StaffChangePasswordPage

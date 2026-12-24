@@ -1,4 +1,4 @@
-import { ApiError, changeStaffPassword } from "../api/staffAuth.js";
+import { executeStaffPasswordChange } from "../api/staffAuth.js";
 import { ChangePasswordForm } from "../components/account/ChangePasswordForm.jsx";
 import {
   Alert,
@@ -19,51 +19,15 @@ export function StaffChangePasswordPage({
   onLogout,
 }) {
   async function handlePasswordSubmit({ currentPassword, newPassword, clearFields }) {
-    try {
-      await changeStaffPassword(token, {
-        currentPassword,
-        newPassword,
-      });
-
-      // Immediately clear password values from component state after success
-      clearFields();
-
-      await onPasswordChanged?.({ newPassword });
-      return { ok: true };
-    } catch (err) {
-      if (err instanceof ApiError) {
-        const msg = err.message || "Could not update password.";
-        const isWrongCurrentPassword =
-          err.status === 401 && /current password is incorrect/i.test(msg);
-
-        if (err.status === 401 && !isWrongCurrentPassword) {
-          clearFields();
-          onLogout?.("Your session has expired. Please sign in again.");
-          return { ok: false };
-        }
-
-        if (isWrongCurrentPassword) {
-          return {
-            ok: false,
-            formError: msg,
-            fieldErrors: { currentPassword: msg },
-            focusField: "currentPassword",
-          };
-        }
-
-        return {
-          ok: false,
-          formError: msg,
-          fieldErrors: err.errors && typeof err.errors === "object" ? err.errors : undefined,
-        };
-      }
-
-      return {
-        ok: false,
-        formError:
-          "We could not reach the server to update your password. Please try again.",
-      };
-    }
+    return executeStaffPasswordChange({
+      token,
+      currentPassword,
+      newPassword,
+      clearFields,
+      onPasswordChanged,
+      onLogout,
+      stayOnCurrentRoute: false,
+    });
   }
 
   return (
