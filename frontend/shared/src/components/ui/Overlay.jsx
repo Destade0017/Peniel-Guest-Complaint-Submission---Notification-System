@@ -144,7 +144,7 @@ export function Modal({
 
   return renderInPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 glass-scrim animate-peniel-fade"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgba(27,33,30,0.42)] animate-peniel-fade"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose?.();
@@ -158,9 +158,9 @@ export function Modal({
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className={`w-full ${maxWidth} rounded-[20px] glass-surface animate-peniel-modal overflow-hidden focus:outline-none`}
+        className={`w-full ${maxWidth} max-h-[calc(100vh-2rem)] supports-[height:100dvh]:max-h-[calc(100dvh-2rem)] flex flex-col rounded-[20px] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] shadow-[var(--shadow-lg)] animate-peniel-modal overflow-hidden focus:outline-none`}
       >
-        <div className="px-6 pt-6 pb-4 flex items-start justify-between gap-4">
+        <div className="shrink-0 px-6 pt-6 pb-4 flex items-start justify-between gap-4">
           <div className="min-w-0">
             {title && (
               <h2
@@ -189,9 +189,13 @@ export function Modal({
             </button>
           )}
         </div>
-        {children && <div className="px-6 pb-5">{children}</div>}
+        {children && (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-5">
+            {children}
+          </div>
+        )}
         {footer && (
-          <div className="px-6 py-4 bg-[var(--bg-subtle)]/75 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-end gap-2.5">
+          <div className="shrink-0 px-6 py-4 bg-[var(--bg-subtle)] border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-end gap-2.5">
             {footer}
           </div>
         )}
@@ -251,7 +255,7 @@ export function Drawer({
 
   return renderInPortal(
     <div
-      className="fixed inset-0 z-50 flex justify-end glass-scrim animate-peniel-fade"
+      className="fixed inset-0 z-50 flex justify-end bg-[rgba(27,33,30,0.42)] animate-peniel-fade"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose?.();
@@ -265,9 +269,9 @@ export function Drawer({
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className={`w-full ${widthClass} h-full glass-surface animate-peniel-drawer flex flex-col focus:outline-none rounded-l-[20px]`}
+        className={`w-full ${widthClass} h-full bg-[var(--bg-elevated)] border-l border-[var(--border-hairline)] shadow-[var(--shadow-lg)] animate-peniel-drawer flex flex-col focus:outline-none rounded-l-[20px]`}
       >
-        <div className="px-6 pt-6 pb-4 border-b border-[var(--border-hairline)] flex items-start justify-between gap-4">
+        <div className="shrink-0 px-6 pt-6 pb-4 border-b border-[var(--border-hairline)] flex items-start justify-between gap-4">
           <div className="min-w-0">
             {title && (
               <h2
@@ -296,9 +300,11 @@ export function Drawer({
             </button>
           )}
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
+          {children}
+        </div>
         {footer && (
-          <div className="px-6 py-4 bg-[var(--bg-subtle)]/75 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-end gap-2.5">
+          <div className="shrink-0 px-6 py-4 bg-[var(--bg-subtle)] border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-end gap-2.5">
             {footer}
           </div>
         )}

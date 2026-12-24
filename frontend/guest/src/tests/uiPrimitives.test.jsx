@@ -366,4 +366,88 @@ describe("Phase 9A & 9A-FIX — Peniel Design System UI Primitives", () => {
     await user.click(screen.getByRole("button", { name: "Dismiss notification" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it("renders opaque surfaces, solid unblurred scrims, opaque footers, and responsive tall-modal scrolling for Modal, ConfirmDialog, and Drawer", () => {
+    const { rerender } = render(
+      <Modal
+        open
+        onClose={vi.fn()}
+        title="Opaque Modal"
+        description="Scrollable body check"
+        footer={<Button variant="primary">Save</Button>}
+      >
+        <p>Modal body content</p>
+      </Modal>
+    );
+
+    const modalDialog = screen.getByRole("dialog", { name: "Opaque Modal" });
+    const modalBackdrop = modalDialog.parentElement;
+    const modalBody = screen.getByText("Modal body content").parentElement;
+    const modalFooter = screen.getByRole("button", { name: "Save" }).parentElement;
+    const modalHeader = screen.getByRole("heading", { name: "Opaque Modal" }).parentElement.parentElement;
+
+    expect(modalBackdrop).toHaveClass("bg-[rgba(27,33,30,0.42)]", "z-50");
+    expect(modalBackdrop).not.toHaveClass("glass-scrim");
+    expect(modalDialog).toHaveClass(
+      "bg-[var(--bg-elevated)]",
+      "border",
+      "border-[var(--border-hairline)]",
+      "shadow-[var(--shadow-lg)]",
+      "rounded-[20px]",
+      "flex",
+      "flex-col",
+      "max-h-[calc(100vh-2rem)]",
+      "supports-[height:100dvh]:max-h-[calc(100dvh-2rem)]"
+    );
+    expect(modalDialog).not.toHaveClass("glass-surface");
+    expect(modalHeader).toHaveClass("shrink-0");
+    expect(modalBody).toHaveClass("min-h-0", "flex-1", "overflow-y-auto", "overscroll-contain");
+    expect(modalFooter).toHaveClass("shrink-0", "bg-[var(--bg-subtle)]");
+    expect(modalFooter.className).not.toContain("bg-[var(--bg-subtle)]/75");
+
+    rerender(
+      <ConfirmDialog
+        open
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+        title="Opaque Confirm"
+      />
+    );
+    const confirmDialog = screen.getByRole("dialog", { name: "Opaque Confirm" });
+    expect(confirmDialog).toHaveClass("bg-[var(--bg-elevated)]", "border", "shadow-[var(--shadow-lg)]");
+    expect(confirmDialog).not.toHaveClass("glass-surface");
+    expect(confirmDialog.parentElement).toHaveClass("bg-[rgba(27,33,30,0.42)]");
+    expect(confirmDialog.parentElement).not.toHaveClass("glass-scrim");
+
+    rerender(
+      <Drawer
+        open
+        onClose={vi.fn()}
+        title="Opaque Drawer"
+        footer={<Button variant="secondary">Close</Button>}
+      >
+        <p>Drawer body content</p>
+      </Drawer>
+    );
+    const drawerDialog = screen.getByRole("dialog", { name: "Opaque Drawer" });
+    const drawerBackdrop = drawerDialog.parentElement;
+    const drawerBody = screen.getByText("Drawer body content").parentElement;
+    const drawerFooter = screen.getByRole("button", { name: "Close" }).parentElement;
+
+    expect(drawerBackdrop).toHaveClass("bg-[rgba(27,33,30,0.42)]", "z-50");
+    expect(drawerBackdrop).not.toHaveClass("glass-scrim");
+    expect(drawerDialog).toHaveClass(
+      "bg-[var(--bg-elevated)]",
+      "border-l",
+      "border-[var(--border-hairline)]",
+      "shadow-[var(--shadow-lg)]",
+      "rounded-l-[20px]",
+      "flex",
+      "flex-col"
+    );
+    expect(drawerDialog).not.toHaveClass("glass-surface");
+    expect(drawerBody).toHaveClass("min-h-0", "flex-1", "overflow-y-auto", "overscroll-contain");
+    expect(drawerFooter).toHaveClass("shrink-0", "bg-[var(--bg-subtle)]");
+    expect(drawerFooter.className).not.toContain("bg-[var(--bg-subtle)]/75");
+  });
 });
