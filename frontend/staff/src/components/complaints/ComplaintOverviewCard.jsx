@@ -25,6 +25,19 @@ function formatBlock(block) {
   return `${BLOCK_LABELS[block] || block} Block`;
 }
 
+function renderWrappableEmail(email) {
+  if (!email) return "—";
+  const atIndex = email.indexOf("@");
+  if (atIndex === -1) return email;
+  return (
+    <>
+      {email.slice(0, atIndex + 1)}
+      <wbr />
+      {email.slice(atIndex + 1)}
+    </>
+  );
+}
+
 export function ComplaintOverviewCard({ complaint, userRole }) {
   const isFullReadRole = userRole === "MANAGEMENT" || userRole === "FRONT_DESK";
   const isAnonymised = Boolean(isFullReadRole && complaint.anonymisedAt);
@@ -101,12 +114,12 @@ export function ComplaintOverviewCard({ complaint, userRole }) {
 
             {isFullReadRole && (
               <>
-                <div className={`col-span-2 ${hasTrailingMeta ? "sm:col-span-1" : "sm:col-span-2"}`}>
+                <div className={`min-w-0 col-span-2 ${hasTrailingMeta ? "sm:col-span-1" : "sm:col-span-2"}`}>
                   <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
                     Guest Email
                   </dt>
-                  <dd className="mt-1 font-medium text-[var(--text-primary)] break-all">
-                    {isAnonymised ? "Anonymised" : complaint.email || "—"}
+                  <dd className="mt-1 font-medium text-[var(--text-primary)] break-words">
+                    {isAnonymised ? "Anonymised" : renderWrappableEmail(complaint.email)}
                   </dd>
                 </div>
 

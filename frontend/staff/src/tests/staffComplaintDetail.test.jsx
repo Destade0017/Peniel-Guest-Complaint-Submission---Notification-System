@@ -1892,4 +1892,104 @@ describe("Phase S4H-6F — Chromium Review Fixes (M-1, L-1 to L-4)", () => {
     const guestStay = await screen.findByRole("region", { name: "Guest & Stay" });
     expect(guestStay.querySelector("dl")).toHaveClass("sm:grid-cols-2");
   });
+
+  it("N-1: wraps normal and unusually long guest email addresses naturally with break-words and min-w-0 without exposing them to DEPARTMENT", async () => {
+    const assigned = {
+      assignments: [
+        {
+          id: "a-1",
+          toDepartmentKey: "FACILITY",
+          assignedAt: "2026-12-16T08:15:00.000Z",
+          endedAt: null,
+        },
+      ],
+    };
+
+    // Normal email address (e.g. 1280px 3-column grid)
+    const normalEmail = "qa.guest1@peniel.example";
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({
+        data: buildComplaint({
+          status: "ASSIGNED",
+          departmentKey: "FACILITY",
+          email: normalEmail,
+          ...assigned,
+        }),
+      })
+    );
+
+    const { unmount: unmountNormal } = render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const normalDd = await screen.findByText(normalEmail);
+    expect(normalDd).toHaveClass("break-words");
+    expect(normalDd).not.toHaveClass("break-all");
+    expect(normalDd.parentElement).toHaveClass("min-w-0", "sm:col-span-1");
+    expect(normalDd.querySelector("wbr")).toBeInTheDocument();
+    unmountNormal();
+
+    // Unusually long email address
+    const longEmail =
+      "christopher.longname.guest.account@extraordinary-hospitality-apartments.example.com";
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({
+        data: buildComplaint({
+          status: "ASSIGNED",
+          departmentKey: "FACILITY",
+          email: longEmail,
+          ...assigned,
+        }),
+      })
+    );
+
+    const { unmount: unmountLong } = render(
+      <StaffComplaintDetailPage
+        token="fd-jwt"
+        user={FRONT_DESK_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const longDd = await screen.findByText(longEmail);
+    expect(longDd).toHaveClass("break-words");
+    expect(longDd).not.toHaveClass("break-all");
+    expect(longDd.parentElement).toHaveClass("min-w-0", "sm:col-span-1");
+    expect(longDd.querySelector("wbr")).toBeInTheDocument();
+    unmountLong();
+
+    // DEPARTMENT must never see guest email
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({
+        data: buildComplaint({
+          status: "ASSIGNED",
+          departmentKey: "FACILITY",
+          email: longEmail,
+          ...assigned,
+        }),
+      })
+    );
+
+    render(
+      <StaffComplaintDetailPage
+        token="dept-jwt"
+        user={DEPT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    await screen.findByRole("region", { name: "Guest & Stay" });
+    expect(screen.queryByText(longEmail)).not.toBeInTheDocument();
+    expect(screen.queryByText("Guest Email")).not.toBeInTheDocument();
+  });
 });
