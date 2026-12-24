@@ -548,8 +548,9 @@ export function ComplaintWorkflowActions({
 
     return (
       <Alert tone="info" title={`Complaint ${status === "CLOSED" ? "Closed" : "Rejected"}`}>
-        This complaint is in a terminal state and cannot be reopened. Management and Front Desk may
-        still add internal notes below.
+        This complaint is in a terminal state and cannot be reopened. Use Messages for internal
+        staff conversation or guest email follow-up, or post a guest-visible tracking update in
+        Activity History if needed.
       </Alert>
     );
   }

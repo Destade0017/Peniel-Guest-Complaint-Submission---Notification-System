@@ -1,4 +1,4 @@
-import { Alert, Card, CardContent, CardHeader, CardTitle } from "@shared/components/ui/index.js";
+import { Alert, Card, CardContent } from "@shared/components/ui/index.js";
 import { formatDepartmentLabel } from "../../pages/StaffDashboardPage.jsx";
 
 const BLOCK_LABELS = Object.freeze({
@@ -35,11 +35,7 @@ export function ComplaintOverviewCard({ complaint, userRole }) {
 
   return (
     <Card className="rounded-xl">
-      <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-        <CardTitle>Complaint Overview</CardTitle>
-      </CardHeader>
-
-      <CardContent className="pt-5 space-y-5">
+      <CardContent className="pt-5 sm:pt-6 space-y-5">
         {isAnonymised && (
           <Alert tone="info" title="Guest identity anonymised">
             Personal details were permanently anonymised on{" "}
@@ -48,108 +44,95 @@ export function ComplaintOverviewCard({ complaint, userRole }) {
           </Alert>
         )}
 
-        <dl className="grid grid-cols-1 gap-4 text-[14px] sm:grid-cols-2">
-          <div>
-            <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
-              Guest Name
-            </dt>
-            <dd className="mt-1 font-medium text-[var(--text-primary)]">
-              {isAnonymised ? "Anonymised Guest" : complaint.guestName || "—"}
-            </dd>
-          </div>
-
-          <div>
-            <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
-              Room / Apartment
-            </dt>
-            <dd className="mt-1 font-medium text-[var(--text-primary)]">
-              {isAnonymised ? "—" : complaint.roomNumber || "—"}
-            </dd>
-          </div>
-
-          <div>
-            <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
-              Block
-            </dt>
-            <dd className="mt-1 font-medium text-[var(--text-primary)]">
-              {isAnonymised ? "—" : formatBlock(complaint.block)}
-            </dd>
-          </div>
-
-          {isFullReadRole && (
-            <>
-              <div>
-                <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
-                  Guest Email
-                </dt>
-                <dd className="mt-1 font-medium text-[var(--text-primary)] break-all">
-                  {isAnonymised ? "Anonymised" : complaint.email || "—"}
-                </dd>
-              </div>
-
-              <div>
-                <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
-                  Guest Phone
-                </dt>
-                <dd className="mt-1 font-medium text-[var(--text-primary)] tabular-nums">
-                  {isAnonymised ? "Anonymised" : complaint.phone || "—"}
-                </dd>
-              </div>
-            </>
-          )}
-
-          <div>
-            <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
-              Submitted
-            </dt>
-            <dd className="mt-1 font-medium text-[var(--text-primary)] tabular-nums">
-              {formatDateTime(complaint.createdAt)}
-            </dd>
-          </div>
-
-          <div>
-            <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
-              Category
-            </dt>
-            <dd className="mt-1 font-medium text-[var(--text-primary)]">
-              {complaint.categoryLabel || complaint.category || "—"}
-            </dd>
-          </div>
-
-          <div>
-            <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
-              Current Assignment
-            </dt>
-            <dd className="mt-1 font-medium text-[var(--text-primary)]">
-              {complaint.departmentKey ? formatDepartmentLabel(complaint.departmentKey) : "Unassigned"}
-              {activeAssignment?.assignedAt && (
-                <span className="mt-0.5 block text-xs font-normal text-[var(--text-tertiary)] tabular-nums">
-                  Assigned {formatDateTime(activeAssignment.assignedAt)}
-                </span>
-              )}
-            </dd>
-          </div>
-
-          {isFullReadRole && complaint.suggestedDepartmentKey && !complaint.departmentKey && (
-            <div>
-              <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
-                Suggested Department
-              </dt>
-              <dd className="mt-1 font-medium text-[var(--text-secondary)]">
-                {formatDepartmentLabel(complaint.suggestedDepartmentKey)}
-              </dd>
-            </div>
-          )}
-        </dl>
-
-        <div className="space-y-2 border-t border-[var(--border-hairline)] pt-5">
-          <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+        <section aria-label="Complaint Description" className="space-y-2">
+          <h2 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
             Complaint Description
-          </h3>
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-4 text-[14px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words">
+          </h2>
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 px-4 py-3.5 text-[15px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words">
             {complaint.description}
           </div>
-        </div>
+        </section>
+
+        <section
+          aria-label="Guest & Stay"
+          className="border-t border-[var(--border-hairline)] pt-4 space-y-3"
+        >
+          <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+            Guest &amp; Stay
+          </h3>
+          <dl className="grid grid-cols-2 gap-x-5 gap-y-3 text-[13px] sm:grid-cols-3">
+            <div className="col-span-2 sm:col-span-1">
+              <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                Guest Name
+              </dt>
+              <dd className="mt-1 font-medium text-[var(--text-primary)]">
+                {isAnonymised ? "Anonymised Guest" : complaint.guestName || "—"}
+              </dd>
+            </div>
+
+            <div className="col-span-1">
+              <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                Room / Apartment
+              </dt>
+              <dd className="mt-1 font-medium text-[var(--text-primary)]">
+                {isAnonymised ? "—" : complaint.roomNumber || "—"}
+              </dd>
+            </div>
+
+            <div className="col-span-1">
+              <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                Block
+              </dt>
+              <dd className="mt-1 font-medium text-[var(--text-primary)]">
+                {isAnonymised ? "—" : formatBlock(complaint.block)}
+              </dd>
+            </div>
+
+            {isFullReadRole && (
+              <>
+                <div className="col-span-2 sm:col-span-2">
+                  <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                    Guest Email
+                  </dt>
+                  <dd className="mt-1 font-medium text-[var(--text-primary)] break-all">
+                    {isAnonymised ? "Anonymised" : complaint.email || "—"}
+                  </dd>
+                </div>
+
+                <div className="col-span-2 sm:col-span-1">
+                  <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                    Guest Phone
+                  </dt>
+                  <dd className="mt-1 font-medium text-[var(--text-primary)] tabular-nums">
+                    {isAnonymised ? "Anonymised" : complaint.phone || "—"}
+                  </dd>
+                </div>
+              </>
+            )}
+
+            {activeAssignment?.assignedAt && (
+              <div className="col-span-2 sm:col-span-1">
+                <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                  Assigned
+                </dt>
+                <dd className="mt-1 font-medium text-[var(--text-primary)] tabular-nums">
+                  {formatDateTime(activeAssignment.assignedAt)}
+                </dd>
+              </div>
+            )}
+
+            {isFullReadRole && complaint.suggestedDepartmentKey && !complaint.departmentKey && (
+              <div className="col-span-2 sm:col-span-1">
+                <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
+                  Suggested Department
+                </dt>
+                <dd className="mt-1 font-medium text-[var(--text-secondary)]">
+                  {formatDepartmentLabel(complaint.suggestedDepartmentKey)}
+                </dd>
+              </div>
+            )}
+          </dl>
+        </section>
 
         {complaint.resolutionSummary && (
           <div className="space-y-1.5">

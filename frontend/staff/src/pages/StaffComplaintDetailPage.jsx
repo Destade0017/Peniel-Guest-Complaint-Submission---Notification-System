@@ -256,6 +256,8 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     );
   }
 
+  const hasSecondaryControls = user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK";
+
   return (
     <div className="space-y-6 pb-20">
       <ComplaintDetailHeader complaint={complaint} userRole={user?.role} onBack={onBack} />
@@ -303,28 +305,13 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
-        {/* Main content column: complaint details, narrative, activity history */}
-        <div className="min-w-0 space-y-6 xl:col-span-7">
+        {/* 1. Complaint Summary & Description */}
+        <div className="min-w-0 xl:col-span-7 xl:col-start-1 xl:row-start-1">
           <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
-
-          <ComplaintTimelinePanel
-            key={`timeline-${complaint.id}`}
-            complaint={complaint}
-            userRole={user?.role}
-            busyAction={busyAction}
-            noteFieldErrors={noteFieldErrors}
-            onAddUpdate={(payload) =>
-              runMutation("add-update", () => addStaffProgressUpdate(token, complaintId, payload), {
-                successMessage: "Guest-visible update posted.",
-                target: "note",
-                refetchAfter: true,
-              })
-            }
-          />
         </div>
 
-        {/* Supporting workflow column: actions, authorized guest communications, escalation & tracking */}
-        <div className="min-w-0 space-y-6 xl:col-span-5">
+        {/* 2. Primary Workflow Actions */}
+        <div className="min-w-0 xl:col-span-5 xl:col-start-8 xl:row-start-1">
           <ComplaintWorkflowActions
             key={`workflow-${complaint.id}`}
             complaint={complaint}
@@ -392,8 +379,29 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
               )
             }
           />
+        </div>
 
-          {(user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK") && (
+        {/* 3. Activity History */}
+        <div className="min-w-0 xl:col-span-7 xl:col-start-1 xl:row-start-2">
+          <ComplaintTimelinePanel
+            key={`timeline-${complaint.id}`}
+            complaint={complaint}
+            userRole={user?.role}
+            busyAction={busyAction}
+            noteFieldErrors={noteFieldErrors}
+            onAddUpdate={(payload) =>
+              runMutation("add-update", () => addStaffProgressUpdate(token, complaintId, payload), {
+                successMessage: "Guest-visible update posted.",
+                target: "note",
+                refetchAfter: true,
+              })
+            }
+          />
+        </div>
+
+        {/* 4. Secondary Administrative Controls */}
+        {hasSecondaryControls && (
+          <div className="min-w-0 space-y-6 xl:col-span-5 xl:col-start-8 xl:row-start-2">
             <ComplaintEscalationPanel
               key={`escalation-${complaint.id}`}
               complaint={complaint}
@@ -431,37 +439,37 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
                 )
               }
             />
-          )}
 
-          {user?.role === "MANAGEMENT" && (
-            <ComplaintTrackingControls
-              key={`tracking-controls-${complaint.id}`}
-              complaint={complaint}
-              userRole={user?.role}
-              busyAction={busyAction}
-              onRevokeTrackingToken={() =>
-                runMutation(
-                  "revoke-token",
-                  () => revokeStaffComplaintTrackingToken(token, complaintId),
-                  {
-                    successMessage: "Guest tracking link revoked.",
-                    refetchAfter: true,
-                  }
-                )
-              }
-              onRegenerateTrackingToken={() =>
-                runMutation(
-                  "regenerate-token",
-                  () => regenerateStaffComplaintTrackingToken(token, complaintId),
-                  {
-                    successMessage: "New guest tracking link generated.",
-                    refetchAfter: true,
-                  }
-                )
-              }
-            />
-          )}
-        </div>
+            {user?.role === "MANAGEMENT" && (
+              <ComplaintTrackingControls
+                key={`tracking-controls-${complaint.id}`}
+                complaint={complaint}
+                userRole={user?.role}
+                busyAction={busyAction}
+                onRevokeTrackingToken={() =>
+                  runMutation(
+                    "revoke-token",
+                    () => revokeStaffComplaintTrackingToken(token, complaintId),
+                    {
+                      successMessage: "Guest tracking link revoked.",
+                      refetchAfter: true,
+                    }
+                  )
+                }
+                onRegenerateTrackingToken={() =>
+                  runMutation(
+                    "regenerate-token",
+                    () => regenerateStaffComplaintTrackingToken(token, complaintId),
+                    {
+                      successMessage: "New guest tracking link generated.",
+                      refetchAfter: true,
+                    }
+                  )
+                }
+              />
+            )}
+          </div>
+        )}
       </div>
 
       <ComplaintMessagesWorkspace

@@ -1012,3 +1012,282 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action Ordering", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function expectPrecedes(first, second) {
+    expect(
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+  }
+
+  it("places Category, Department (or Unassigned), and Submitted date in the header without duplicating them in overview", async () => {
+    const assigned = buildComplaint({
+      status: "ASSIGNED",
+      departmentKey: "FACILITY",
+      assignments: [
+        {
+          id: "a-1",
+          fromDepartmentKey: null,
+          toDepartmentKey: "FACILITY",
+          assignedByLabel: "Management Desk",
+          assignedAt: "2026-12-16T08:15:00.000Z",
+          endedAt: null,
+        },
+      ],
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: assigned }));
+
+    const { unmount } = render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("PNL-20261216-XYZ001")).toBeInTheDocument();
+    expect(screen.getAllByText("Maintenance & Facilities")).toHaveLength(1);
+    const departmentMeta = screen.getByText(/Department:/i);
+    expect(departmentMeta).toHaveTextContent("Department: Facility");
+    expect(departmentMeta.parentElement).toHaveTextContent(/Submitted\s+Dec 16, 2026/i);
+    expect(screen.queryByText("Current Assignment")).not.toBeInTheDocument();
+    expect(screen.queryByText("Complaint Overview")).not.toBeInTheDocument();
+    // Preserves assignment timestamp without repeating department name
+    expect(screen.getByText("Assigned", { selector: "dt" })).toBeInTheDocument();
+
+    unmount();
+
+    // Unassigned complaint: shows Unassigned in header and preserves Suggested Department for Management only
+    const unassigned = buildComplaint({ status: "SUBMITTED", departmentKey: null });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: unassigned }));
+
+    const { unmount: unmountMgmt } = render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    await screen.findByText("PNL-20261216-XYZ001");
+    expect(screen.getByText("Unassigned")).toBeInTheDocument();
+    expect(screen.getByText("Suggested Department")).toBeInTheDocument();
+    expect(screen.getByText("Facility")).toBeInTheDocument();
+    unmountMgmt();
+
+    // Department does not receive Suggested Department
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: unassigned }));
+    render(
+      <StaffComplaintDetailPage
+        token="dept-jwt"
+        user={DEPT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    await screen.findByText("PNL-20261216-XYZ001");
+    expect(screen.queryByText("Suggested Department")).not.toBeInTheDocument();
+  });
+
+  it("places Complaint Description above Guest & Stay and preserves role-specific field visibility, resolution summary, and rejection reason", async () => {
+    const complaint = buildComplaint({
+      status: "CLOSED",
+      departmentKey: "FACILITY",
+      resolutionSummary: "Thermostat replaced and tested.",
+      rejectionReason: "Internal-only rejection text.",
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: complaint }));
+
+    const { unmount } = render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const descriptionSection = await screen.findByRole("region", {
+      name: "Complaint Description",
+    });
+    const guestStaySection = screen.getByRole("region", { name: "Guest & Stay" });
+    expectPrecedes(descriptionSection, guestStaySection);
+    expect(within(descriptionSection).getByText(complaint.description)).toBeInTheDocument();
+    expect(within(guestStaySection).getByText("Guest Name")).toBeInTheDocument();
+    expect(within(guestStaySection).getByText("Room / Apartment")).toBeInTheDocument();
+    expect(within(guestStaySection).getByText("Block")).toBeInTheDocument();
+    expect(within(guestStaySection).getByText("ngozi@example.com")).toBeInTheDocument();
+    expect(within(guestStaySection).getByText("+2348012345678")).toBeInTheDocument();
+    expect(screen.getByText("Thermostat replaced and tested.")).toBeInTheDocument();
+    expect(screen.getByText("Internal-only rejection text.")).toBeInTheDocument();
+    unmount();
+
+    // Front Desk sees email & phone
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: complaint }));
+    const { unmount: unmountFd } = render(
+      <StaffComplaintDetailPage
+        token="fd-jwt"
+        user={FRONT_DESK_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    await screen.findByRole("region", { name: "Guest & Stay" });
+    expect(screen.getByText("ngozi@example.com")).toBeInTheDocument();
+    expect(screen.getByText("+2348012345678")).toBeInTheDocument();
+    unmountFd();
+
+    // Department sees description + guest/room/block + resolution summary, never email/phone/rejection reason
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: complaint }));
+    render(
+      <StaffComplaintDetailPage
+        token="dept-jwt"
+        user={DEPT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    const deptDescription = await screen.findByRole("region", { name: "Complaint Description" });
+    const deptGuestStay = screen.getByRole("region", { name: "Guest & Stay" });
+    expectPrecedes(deptDescription, deptGuestStay);
+    expect(screen.getByText("Thermostat replaced and tested.")).toBeInTheDocument();
+    expect(screen.queryByText("ngozi@example.com")).not.toBeInTheDocument();
+    expect(screen.queryByText("+2348012345678")).not.toBeInTheDocument();
+    expect(screen.queryByText("Internal-only rejection text.")).not.toBeInTheDocument();
+  });
+
+  it("maintains logical DOM order (Header -> Description -> Primary Actions -> Activity History -> Secondary Controls) without CSS order classes", async () => {
+    // MANAGEMENT (SUBMITTED)
+    const submitted = buildComplaint({ status: "SUBMITTED" });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: submitted }));
+
+    const { unmount: unmountMgmt } = render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const subject = await screen.findByRole("heading", { level: 1, name: submitted.subject });
+    const description = screen.getByRole("region", { name: "Complaint Description" });
+    const approveBtn = screen.getByRole("button", { name: "Approve Complaint" });
+    const activityHeading = screen.getByText("Activity History");
+    const escalationRegion = screen.getByRole("region", { name: "Formal Escalation" });
+    const trackingRegion = screen.getByRole("region", { name: "Guest Tracking Token Controls" });
+
+    expectPrecedes(subject, description);
+    expectPrecedes(description, approveBtn);
+    expectPrecedes(approveBtn, activityHeading);
+    expectPrecedes(activityHeading, escalationRegion);
+    expectPrecedes(escalationRegion, trackingRegion);
+
+    // Verify grid layout classes and no CSS order-* overrides on layout slots
+    const gridContainer = description.closest(".grid");
+    expect(gridContainer).toHaveClass("grid-cols-1", "xl:grid-cols-12");
+    for (const slot of gridContainer.children) {
+      expect(slot.className).not.toMatch(/\border-/);
+    }
+    unmountMgmt();
+
+    // DEPARTMENT (ASSIGNED)
+    const assigned = buildComplaint({ status: "ASSIGNED", departmentKey: "FACILITY" });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: assigned }));
+
+    const { unmount: unmountDept } = render(
+      <StaffComplaintDetailPage
+        token="dept-jwt"
+        user={DEPT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const deptSubject = await screen.findByRole("heading", { level: 1, name: assigned.subject });
+    const deptDescription = screen.getByRole("region", { name: "Complaint Description" });
+    const startWorkBtn = screen.getByRole("button", { name: "Start Work" });
+    const deptActivity = screen.getByText("Activity History");
+
+    expectPrecedes(deptSubject, deptDescription);
+    expectPrecedes(deptDescription, startWorkBtn);
+    expectPrecedes(startWorkBtn, deptActivity);
+    expect(screen.queryByRole("region", { name: "Formal Escalation" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Guest Tracking Token Controls" })
+    ).not.toBeInTheDocument();
+    unmountDept();
+
+    // FRONT_DESK (SUBMITTED)
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: submitted }));
+
+    render(
+      <StaffComplaintDetailPage
+        token="fd-jwt"
+        user={FRONT_DESK_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const fdSubject = await screen.findByRole("heading", { level: 1, name: submitted.subject });
+    const fdDescription = screen.getByRole("region", { name: "Complaint Description" });
+    const fdNotice = screen.getByText("Front Desk View");
+    const fdActivity = screen.getByText("Activity History");
+    const fdAttention = screen.getByRole("region", { name: "Management Attention" });
+
+    expectPrecedes(fdSubject, fdDescription);
+    expectPrecedes(fdDescription, fdNotice);
+    expectPrecedes(fdNotice, fdActivity);
+    expectPrecedes(fdActivity, fdAttention);
+  });
+
+  it("updates CLOSED and REJECTED Management terminal copy to reference Messages instead of retired internal notes", async () => {
+    for (const status of ["CLOSED", "REJECTED"]) {
+      const complaint = buildComplaint({ status });
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: complaint }));
+
+      const { unmount } = render(
+        <StaffComplaintDetailPage
+          token="mgmt-jwt"
+          user={MGMT_USER}
+          complaintId="cmp-1"
+          onBack={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      );
+
+      const expectedTitle = status === "CLOSED" ? "Complaint Closed" : "Complaint Rejected";
+      expect(await screen.findByText(expectedTitle)).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          /Use Messages for internal staff conversation or guest email follow-up, or post a guest-visible tracking update in Activity History if needed\./i
+        )
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/add internal notes/i)).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+});

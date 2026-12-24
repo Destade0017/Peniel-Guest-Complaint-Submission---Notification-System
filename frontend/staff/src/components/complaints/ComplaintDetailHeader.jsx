@@ -2,6 +2,19 @@ import { StatusBadge } from "@shared/components/StatusBadge.jsx";
 import { Badge, Button } from "@shared/components/ui/index.js";
 import { formatDepartmentLabel } from "../../pages/StaffDashboardPage.jsx";
 
+function formatDateTime(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function ComplaintDetailHeader({ complaint, userRole, onBack }) {
   const isFullReadRole = userRole === "MANAGEMENT" || userRole === "FRONT_DESK";
   const isEscalated = Boolean(
@@ -9,6 +22,7 @@ export function ComplaintDetailHeader({ complaint, userRole, onBack }) {
   );
   const needsGuestUpdate = Boolean(isFullReadRole && complaint.awaitingGuestCommunication);
   const isAnonymised = Boolean(isFullReadRole && complaint.anonymisedAt);
+  const categoryDisplay = complaint.categoryLabel || complaint.category || "";
 
   return (
     <div className="space-y-4">
@@ -18,7 +32,7 @@ export function ComplaintDetailHeader({ complaint, userRole, onBack }) {
         </Button>
       </div>
 
-      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow-xs)] sm:p-6">
+      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-4 shadow-[var(--shadow-xs)] sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -47,14 +61,34 @@ export function ComplaintDetailHeader({ complaint, userRole, onBack }) {
               {complaint.subject}
             </h1>
 
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
-              {complaint.categoryLabel && <span>{complaint.categoryLabel}</span>}
-              {complaint.categoryLabel && <span aria-hidden="true">&middot;</span>}
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--text-secondary)]">
+              {categoryDisplay && (
+                <>
+                  <span>{categoryDisplay}</span>
+                  <span aria-hidden="true">&middot;</span>
+                </>
+              )}
               <span>
-                Department:{" "}
-                <strong className="font-medium text-[var(--text-primary)]">
-                  {formatDepartmentLabel(complaint.departmentKey)}
-                </strong>
+                {complaint.departmentKey ? (
+                  <>
+                    Department:{" "}
+                    <strong className="font-medium text-[var(--text-primary)]">
+                      {formatDepartmentLabel(complaint.departmentKey)}
+                    </strong>
+                  </>
+                ) : (
+                  <strong className="font-medium text-[var(--text-primary)]">Unassigned</strong>
+                )}
+              </span>
+              <span aria-hidden="true">&middot;</span>
+              <span>
+                Submitted{" "}
+                <time
+                  dateTime={complaint.createdAt || undefined}
+                  className="font-medium text-[var(--text-primary)] tabular-nums"
+                >
+                  {formatDateTime(complaint.createdAt)}
+                </time>
               </span>
             </div>
           </div>
