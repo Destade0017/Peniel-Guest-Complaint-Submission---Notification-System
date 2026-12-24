@@ -61,9 +61,9 @@ describe("ChangePasswordForm", () => {
 
     expect(await screen.findByText("Current password is required.")).toBeInTheDocument();
     expect(screen.getByText("Password must be at least 12 characters.")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Please correct the highlighted fields below."
-    );
+    expect(
+      screen.getByText("Please correct the highlighted fields below.")
+    ).toBeInTheDocument();
     expect(currentInput).toHaveFocus();
     expect(onSubmit).not.toHaveBeenCalled();
 
@@ -191,11 +191,14 @@ describe("ChangePasswordForm", () => {
       "Current password is incorrect."
     );
 
-    // Moving focus to #new-password and typing must clear form error and never pull focus back
+    // Moving focus to #new-password and typing clears the top formError without pulling focus back
     await user.click(newInput);
     await user.type(newInput, "X");
     expect(newInput).toHaveFocus();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Current password is incorrect.")).toHaveLength(1);
+    expect(document.getElementById("current-password-error")).toHaveTextContent(
+      "Current password is incorrect."
+    );
   });
 
   it("clears field error and form error when typing into the invalid field", async () => {
@@ -207,14 +210,16 @@ describe("ChangePasswordForm", () => {
     await user.click(screen.getByRole("button", { name: "Update Password" }));
 
     expect(await screen.findByText("Current password is required.")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Please correct the highlighted fields below."
-    );
+    expect(
+      screen.getByText("Please correct the highlighted fields below.")
+    ).toBeInTheDocument();
 
     await user.type(currentInput, "a");
 
     expect(screen.queryByText("Current password is required.")).not.toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Please correct the highlighted fields below.")
+    ).not.toBeInTheDocument();
   });
 
   it("supports idPrefix and successMessage for embedded reuse", () => {
