@@ -345,22 +345,19 @@ export default function StaffApp() {
         />
       )}
 
-      <div className={showStaffShell ? "lg:pl-60" : ""}>
+      <div className={showStaffShell ? "lg:pl-60" : "flex min-h-screen flex-col justify-center px-4 sm:px-6"}>
         <div
-          className={`mx-auto w-full px-4 py-8 sm:px-6 ${
-            showStaffShell ? "max-w-6xl lg:px-8 lg:py-8" : "max-w-xl sm:py-16"
+          className={`mx-auto w-full ${
+            showStaffShell ? "max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-8" : "max-w-lg py-10 sm:py-12"
           }`}
         >
         {!showStaffShell && (
-          <div className="mb-8 flex flex-col items-center text-center">
+          <div className="mb-6 flex flex-col items-center text-center">
             <BrandLogo size="lg" alt="Peniel Serviced Apartments" />
-            <p className="mt-5 text-[11px] font-semibold tracking-[0.16em] text-[var(--brand-brass-ink)] uppercase">
-              Peniel Serviced Apartments
-            </p>
-            <h1 className="mt-1.5 text-[24px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[28px]">
+            <h1 className="mt-2.5 text-[22px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[26px]">
               {isMandatoryPasswordGate ? "Account Security" : "Staff Portal"}
             </h1>
-            <p className="mt-1.5 text-[13px] text-[var(--text-secondary)]">
+            <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
               {isMandatoryPasswordGate
                 ? "Complete your password update to unlock operations access."
                 : "Operations & Guest Care Workspace"}
