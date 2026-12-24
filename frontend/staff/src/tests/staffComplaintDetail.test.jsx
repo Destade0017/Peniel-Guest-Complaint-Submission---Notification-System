@@ -125,6 +125,9 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(screen.getByText("Duplicate submission of existing ticket.")).toBeInTheDocument();
     expect(screen.getByText("Escalated")).toBeInTheDocument();
     expect(screen.getByText("Awaiting Guest Update")).toBeInTheDocument();
+    // Switch to Audit Trail tab to inspect Status & Assignment History
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("tab", { name: /Audit Trail/i }));
     expect(screen.getByText("Status History")).toBeInTheDocument();
     expect(screen.getByText("Assignment History")).toBeInTheDocument();
   });
@@ -173,7 +176,9 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(screen.queryByRole("button", { name: "Reject Complaint" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start Work" })).not.toBeInTheDocument();
 
-    // Post GUEST_VISIBLE update (no Visibility select; always GUEST_VISIBLE)
+    // Post GUEST_VISIBLE update (composer collapsed by default; no Visibility select; always GUEST_VISIBLE)
+    expect(screen.queryByLabelText(/Guest-Visible Tracking Update/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Post Guest Update" }));
     expect(screen.queryByLabelText("Visibility")).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Update Type"), "PROGRESS");
     await user.type(
@@ -185,6 +190,7 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(
       await screen.findByText("Front Desk spoke with guest and confirmed inspection time.")
     ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Guest-Visible Tracking Update/i)).not.toBeInTheDocument();
     expect(JSON.parse(fetchSpy.mock.calls[1][1].body)).toEqual({
       message: "Front Desk spoke with guest and confirmed inspection time.",
       kind: "PROGRESS",
@@ -232,8 +238,10 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(screen.queryByText("Should never appear")).not.toBeInTheDocument();
     expect(screen.queryByText("Escalated")).not.toBeInTheDocument();
     expect(screen.queryByText("Awaiting Guest Update")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Audit Trail/i })).not.toBeInTheDocument();
     expect(screen.queryByText("Status History")).not.toBeInTheDocument();
     expect(screen.queryByText("Assignment History")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Post Guest Update" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Visibility")).not.toBeInTheDocument();
 
     // Historical own-department note remains visible read-only
@@ -699,7 +707,7 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       />
     );
 
-    await screen.findByRole("button", { name: "Post Guest-Visible Update" });
+    await user.click(await screen.findByRole("button", { name: "Post Guest Update" }));
     expect(screen.queryByRole("button", { name: "Add Internal Note" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Visibility")).not.toBeInTheDocument();
     await user.type(
@@ -734,7 +742,7 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       />
     );
 
-    await screen.findByRole("button", { name: "Post Guest-Visible Update" });
+    await user.click(await screen.findByRole("button", { name: "Post Guest Update" }));
     expect(screen.queryByRole("button", { name: "Add Internal Note" })).not.toBeInTheDocument();
     await user.type(
       screen.getByLabelText(/Guest-Visible Tracking Update/i),
@@ -938,6 +946,7 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       />
     );
 
+    await user.click(await screen.findByRole("button", { name: "Post Guest Update" }));
     const textarea = await screen.findByLabelText(/Guest-Visible Tracking Update/i);
     await user.type(textarea, "Saved update before transient refetch failure.");
     await user.click(screen.getByRole("button", { name: "Post Guest-Visible Update" }));
@@ -946,7 +955,10 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       await screen.findByText("Saved, but could not refresh timeline.")
     ).toBeInTheDocument();
     expect(screen.queryByText("Action Could Not Be Completed")).not.toBeInTheDocument();
-    expect(textarea).toHaveValue("");
+    expect(screen.queryByLabelText(/Guest-Visible Tracking Update/i)).not.toBeInTheDocument();
+    // Reopen composer to confirm draft was cleared
+    await user.click(screen.getByRole("button", { name: "Post Guest Update" }));
+    expect(screen.getByLabelText(/Guest-Visible Tracking Update/i)).toHaveValue("");
     expect(postCount).toBe(1);
     expect(getCount).toBe(2);
 
@@ -1023,7 +1035,10 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(escalationRegion).toHaveTextContent("Front Desk Attention Requests (1)");
     expect(escalationRegion).toHaveTextContent("Guest asked for duty manager callback.");
 
-    // Composer is strictly guest-visible with no Visibility select
+    // Composer is collapsed by default; expand to verify it is strictly guest-visible with no Visibility select
+    const user = userEvent.setup();
+    expect(screen.queryByLabelText(/Guest-Visible Tracking Update/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Post Guest Update" }));
     expect(screen.queryByLabelText("Visibility")).not.toBeInTheDocument();
     expect(
       screen.getByText(
@@ -1309,5 +1324,347 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
       expect(screen.queryByText(/add internal notes/i)).not.toBeInTheDocument();
       unmount();
     }
+  });
+});
+
+describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renders Updates, Resolutions, and Audit Trail tabs with counts and switches views cleanly for Management", async () => {
+    const user = userEvent.setup();
+    const complaint = buildComplaint({
+      status: "IN_PROGRESS",
+      departmentKey: "FACILITY",
+      updates: [
+        {
+          id: "u-1",
+          authorRole: "FRONT_DESK",
+          authorLabel: "Front Desk",
+          visibility: "GUEST_VISIBLE",
+          kind: "PROGRESS",
+          message: "Technician dispatched to room.",
+          createdAt: "2026-12-16T09:00:00.000Z",
+        },
+        {
+          id: "u-2",
+          authorRole: "DEPARTMENT",
+          authorLabel: "Facility Department",
+          visibility: "INTERNAL",
+          kind: "NOTE",
+          message: "Legacy internal note remains read-only.",
+          createdAt: "2026-12-16T09:10:00.000Z",
+        },
+      ],
+      resolutions: [
+        {
+          id: "res-1",
+          summary: "Replaced valve and tested pressure.",
+          submittedByLabel: "Facility Department",
+          submittedAt: "2026-12-16T10:00:00.000Z",
+          status: "RETURNED",
+          reviewedByLabel: "Management Desk",
+          reviewNote: "Please confirm hot water temperature.",
+        },
+      ],
+      assignments: [
+        {
+          id: "a-1",
+          fromDepartmentKey: null,
+          toDepartmentKey: "FACILITY",
+          assignedByLabel: "Management Desk",
+          reason: "Initial routing",
+          assignedAt: "2026-12-16T08:15:00.000Z",
+          endedAt: null,
+        },
+      ],
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: complaint }));
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const tablist = await screen.findByRole("tablist", { name: "Activity history views" });
+    const updatesTab = within(tablist).getByRole("tab", { name: /Updates.*\(2\)/i });
+    const resolutionsTab = within(tablist).getByRole("tab", { name: /Resolutions.*\(1\)/i });
+    const auditTab = within(tablist).getByRole("tab", { name: /Audit Trail.*\(2\)/i });
+
+    // Updates tab is selected by default
+    expect(updatesTab).toHaveAttribute("aria-selected", "true");
+    expect(resolutionsTab).toHaveAttribute("aria-selected", "false");
+    expect(auditTab).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByText("Technician dispatched to room.")).toBeInTheDocument();
+    expect(screen.getByText("Legacy internal note remains read-only.")).toBeInTheDocument();
+    expect(screen.queryByText("Replaced valve and tested pressure.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Status History")).not.toBeInTheDocument();
+
+    // Switch to Resolutions
+    await user.click(resolutionsTab);
+    expect(resolutionsTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Replaced valve and tested pressure.")).toBeInTheDocument();
+    expect(screen.getByText("Please confirm hot water temperature.")).toBeInTheDocument();
+    expect(screen.queryByText("Technician dispatched to room.")).not.toBeInTheDocument();
+
+    // Switch to Audit Trail
+    await user.click(auditTab);
+    expect(auditTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Status History")).toBeInTheDocument();
+    expect(screen.getByText("Assignment History")).toBeInTheDocument();
+    expect(screen.getByText("Initial routing")).toBeInTheDocument();
+
+    // Switch back to Updates — no data lost
+    await user.click(updatesTab);
+    expect(screen.getByText("Technician dispatched to room.")).toBeInTheDocument();
+    expect(screen.getByText("Legacy internal note remains read-only.")).toBeInTheDocument();
+  });
+
+  it("supports keyboard navigation across Activity History tabs and accessible tabpanel linking", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ data: buildComplaint({ status: "IN_PROGRESS", departmentKey: "FACILITY" }) })
+    );
+
+    render(
+      <StaffComplaintDetailPage
+        token="fd-jwt"
+        user={FRONT_DESK_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const tablist = await screen.findByRole("tablist", { name: "Activity history views" });
+    const updatesTab = within(tablist).getByRole("tab", { name: /Updates/i });
+    const resolutionsTab = within(tablist).getByRole("tab", { name: /Resolutions/i });
+    const auditTab = within(tablist).getByRole("tab", { name: /Audit Trail/i });
+
+    expect(updatesTab).toHaveAttribute("tabindex", "0");
+    expect(resolutionsTab).toHaveAttribute("tabindex", "-1");
+    expect(auditTab).toHaveAttribute("tabindex", "-1");
+
+    updatesTab.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(resolutionsTab).toHaveFocus();
+    expect(resolutionsTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", resolutionsTab.id);
+
+    await user.keyboard("{End}");
+    expect(auditTab).toHaveFocus();
+    expect(auditTab).toHaveAttribute("aria-selected", "true");
+
+    await user.keyboard("{ArrowRight}");
+    expect(updatesTab).toHaveFocus();
+    expect(updatesTab).toHaveAttribute("aria-selected", "true");
+
+    await user.keyboard("{ArrowLeft}");
+    expect(auditTab).toHaveFocus();
+    expect(auditTab).toHaveAttribute("aria-selected", "true");
+
+    await user.keyboard("{Home}");
+    expect(updatesTab).toHaveFocus();
+    expect(updatesTab).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("shows only Updates and Resolutions tabs to DEPARTMENT even if unexpected audit data is present", async () => {
+    const user = userEvent.setup();
+    const contaminated = buildComplaint({
+      status: "IN_PROGRESS",
+      departmentKey: "FACILITY",
+      updates: [
+        {
+          id: "u-dept-hist",
+          authorRole: "DEPARTMENT",
+          authorLabel: "Facility Department",
+          visibility: "INTERNAL",
+          kind: "NOTE",
+          message: "Historical pipe inspection note.",
+          createdAt: "2026-12-16T09:00:00.000Z",
+        },
+      ],
+      resolutions: [
+        {
+          id: "res-1",
+          summary: "Checked valve assembly.",
+          submittedByLabel: "Facility Department",
+          submittedAt: "2026-12-16T09:30:00.000Z",
+          status: "PENDING",
+        },
+      ],
+      assignments: [
+        {
+          id: "a-secret",
+          fromDepartmentKey: "OPERATIONS",
+          toDepartmentKey: "FACILITY",
+          assignedByLabel: "Management Desk",
+          reason: "Should never be exposed to department",
+          assignedAt: "2026-12-16T08:15:00.000Z",
+          endedAt: null,
+        },
+      ],
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ data: contaminated })
+    );
+
+    render(
+      <StaffComplaintDetailPage
+        token="dept-jwt"
+        user={DEPT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const tablist = await screen.findByRole("tablist", { name: "Activity history views" });
+    expect(within(tablist).getAllByRole("tab")).toHaveLength(2);
+    expect(within(tablist).getByRole("tab", { name: /Updates.*\(1\)/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole("tab", { name: /Resolutions.*\(1\)/i })).toBeInTheDocument();
+    expect(within(tablist).queryByRole("tab", { name: /Audit Trail/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Post Guest Update" })).not.toBeInTheDocument();
+    expect(screen.getByText("Historical pipe inspection note.")).toBeInTheDocument();
+    expect(screen.getByText("Historical Internal Note")).toBeInTheDocument();
+    expect(screen.queryByText("Should never be exposed to department")).not.toBeInTheDocument();
+
+    await user.click(within(tablist).getByRole("tab", { name: /Resolutions/i }));
+    expect(screen.getByText("Checked valve assembly.")).toBeInTheDocument();
+  });
+
+  it("displays clear empty states across Updates, Resolutions, and Audit Trail", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({
+        data: buildComplaint({
+          status: "SUBMITTED",
+          updates: [],
+          resolutions: [],
+          statusHistory: [],
+          assignments: [],
+        }),
+      })
+    );
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(
+      await screen.findByText("No tracking updates or historical notes recorded yet.")
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /Resolutions.*\(0\)/i }));
+    expect(screen.getByText("No resolution proposals submitted yet.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /Audit Trail.*\(0\)/i }));
+    expect(
+      screen.getByText("No status transitions or department assignments recorded yet.")
+    ).toBeInTheDocument();
+  });
+
+  it("keeps Guest Update composer collapsed by default, validates length, preserves draft on 400, and switches to Updates after success", async () => {
+    const user = userEvent.setup();
+    const initial = buildComplaint({ status: "IN_PROGRESS", departmentKey: "FACILITY" });
+    const updated = buildComplaint({
+      status: "IN_PROGRESS",
+      departmentKey: "FACILITY",
+      updates: [
+        {
+          id: "u-new",
+          authorRole: "MANAGEMENT",
+          authorLabel: "Management Desk",
+          visibility: "GUEST_VISIBLE",
+          kind: "ACTION_TAKEN",
+          message: "Spare part installed and hot water restored.",
+          createdAt: "2026-12-16T11:00:00.000Z",
+        },
+      ],
+    });
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse({ data: initial }))
+      .mockResolvedValueOnce(
+        mockJsonResponse(
+          {
+            message: "Validation failed.",
+            errors: { message: "Update text rejected by server." },
+          },
+          400
+        )
+      )
+      .mockResolvedValueOnce(mockJsonResponse({ data: updated.updates[0] }, 201))
+      .mockResolvedValueOnce(mockJsonResponse({ data: updated }));
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const toggleBtn = await screen.findByRole("button", { name: "Post Guest Update" });
+    expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByLabelText(/Guest-Visible Tracking Update/i)).not.toBeInTheDocument();
+
+    // Switch to Resolutions before opening composer
+    await user.click(screen.getByRole("tab", { name: /Resolutions/i }));
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveTextContent("Cancel");
+    expect(toggleBtn).toHaveAttribute("aria-expanded", "true");
+
+    // Client-side < 5 char validation blocks POST
+    const textarea = screen.getByLabelText(/Guest-Visible Tracking Update/i);
+    await user.type(textarea, "Hey");
+    await user.click(screen.getByRole("button", { name: "Post Guest-Visible Update" }));
+    expect(
+      screen.getByText("Update message must be at least 5 characters.")
+    ).toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // Server 400 keeps composer open and preserves draft
+    await user.clear(textarea);
+    await user.selectOptions(screen.getByLabelText("Update Type"), "ACTION_TAKEN");
+    await user.type(textarea, "Spare part installed and hot water restored.");
+    await user.click(screen.getByRole("button", { name: "Post Guest-Visible Update" }));
+    expect(await screen.findByText("Update text rejected by server.")).toBeInTheDocument();
+    expect(textarea).toHaveValue("Spare part installed and hot water restored.");
+
+    // Successful submit closes composer and switches back to Updates tab
+    await user.click(screen.getByRole("button", { name: "Post Guest-Visible Update" }));
+    expect(
+      await screen.findByText("Spare part installed and hot water restored.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Updates.*\(1\)/i })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    expect(screen.queryByLabelText(/Guest-Visible Tracking Update/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Post Guest Update" })
+    ).toHaveAttribute("aria-expanded", "false");
   });
 });
