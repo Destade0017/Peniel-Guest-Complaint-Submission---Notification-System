@@ -1,14 +1,9 @@
 import { useRef, useState } from "react";
 import {
-  Alert,
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   ConfirmDialog,
+  Modal,
   Textarea,
 } from "@shared/components/ui/index.js";
 
@@ -53,6 +48,7 @@ export function ComplaintEscalationPanel({
   // Front Desk management-attention state
   const [attentionReason, setAttentionReason] = useState("");
   const [attentionLocalErrors, setAttentionLocalErrors] = useState({});
+  const [attentionModalOpen, setAttentionModalOpen] = useState(false);
   // Stable content-bound idempotency snapshot: { id, reason }
   const pendingAttentionRef = useRef(null);
 
@@ -128,7 +124,7 @@ export function ComplaintEscalationPanel({
         {isPendingAcknowledgement && (
           <div className="rounded-lg border border-[var(--semantic-error-border)] bg-[var(--semantic-error-bg)]/45 px-3 py-2.5 text-[13px] text-[var(--text-primary)] space-y-1">
             <p className="font-medium leading-snug">{complaint.escalationReason}</p>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="text-xs text-[var(--text-secondary)] tabular-nums">
               Escalated {formatDateTime(complaint.escalationRequestedAt)}
             </p>
           </div>
@@ -137,7 +133,7 @@ export function ComplaintEscalationPanel({
         {isAcknowledged && (
           <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-3 py-2.5 text-[13px] text-[var(--text-primary)] space-y-1">
             <p className="leading-snug">{complaint.escalationReason}</p>
-            <p className="text-xs text-[var(--text-tertiary)]">
+            <p className="text-xs text-[var(--text-tertiary)] tabular-nums">
               Escalated {formatDateTime(complaint.escalationRequestedAt)} &middot; Acknowledged{" "}
               {formatDateTime(complaint.escalationAcknowledgedAt)}
             </p>
@@ -148,7 +144,7 @@ export function ComplaintEscalationPanel({
           {!isPendingAcknowledgement ? (
             <Button
               type="button"
-              variant="primary"
+              variant="secondary"
               size="sm"
               disabled={isBusy}
               onClick={() => {
@@ -187,7 +183,7 @@ export function ComplaintEscalationPanel({
                     <span className="font-medium text-[var(--text-secondary)]">
                       {item.authorLabel || "Front Desk"}
                     </span>
-                    <span>{formatDateTime(item.createdAt)}</span>
+                    <span className="tabular-nums">{formatDateTime(item.createdAt)}</span>
                   </div>
                   <p className="mt-1">
                     {item.message.replace(/^\[Management Attention Request\]\s*/, "")}
@@ -244,7 +240,7 @@ export function ComplaintEscalationPanel({
 
   // ─── FRONT DESK: Request Management Attention (NOT Formal Escalation) ────
   async function handleAttentionSubmit(event) {
-    event.preventDefault();
+    event?.preventDefault?.();
     if (isBusy) return;
 
     const trimmed = attentionReason.trim();
@@ -276,97 +272,148 @@ export function ComplaintEscalationPanel({
     if (res?.ok) {
       setAttentionReason("");
       pendingAttentionRef.current = null;
+      setAttentionModalOpen(false);
+    } else if (!res?.hasFieldErrors) {
+      setAttentionModalOpen(false);
     }
   }
 
   return (
-    <section aria-label="Management Attention">
-      <Card>
-        <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle>Request Management Attention</CardTitle>
-              <CardDescription>
-                Flag this complaint for Management review. Requesting Management attention does not
-                formally escalate the complaint.
-              </CardDescription>
-            </div>
-            {isPendingAcknowledgement && <Badge tone="error">Formally Escalated</Badge>}
-          </div>
-        </CardHeader>
+    <section
+      aria-label="Management Attention"
+      className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+          Management Attention
+        </h2>
+        {isPendingAcknowledgement && <Badge tone="error">Formally Escalated</Badge>}
+        {isAcknowledged && <Badge tone="sage">Escalation Acknowledged</Badge>}
+      </div>
 
-        <CardContent className="pt-5 space-y-5">
-          {hasEscalation && (
-            <Alert
-              tone={isPendingAcknowledgement ? "warning" : "info"}
-              title={
-                isPendingAcknowledgement
-                  ? "Formal escalation active (Management-managed)"
-                  : "Previous formal escalation acknowledged"
+      {hasEscalation && (
+        <div
+          className={`rounded-lg border px-3 py-2.5 text-[13px] text-[var(--text-primary)] space-y-1 ${
+            isPendingAcknowledgement
+              ? "border-[var(--semantic-warning-border)] bg-[var(--semantic-warning-bg)]/50"
+              : "border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60"
+          }`}
+        >
+          <p className="text-xs font-semibold text-[var(--text-primary)]">
+            {isPendingAcknowledgement
+              ? "Formal escalation active (Management-managed)"
+              : "Previous formal escalation acknowledged"}
+          </p>
+          <p className="leading-snug">{complaint.escalationReason}</p>
+          <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+            Escalated {formatDateTime(complaint.escalationRequestedAt)}
+            {isAcknowledged
+              ? ` · Acknowledged ${formatDateTime(complaint.escalationAcknowledgedAt)}`
+              : ""}
+          </p>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={isBusy}
+          onClick={() => {
+            setAttentionLocalErrors({});
+            setAttentionModalOpen(true);
+          }}
+        >
+          Request Management Attention
+        </Button>
+      </div>
+
+      {attentionHistory.length > 0 && (
+        <div className="space-y-2 border-t border-[var(--border-hairline)] pt-3">
+          <h3 className="text-xs font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
+            Previous Attention Requests ({attentionHistory.length})
+          </h3>
+          <ol className="space-y-2">
+            {attentionHistory.map((item) => (
+              <li
+                key={item.id}
+                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3.5 py-2.5 text-[13px] text-[var(--text-primary)]"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                  <span className="font-medium text-[var(--text-secondary)]">
+                    {item.authorLabel || "Front Desk"}
+                  </span>
+                  <span className="tabular-nums">{formatDateTime(item.createdAt)}</span>
+                </div>
+                <p className="mt-1">
+                  {item.message.replace(/^\[Management Attention Request\]\s*/, "")}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      <Modal
+        open={attentionModalOpen}
+        onClose={
+          busyAction === "request-attention"
+            ? undefined
+            : () => {
+                setAttentionModalOpen(false);
+                setAttentionLocalErrors({});
               }
-            >
-              <p>{complaint.escalationReason}</p>
-              <p className="mt-1 text-xs opacity-90">
-                Escalated {formatDateTime(complaint.escalationRequestedAt)}
-                {isAcknowledged
-                  ? ` · Acknowledged ${formatDateTime(complaint.escalationAcknowledgedAt)}`
-                  : ""}
-              </p>
-            </Alert>
-          )}
-
-          {attentionHistory.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="text-xs font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
-                Previous Attention Requests ({attentionHistory.length})
-              </h3>
-              <ol className="space-y-2">
-                {attentionHistory.map((item) => (
-                  <li
-                    key={item.id}
-                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3.5 py-2.5 text-[13px] text-[var(--text-primary)]"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-                      <span className="font-medium text-[var(--text-secondary)]">
-                        {item.authorLabel || "Front Desk"}
-                      </span>
-                      <span>{formatDateTime(item.createdAt)}</span>
-                    </div>
-                    <p className="mt-1">{item.message.replace(/^\[Management Attention Request\]\s*/, "")}</p>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-
-          <form onSubmit={handleAttentionSubmit} noValidate className="space-y-4">
-            <Textarea
-              id="management-attention-reason"
-              label="Reason for Management Attention"
-              required
-              rows={3}
-              value={attentionReason}
-              disabled={isBusy}
-              hint="3 to 1500 characters. Sends an internal notification to Management only."
-              error={attentionLocalErrors.reason || escalationFieldErrors.reason}
-              placeholder="Explain why Management review is needed..."
-              onChange={(e) => {
-                setAttentionReason(e.target.value);
+        }
+        title="Request Management attention"
+        description="Flag this complaint for Management review. Requesting Management attention does not formally escalate the complaint."
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={busyAction === "request-attention"}
+              onClick={() => {
+                setAttentionModalOpen(false);
                 setAttentionLocalErrors({});
               }}
-            />
-
+            >
+              Cancel
+            </Button>
             <Button
               type="submit"
-              variant="secondary"
+              form="management-attention-form"
+              variant="primary"
               loading={busyAction === "request-attention"}
               disabled={isBusy}
             >
-              Request Management Attention
+              Send Request
             </Button>
-          </form>
-        </CardContent>
-      </Card>
+          </>
+        }
+      >
+        <form
+          id="management-attention-form"
+          onSubmit={handleAttentionSubmit}
+          noValidate
+          className="space-y-4"
+        >
+          <Textarea
+            id="management-attention-reason"
+            label="Reason for Management Attention"
+            required
+            rows={3}
+            value={attentionReason}
+            disabled={isBusy}
+            hint="3 to 1500 characters. Sends an internal notification to Management only."
+            error={attentionLocalErrors.reason || escalationFieldErrors.reason}
+            placeholder="Explain why Management review is needed..."
+            onChange={(e) => {
+              setAttentionReason(e.target.value);
+              setAttentionLocalErrors({});
+            }}
+          />
+        </form>
+      </Modal>
     </section>
   );
 }

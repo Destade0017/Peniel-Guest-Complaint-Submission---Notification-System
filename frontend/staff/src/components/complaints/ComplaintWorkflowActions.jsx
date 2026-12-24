@@ -50,6 +50,7 @@ export function ComplaintWorkflowActions({
   const [reassignDept, setReassignDept] = useState("");
   const [reassignReason, setReassignReason] = useState("");
   const [reassignErrors, setReassignErrors] = useState({});
+  const [reassignModalOpen, setReassignModalOpen] = useState(false);
 
   // Management — Reject
   const [rejectReason, setRejectReason] = useState("");
@@ -285,7 +286,7 @@ export function ComplaintWorkflowActions({
       );
 
       async function handleReassignSubmit(e) {
-        e.preventDefault();
+        e?.preventDefault?.();
         if (isBusy) return;
         const errs = {};
         if (!reassignDept) errs.departmentKey = "Select a different department.";
@@ -304,73 +305,124 @@ export function ComplaintWorkflowActions({
           reason: reassignReason.trim(),
         });
         if (res?.ok) {
+          setReassignModalOpen(false);
           setReassignDept("");
           setReassignReason("");
+        } else if (!res?.hasFieldErrors) {
+          setReassignModalOpen(false);
         }
       }
 
       return (
-        <Card>
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-            <CardTitle>Reassign Department</CardTitle>
-            <CardDescription>
-              Currently assigned to{" "}
-              <strong className="font-medium text-[var(--text-primary)]">
-                {formatDepartmentLabel(complaint.departmentKey)}
-              </strong>
-              . Reassigning transfers ownership and resets the status to Assigned.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-5">
-            <form onSubmit={handleReassignSubmit} noValidate className="space-y-4">
-              <div className="grid grid-cols-1 gap-4">
-                <Select
-                  id="reassign-department"
-                  label="New Department"
-                  required
-                  value={reassignDept}
-                  disabled={isBusy}
-                  error={reassignErrors.departmentKey || actionFieldErrors.departmentKey}
-                  onChange={(e) => {
-                    setReassignDept(e.target.value);
-                    setReassignErrors((prev) => ({ ...prev, departmentKey: undefined }));
+        <section
+          aria-label="Reassign Department"
+          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+                Reassign Department
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Assigned to{" "}
+                <strong className="font-medium text-[var(--text-primary)]">
+                  {formatDepartmentLabel(complaint.departmentKey)}
+                </strong>
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => {
+                setReassignErrors({});
+                setReassignModalOpen(true);
+              }}
+            >
+              Reassign Complaint
+            </Button>
+          </div>
+
+          <Modal
+            open={reassignModalOpen}
+            onClose={
+              busyAction === "reassign"
+                ? undefined
+                : () => {
+                    setReassignModalOpen(false);
+                    setReassignErrors({});
+                  }
+            }
+            title="Reassign complaint"
+            description={`Currently assigned to ${formatDepartmentLabel(complaint.departmentKey)}. Reassigning transfers ownership and resets the status to Assigned.`}
+            footer={
+              <>
+                <Button
+                  variant="secondary"
+                  disabled={busyAction === "reassign"}
+                  onClick={() => {
+                    setReassignModalOpen(false);
+                    setReassignErrors({});
                   }}
                 >
-                  <option value="">Select department...</option>
-                  {targetOptions.map((d) => (
-                    <option key={d.value} value={d.value}>
-                      {d.label}
-                    </option>
-                  ))}
-                </Select>
-
-                <Textarea
-                  id="reassign-reason"
-                  label="Reassignment Reason"
-                  required
-                  rows={2}
-                  value={reassignReason}
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  form="reassign-complaint-form"
+                  variant="primary"
+                  loading={busyAction === "reassign"}
                   disabled={isBusy}
-                  error={reassignErrors.reason || actionFieldErrors.reason}
-                  placeholder="Explain why ownership is being transferred..."
-                  onChange={(e) => {
-                    setReassignReason(e.target.value);
-                    setReassignErrors((prev) => ({ ...prev, reason: undefined }));
-                  }}
-                />
-              </div>
-
-              <Button
-                type="submit"
-                variant="amber"
-                loading={busyAction === "reassign"}
+                >
+                  Confirm Reassignment
+                </Button>
+              </>
+            }
+          >
+            <form
+              id="reassign-complaint-form"
+              onSubmit={handleReassignSubmit}
+              noValidate
+              className="space-y-4"
+            >
+              <Select
+                id="reassign-department"
+                label="New Department"
+                required
+                value={reassignDept}
                 disabled={isBusy}
+                error={reassignErrors.departmentKey || actionFieldErrors.departmentKey}
+                onChange={(e) => {
+                  setReassignDept(e.target.value);
+                  setReassignErrors((prev) => ({ ...prev, departmentKey: undefined }));
+                }}
               >
-                Reassign Complaint
-              </Button>
+                <option value="">Select department...</option>
+                {targetOptions.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </Select>
+
+              <Textarea
+                id="reassign-reason"
+                label="Reassignment Reason"
+                required
+                rows={3}
+                value={reassignReason}
+                disabled={isBusy}
+                error={reassignErrors.reason || actionFieldErrors.reason}
+                placeholder="Explain why ownership is being transferred..."
+                onChange={(e) => {
+                  setReassignReason(e.target.value);
+                  setReassignErrors((prev) => ({ ...prev, reason: undefined }));
+                }}
+              />
             </form>
-          </CardContent>
-        </Card>
+          </Modal>
+        </section>
       );
     }
 

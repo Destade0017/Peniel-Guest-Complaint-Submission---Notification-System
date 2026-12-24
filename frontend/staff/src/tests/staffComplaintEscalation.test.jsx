@@ -238,10 +238,8 @@ describe("Phase 9C-4C-2 — Formal Escalation & Front Desk Management Attention"
     );
 
     const section = await screen.findByRole("region", { name: "Management Attention" });
-    // Clear distinction from formal escalation
-    expect(section).toHaveTextContent(
-      /Requesting Management attention does not formally escalate the complaint/i
-    );
+    // Compact by default: reason textarea hidden until user opens dialog
+    expect(screen.queryByLabelText(/Reason for Management Attention/i)).not.toBeInTheDocument();
     // Front Desk cannot formally escalate or acknowledge
     expect(
       screen.queryByRole("button", { name: /Escalate Complaint|Formally Escalate/i })
@@ -251,18 +249,40 @@ describe("Phase 9C-4C-2 — Formal Escalation & Front Desk Management Attention"
     ).not.toBeInTheDocument();
     expect(within(section).queryByText("sola@example.com")).not.toBeInTheDocument();
 
-    const reasonInput = within(section).getByLabelText(/Reason for Management Attention/i);
-    const submitBtn = within(section).getByRole("button", { name: "Request Management Attention" });
+    const triggerBtn = within(section).getByRole("button", {
+      name: "Request Management Attention",
+    });
 
-    // 1. Ambiguous network failure -> preserves draft
-    await user.type(reasonInput, "Guest called front desk requesting manager call.");
-    await user.click(submitBtn);
+    // Open dialog & verify explicit distinction from formal escalation + short validation
+    await user.click(triggerBtn);
+    const dlg0 = await screen.findByRole("dialog");
+    expect(dlg0).toHaveTextContent(
+      /Requesting Management attention does not formally escalate the complaint/i
+    );
+    await user.click(within(dlg0).getByRole("button", { name: "Send Request" }));
+    expect(
+      within(dlg0).getByText("Attention request reason must be at least 3 characters.")
+    ).toBeInTheDocument();
+    expect(attempt).toBe(0);
+
+    // 1. Ambiguous network failure -> closes modal, preserves draft
+    await user.type(
+      within(dlg0).getByLabelText(/Reason for Management Attention/i),
+      "Guest called front desk requesting manager call."
+    );
+    await user.click(within(dlg0).getByRole("button", { name: "Send Request" }));
     expect(await screen.findByText(/We could not reach the server/i)).toBeInTheDocument();
-    expect(reasonInput).toHaveValue("Guest called front desk requesting manager call.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    // 2. Identical retry -> reuses EXACT same clientRequestId and prevents duplicate clicks while pending
-    await user.click(submitBtn);
-    await user.click(submitBtn);
+    // 2. Reopen preserves draft; identical retry reuses EXACT same clientRequestId and prevents duplicate clicks
+    await user.click(triggerBtn);
+    const dlg1 = await screen.findByRole("dialog");
+    expect(within(dlg1).getByLabelText(/Reason for Management Attention/i)).toHaveValue(
+      "Guest called front desk requesting manager call."
+    );
+    const sendBtn1 = within(dlg1).getByRole("button", { name: "Send Request" });
+    await user.click(sendBtn1);
+    await user.click(sendBtn1);
     expect(attempt).toBe(2);
     expect(seenPayloads[1].clientRequestId).toBe(seenPayloads[0].clientRequestId);
     expect(seenPayloads[1].reason).toBe("Guest called front desk requesting manager call.");
@@ -271,21 +291,26 @@ describe("Phase 9C-4C-2 — Formal Escalation & Front Desk Management Attention"
       mockJsonResponse({ data: afterAttention, notificationId: "n-1", duplicate: false }, 201)
     );
     expect(await screen.findByText("Management attention requested.")).toBeInTheDocument();
-    expect(reasonInput).toHaveValue("");
-    expect(
-      within(section).getByText("Previous Attention Requests (1)")
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(within(section).getByText("Previous Attention Requests (1)")).toBeInTheDocument();
 
-    // 3. New intentional request gets a new clientRequestId -> fails 503
-    await user.type(reasonInput, "Second distinct follow-up for duty manager.");
-    await user.click(submitBtn);
+    // 3. New intentional request has cleared draft & gets a new clientRequestId -> fails 503
+    await user.click(triggerBtn);
+    const dlg2 = await screen.findByRole("dialog");
+    const reasonInput2 = within(dlg2).getByLabelText(/Reason for Management Attention/i);
+    expect(reasonInput2).toHaveValue("");
+    await user.type(reasonInput2, "Second distinct follow-up for duty manager.");
+    await user.click(within(dlg2).getByRole("button", { name: "Send Request" }));
     expect(await screen.findByText("Gateway error")).toBeInTheDocument();
     expect(seenPayloads[2].clientRequestId).not.toBe(seenPayloads[0].clientRequestId);
 
     // 4. Editing reason after 503 generates another distinct clientRequestId -> succeeds with duplicate: true
-    await user.clear(reasonInput);
-    await user.type(reasonInput, "Edited follow-up reason for duty manager.");
-    await user.click(submitBtn);
+    await user.click(triggerBtn);
+    const dlg3 = await screen.findByRole("dialog");
+    const reasonInput3 = within(dlg3).getByLabelText(/Reason for Management Attention/i);
+    await user.clear(reasonInput3);
+    await user.type(reasonInput3, "Edited follow-up reason for duty manager.");
+    await user.click(within(dlg3).getByRole("button", { name: "Send Request" }));
     expect(
       await screen.findByText("Management attention request was already recorded.")
     ).toBeInTheDocument();

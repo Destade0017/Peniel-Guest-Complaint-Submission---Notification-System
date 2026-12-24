@@ -150,6 +150,23 @@ describe("Phase 9C-4C-3A — Guest Tracking Token Controls", () => {
 
     const section = await screen.findByRole("region", { name: "Guest Tracking Token Controls" });
 
+    // Compact by default: action buttons hidden until explicit disclosure
+    const manageBtn = within(section).getByRole("button", { name: "Manage Access" });
+    expect(manageBtn).toHaveAttribute("aria-expanded", "false");
+    expect(
+      within(section).queryByRole("button", { name: "Regenerate Tracking Link" })
+    ).not.toBeInTheDocument();
+    expect(
+      within(section).queryByRole("button", { name: "Revoke Tracking Link" })
+    ).not.toBeInTheDocument();
+
+    // Expand controls via disclosure toggle
+    await user.click(manageBtn);
+    expect(within(section).getByRole("button", { name: "Hide Controls" })).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    );
+
     // 1. Regenerate with confirmation
     await user.click(within(section).getByRole("button", { name: "Regenerate Tracking Link" }));
     const regenDialog = await screen.findByRole("dialog");
@@ -164,6 +181,11 @@ describe("Phase 9C-4C-3A — Guest Tracking Token Controls", () => {
     expect(regenInit.method).toBe("POST");
     expect(regenInit.body).toBeUndefined();
     expect(String(fetchSpy.mock.calls[2][0])).toContain("/api/v1/staff/complaints/cmp-1");
+
+    // Collapsing controls keeps the one-time regenerated tracking link box visible
+    await user.click(within(section).getByRole("button", { name: "Hide Controls" }));
+    expect(within(section).getByText(regeneratedUrl)).toBeInTheDocument();
+    await user.click(within(section).getByRole("button", { name: "Manage Access" }));
 
     // Copy link works
     await user.click(within(section).getByRole("button", { name: "Copy Tracking Link" }));
@@ -187,6 +209,10 @@ describe("Phase 9C-4C-3A — Guest Tracking Token Controls", () => {
 
     expect(await screen.findByText("Guest tracking link revoked.")).toBeInTheDocument();
     expect(within(section).queryByText(regeneratedUrl)).not.toBeInTheDocument();
+    expect(within(section).getByText("Guest tracking access revoked")).toBeInTheDocument();
+
+    // Collapsing controls keeps the revoked warning visible
+    await user.click(within(section).getByRole("button", { name: "Hide Controls" }));
     expect(within(section).getByText("Guest tracking access revoked")).toBeInTheDocument();
 
     const [revokeUrl, revokeInit] = fetchSpy.mock.calls[3];
@@ -235,7 +261,8 @@ describe("Phase 9C-4C-3A — Guest Tracking Token Controls", () => {
     }
   });
 
-  it("shows terminal 30-day policy notice on CLOSED complaints and disables controls on anonymised complaints", async () => {
+  it("shows terminal 30-day policy notice on CLOSED complaints when expanded and disables controls on anonymised complaints", async () => {
+    const user = userEvent.setup();
     const closed = buildComplaint({ status: "CLOSED" });
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: closed }));
 
@@ -249,12 +276,17 @@ describe("Phase 9C-4C-3A — Guest Tracking Token Controls", () => {
       />
     );
 
+    const closedSection = await screen.findByRole("region", {
+      name: "Guest Tracking Token Controls",
+    });
+    expect(screen.queryByText("Terminal complaint tracking policy")).not.toBeInTheDocument();
+    await user.click(within(closedSection).getByRole("button", { name: "Manage Access" }));
     expect(await screen.findByText("Terminal complaint tracking policy")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Regenerate Tracking Link" })).toBeInTheDocument();
 
     unmount();
 
-    // Anonymised complaint: both controls hidden
+    // Anonymised complaint: disclosure toggle and both controls hidden
     vi.restoreAllMocks();
     const anonymised = buildComplaint({
       status: "CLOSED",
@@ -278,6 +310,7 @@ describe("Phase 9C-4C-3A — Guest Tracking Token Controls", () => {
     );
 
     expect(await screen.findByText("Tracking controls unavailable")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Manage Access" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Revoke Tracking Link" })).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Regenerate Tracking Link" })
@@ -321,6 +354,9 @@ describe("Phase 9C-4C-3A — Guest Tracking Token Controls", () => {
         onLogout={onLogout}
       />
     );
+
+    // Expand tracking controls first
+    await user.click(await screen.findByRole("button", { name: "Manage Access" }));
 
     // 1. Duplicate confirm clicks prevented while pending; resolves with 409 conflict
     await user.click(await screen.findByRole("button", { name: "Revoke Tracking Link" }));
@@ -389,6 +425,7 @@ describe("Phase 9C-4C-3A — Guest Tracking Token Controls", () => {
     );
 
     await screen.findByText("Complaint A");
+    await user.click(screen.getByRole("button", { name: "Manage Access" }));
     await user.click(screen.getByRole("button", { name: "Regenerate Tracking Link" }));
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm Regeneration" })

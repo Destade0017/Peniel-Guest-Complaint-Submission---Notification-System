@@ -325,12 +325,28 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
       note: "Please inspect today.",
     });
 
-    // Reassign
-    await user.selectOptions(screen.getByLabelText(/New Department/i), "OPERATIONS");
-    await user.type(screen.getByLabelText(/Reassignment Reason/i), "Escalated to Operations.");
-    await user.click(screen.getByRole("button", { name: "Reassign Complaint" }));
+    // Reassign (compact by default; form opens in modal)
+    const reassignSection = await screen.findByRole("region", { name: "Reassign Department" });
+    expect(screen.queryByLabelText(/New Department/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Reassignment Reason/i)).not.toBeInTheDocument();
+    await user.click(within(reassignSection).getByRole("button", { name: "Reassign Complaint" }));
+    const reassignDialog = await screen.findByRole("dialog");
+
+    // Empty submit blocked client-side inside modal
+    await user.click(within(reassignDialog).getByRole("button", { name: "Confirm Reassignment" }));
+    expect(within(reassignDialog).getByText("Select a different department.")).toBeInTheDocument();
+    expect(within(reassignDialog).getByText("Reassignment reason is required.")).toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+    await user.selectOptions(within(reassignDialog).getByLabelText(/New Department/i), "OPERATIONS");
+    await user.type(
+      within(reassignDialog).getByLabelText(/Reassignment Reason/i),
+      "Escalated to Operations."
+    );
+    await user.click(within(reassignDialog).getByRole("button", { name: "Confirm Reassignment" }));
 
     expect(await screen.findByText("Complaint reassigned to new department.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(String(fetchSpy.mock.calls[2][0])).toContain("/api/v1/staff/complaints/cmp-1/reassign");
     expect(JSON.parse(fetchSpy.mock.calls[2][1].body)).toEqual({
       departmentKey: "OPERATIONS",
@@ -619,11 +635,15 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(await screen.findByRole("button", { name: "Reassign Complaint" })).toBeInTheDocument();
 
     // Duplicate submission prevented while mutation is pending
-    await user.selectOptions(screen.getByLabelText(/New Department/i), "OPERATIONS");
-    await user.type(screen.getByLabelText(/Reassignment Reason/i), "Handing off");
-    const reassignBtn = screen.getByRole("button", { name: "Reassign Complaint" });
-    await user.click(reassignBtn);
-    await user.click(reassignBtn);
+    await user.click(screen.getByRole("button", { name: "Reassign Complaint" }));
+    const reassignDlg = await screen.findByRole("dialog");
+    await user.selectOptions(within(reassignDlg).getByLabelText(/New Department/i), "OPERATIONS");
+    await user.type(within(reassignDlg).getByLabelText(/Reassignment Reason/i), "Handing off");
+    const confirmReassignBtn = within(reassignDlg).getByRole("button", {
+      name: "Confirm Reassignment",
+    });
+    await user.click(confirmReassignBtn);
+    await user.click(confirmReassignBtn);
     expect(fetchSpy).toHaveBeenCalledTimes(6);
 
     // Resolve pending with 401 -> invokes centralized onLogout

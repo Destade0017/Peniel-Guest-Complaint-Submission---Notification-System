@@ -259,7 +259,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   const hasSecondaryControls = user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK";
 
   return (
-    <div className="space-y-6 pb-20">
+    <div className="space-y-6 pb-24">
       <ComplaintDetailHeader complaint={complaint} userRole={user?.role} onBack={onBack} />
 
       {actionSuccess && (
