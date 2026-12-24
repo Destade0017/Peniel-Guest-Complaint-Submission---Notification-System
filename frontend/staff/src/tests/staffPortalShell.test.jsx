@@ -128,8 +128,7 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
         activeSection="complaints"
         onNavigateComplaints={noop}
         onNavigateFeedback={noop}
-        onNavigateChangePassword={noop}
-        onNavigateGuestPortal={noop}
+        onNavigateSettings={noop}
         onLogout={noop}
       />
     );
@@ -154,8 +153,7 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
         activeSection="feedback"
         onNavigateComplaints={noop}
         onNavigateFeedback={noop}
-        onNavigateChangePassword={noop}
-        onNavigateGuestPortal={noop}
+        onNavigateSettings={noop}
         onLogout={noop}
       />
     );
@@ -172,8 +170,7 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
         activeSection="complaints"
         onNavigateComplaints={noop}
         onNavigateFeedback={noop}
-        onNavigateChangePassword={noop}
-        onNavigateGuestPortal={noop}
+        onNavigateSettings={noop}
         onLogout={noop}
       />
     );
@@ -183,9 +180,9 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     expect(within(nav).queryByRole("button", { name: /Notifications/i })).not.toBeInTheDocument();
   });
 
-  it("opens the account menu with display name, role, Change Password and Sign Out, and closes on Escape", async () => {
+  it("opens the account menu with display name, role, Settings and Sign Out, supports keyboard navigation and outside-click dismissal", async () => {
     const user = userEvent.setup();
-    const onNavigateChangePassword = vi.fn();
+    const onNavigateSettings = vi.fn();
     const onLogout = vi.fn();
 
     render(
@@ -194,8 +191,7 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
         activeSection="complaints"
         onNavigateComplaints={vi.fn()}
         onNavigateFeedback={vi.fn()}
-        onNavigateChangePassword={onNavigateChangePassword}
-        onNavigateGuestPortal={vi.fn()}
+        onNavigateSettings={onNavigateSettings}
         onLogout={onLogout}
       />
     );
@@ -210,21 +206,83 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     expect(within(menu).getByText("Management Desk")).toBeInTheDocument();
     expect(within(menu).getByText("management@peniel.example")).toBeInTheDocument();
     expect(within(trigger).getByText("Management")).toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Change Password" })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
+    expect(within(menu).queryByRole("menuitem", { name: "Change Password" })).not.toBeInTheDocument();
     expect(within(menu).getByRole("menuitem", { name: "Sign Out" })).toBeInTheDocument();
+    expect(menu.className).not.toContain("glass-surface");
+    expect(menu.className).toContain("bg-[var(--bg-elevated)]");
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu", { name: /Account menu/i })).not.toBeInTheDocument();
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(trigger).toHaveFocus();
 
+    // Keyboard open with ArrowDown + ArrowUp/ArrowDown wrap
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Settings" })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Sign Out" })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Settings" })).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(screen.getByRole("menuitem", { name: "Sign Out" })).toHaveFocus();
+
+    // Outside click dismisses menu
+    await user.click(document.body);
+    expect(screen.queryByRole("menu", { name: /Account menu/i })).not.toBeInTheDocument();
+
     await user.click(trigger);
-    await user.click(screen.getByRole("menuitem", { name: "Change Password" }));
-    expect(onNavigateChangePassword).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("menuitem", { name: "Settings" }));
+    expect(onNavigateSettings).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu", { name: /Account menu/i })).not.toBeInTheDocument();
 
     await user.click(trigger);
     await user.click(screen.getByRole("menuitem", { name: "Sign Out" }));
     expect(onLogout).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu", { name: /Account menu/i })).not.toBeInTheDocument();
+  });
+
+  it("displays formatted department label for DEPARTMENT accounts in sidebar trigger, popover, and mobile Drawer", async () => {
+    const user = userEvent.setup();
+    render(
+      <StaffPortalHeader
+        user={DEPT_USER}
+        activeSection="complaints"
+        onNavigateComplaints={vi.fn()}
+        onNavigateFeedback={vi.fn()}
+        onNavigateSettings={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const trigger = screen.getByRole("button", { name: /Facility Department/i });
+    expect(within(trigger).getByText("Department")).toBeInTheDocument();
+    expect(within(trigger).getByText("Facility")).toBeInTheDocument();
+
+    await user.click(trigger);
+    const menu = screen.getByRole("menu", { name: /Account menu/i });
+    expect(within(menu).getByText("Department: Facility")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("button", { name: "Open navigation menu" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Department: Facility")).toBeInTheDocument();
+  });
+
+  it("navigates to /settings when selecting Settings from the desktop profile menu in App", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("peniel_staff_token", "valid-jwt");
+    window.history.replaceState({}, "", "/");
+    createStaffFetchMock(MGMT_USER);
+
+    render(<App />);
+    await screen.findByRole("navigation", { name: "Staff portal navigation" });
+
+    await user.click(screen.getByRole("button", { name: /Management Desk/i }));
+    await user.click(screen.getByRole("menuitem", { name: "Settings" }));
+
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/settings");
   });
 
   it("switches active navigation state cleanly between Complaints and Feedback in App", async () => {
@@ -350,9 +408,10 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     expect(screen.queryByRole("button", { name: /Guest Portal/i })).not.toBeInTheDocument();
   });
 
-  it("Phase 3B: opens the responsive modal navigation drawer, traps/restores focus on Escape, locks body scroll, and closes on navigation", async () => {
+  it("Phase 3B: opens the responsive modal navigation drawer, exposes Settings and Sign Out, traps/restores focus on Escape, locks body scroll, and closes on navigation", async () => {
     const user = userEvent.setup();
     const onNavigateFeedback = vi.fn();
+    const onNavigateSettings = vi.fn();
     const onLogout = vi.fn();
 
     render(
@@ -363,7 +422,7 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
         onNavigateFeedback={onNavigateFeedback}
         onNavigateAccounts={vi.fn()}
         onNavigateNotifications={vi.fn()}
-        onNavigateChangePassword={vi.fn()}
+        onNavigateSettings={onNavigateSettings}
         onLogout={onLogout}
       />
     );
@@ -388,6 +447,8 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     );
     expect(within(mobileNav).getByRole("button", { name: "Accounts" })).toBeInTheDocument();
     expect(within(mobileNav).getByRole("button", { name: "Notifications" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Settings" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Change Password" })).not.toBeInTheDocument();
 
     // Escape closes drawer, restores body scroll and returns focus to menu trigger
     await user.keyboard("{Escape}");
@@ -402,6 +463,18 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     });
     await user.click(within(mobileNav2).getByRole("button", { name: "Feedback" }));
     expect(onNavigateFeedback).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Re-open and select Settings -> invokes callback and closes drawer
+    await user.click(menuTrigger);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Settings" }));
+    expect(onNavigateSettings).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Re-open and select Sign Out -> invokes callback and closes drawer
+    await user.click(menuTrigger);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign Out" }));
+    expect(onLogout).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

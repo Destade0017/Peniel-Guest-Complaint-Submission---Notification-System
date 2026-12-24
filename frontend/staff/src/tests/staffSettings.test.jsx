@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../StaffApp.jsx";
 import { StaffSettingsPage } from "../pages/StaffSettingsPage.jsx";
@@ -314,15 +314,62 @@ describe("Phase 2 — Staff Settings Page & /settings Route", () => {
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
 
-    // Open Change Password from existing sidebar account menu and cancel back to /settings
-    await user.click(screen.getByRole("button", { name: /Management Desk/i }));
-    await user.click(screen.getByRole("menuitem", { name: "Change Password" }));
+    // Navigate from /settings to /change-password and cancel back to /settings
+    await act(async () => {
+      window.history.pushState({}, "", "/change-password");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
     expect(await screen.findByRole("heading", { name: "Change Password" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/change-password");
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/settings");
+  });
+
+  it("reaches /settings from both desktop profile menu and mobile Drawer in App", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem("peniel_staff_token", "valid-jwt");
+    window.history.replaceState({}, "", "/");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) {
+        return mockJsonResponse({ data: MGMT_USER });
+      }
+      if (url.includes("/api/v1/staff/complaints")) {
+        return mockJsonResponse({
+          data: [],
+          pagination: { page: 1, pageSize: 20, total: 0, totalPages: 0 },
+        });
+      }
+      return mockJsonResponse({ data: {} });
+    });
+
+    render(<App />);
+    await screen.findByRole("navigation", { name: "Staff portal navigation" });
+
+    // Desktop profile menu -> /settings
+    await user.click(screen.getByRole("button", { name: /Management Desk/i }));
+    await user.click(screen.getByRole("menuitem", { name: "Settings" }));
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/settings");
+
+    // Navigate away, then mobile Drawer -> /settings closes Drawer
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Staff portal navigation" })).getByRole(
+        "button",
+        { name: "Complaints" }
+      )
+    );
+    await waitFor(() => expect(window.location.pathname).toBe("/"));
+
+    await user.click(screen.getByRole("button", { name: "Open navigation menu" }));
+    const drawer = screen.getByRole("dialog");
+    await user.click(within(drawer).getByRole("button", { name: "Settings" }));
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/settings");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("blocks /settings when mustChangePassword is true (mandatory gate preserved)", async () => {
@@ -346,5 +393,7 @@ describe("Phase 2 — Staff Settings Page & /settings Route", () => {
     expect(
       screen.queryByRole("navigation", { name: "Staff portal navigation" })
     ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Front Desk/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open navigation menu" })).not.toBeInTheDocument();
   });
 });

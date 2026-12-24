@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../StaffApp.jsx";
 import { StaffChangePasswordPage } from "../pages/StaffChangePasswordPage.jsx";
@@ -276,8 +276,10 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
 
     await screen.findByRole("navigation", { name: "Staff portal navigation" });
 
-    await user.click(screen.getByRole("button", { name: /New Front Desk/i }));
-    await user.click(screen.getByRole("menuitem", { name: "Change Password" }));
+    await act(async () => {
+      window.history.pushState({}, "", "/change-password");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
 
     expect(
       await screen.findByRole("heading", { name: "Change Password" })
@@ -347,9 +349,11 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
     render(<App />);
     await screen.findByRole("navigation", { name: "Staff portal navigation" });
 
-    // Open Change Password from account menu
-    await user.click(screen.getByRole("button", { name: /New Front Desk/i }));
-    await user.click(screen.getByRole("menuitem", { name: "Change Password" }));
+    // Navigate to /change-password preserving /feedback as return path
+    await act(async () => {
+      window.history.pushState({}, "", "/change-password");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
     await screen.findByRole("heading", { name: "Change Password" });
 
     await user.type(screen.getByLabelText(/Current Password/i), "OldPassword2026!");
@@ -440,9 +444,11 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
     render(<App />);
     await screen.findByRole("navigation", { name: "Staff portal navigation" });
 
-    // Start from /feedback -> go to Change Password
-    await user.click(screen.getByRole("button", { name: /New Front Desk/i }));
-    await user.click(screen.getByRole("menuitem", { name: "Change Password" }));
+    // Start from /feedback -> navigate to /change-password
+    await act(async () => {
+      window.history.pushState({}, "", "/change-password");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
     await screen.findByRole("heading", { name: "Change Password" });
 
     await user.type(screen.getByLabelText(/Current Password/i), "OldPassword2026!");

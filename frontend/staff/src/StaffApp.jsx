@@ -324,12 +324,11 @@ export default function StaffApp() {
               ? "account"
               : "complaints";
 
-  function handleNavigateChangePassword() {
+  useEffect(() => {
     if (isSafeStaffReturnPath(route.path)) {
       previousStaffPathRef.current = route.path;
     }
-    navigate("/change-password");
-  }
+  }, [route.path]);
 
   return (
     <div className="min-h-screen bg-[var(--bg-staff-canvas)] text-[var(--text-primary)]">
@@ -341,7 +340,7 @@ export default function StaffApp() {
           onNavigateFeedback={() => navigate("/feedback")}
           onNavigateAccounts={() => navigate("/accounts")}
           onNavigateNotifications={() => navigate("/notifications")}
-          onNavigateChangePassword={handleNavigateChangePassword}
+          onNavigateSettings={() => navigate("/settings")}
           onLogout={() => handleStaffLogout()}
         />
       )}

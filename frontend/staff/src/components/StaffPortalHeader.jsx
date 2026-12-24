@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge, BrandLogo, Drawer } from "@shared/index.js";
+import { formatDepartmentLabel } from "../pages/StaffDashboardPage.jsx";
 
 const ROLE_DISPLAY = Object.freeze({
   MANAGEMENT: { label: "Management", tone: "amber" },
@@ -52,15 +53,23 @@ export function StaffPortalHeader({
   onNavigateFeedback,
   onNavigateAccounts,
   onNavigateNotifications,
-  onNavigateChangePassword,
+  onNavigateSettings,
   onLogout,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuRef = useRef(null);
   const menuTriggerRef = useRef(null);
+  const settingsItemRef = useRef(null);
+  const signOutItemRef = useRef(null);
+  const pendingMenuFocusIndexRef = useRef(null);
 
   const isManagement = user?.role === "MANAGEMENT";
+  const departmentLabel =
+    user?.role === "DEPARTMENT" && user?.departmentKey
+      ? formatDepartmentLabel(user.departmentKey)
+      : "";
+  const isSettingsActive = activeSection === "settings";
   const roleMeta = ROLE_DISPLAY[user?.role] || {
     label: user?.role || "Staff",
     tone: "neutral",
@@ -81,10 +90,19 @@ export function StaffPortalHeader({
   useEffect(() => {
     if (!menuOpen) return undefined;
 
+    if (pendingMenuFocusIndexRef.current !== null) {
+      const targetIndex = pendingMenuFocusIndexRef.current;
+      pendingMenuFocusIndexRef.current = null;
+      const items = [settingsItemRef.current, signOutItemRef.current].filter(Boolean);
+      items[targetIndex]?.focus();
+    }
+
     function handleKeyDown(event) {
       if (event.key === "Escape") {
         setMenuOpen(false);
         menuTriggerRef.current?.focus();
+      } else if (event.key === "Tab") {
+        setMenuOpen(false);
       }
     }
 
@@ -101,6 +119,50 @@ export function StaffPortalHeader({
       document.removeEventListener("mousedown", handlePointerDown);
     };
   }, [menuOpen]);
+
+  function handleMenuTriggerKeyDown(event) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (menuOpen) {
+        settingsItemRef.current?.focus();
+      } else {
+        pendingMenuFocusIndexRef.current = 0;
+        setMenuOpen(true);
+      }
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      if (menuOpen) {
+        signOutItemRef.current?.focus();
+      } else {
+        pendingMenuFocusIndexRef.current = 1;
+        setMenuOpen(true);
+      }
+    }
+  }
+
+  function handleMenuKeyDown(event) {
+    const items = [settingsItemRef.current, signOutItemRef.current].filter(Boolean);
+    if (items.length === 0) return;
+
+    const currentIndex = items.indexOf(document.activeElement);
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      const nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % items.length;
+      items[nextIndex]?.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      const prevIndex =
+        currentIndex === -1 ? items.length - 1 : (currentIndex - 1 + items.length) % items.length;
+      items[prevIndex]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    }
+  }
 
   function handleDrawerNavigate(callback) {
     setDrawerOpen(false);
@@ -161,17 +223,24 @@ export function StaffPortalHeader({
             type="button"
             aria-haspopup="menu"
             aria-expanded={menuOpen}
+            aria-controls={menuOpen ? "staff-account-menu" : undefined}
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="flex w-full items-center justify-between gap-2 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-left shadow-[var(--shadow-xs)] hover:bg-[var(--bg-subtle)]/70 cursor-pointer transition-[background-color] duration-[var(--duration-fast)]"
+            onKeyDown={handleMenuTriggerKeyDown}
+            className="flex w-full items-center justify-between gap-2 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-left shadow-[var(--shadow-xs)] hover:bg-[var(--bg-subtle)]/70 focus-visible:outline-2 cursor-pointer transition-[background-color] duration-[var(--duration-fast)]"
           >
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
                 {user?.displayName || user?.email}
               </p>
-              <div className="mt-1 flex items-center gap-1.5">
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <Badge tone={roleMeta.tone} dot={false}>
                   {roleMeta.label}
                 </Badge>
+                {departmentLabel && (
+                  <span className="truncate text-[11px] font-medium text-[var(--text-tertiary)]">
+                    {departmentLabel}
+                  </span>
+                )}
               </div>
             </div>
             <svg
@@ -190,40 +259,55 @@ export function StaffPortalHeader({
 
           {menuOpen && (
             <div
+              id="staff-account-menu"
               role="menu"
               aria-label="Account menu"
-              className="absolute bottom-full left-3 right-3 mb-2 z-40 rounded-xl glass-surface animate-peniel-fade py-1.5"
+              onKeyDown={handleMenuKeyDown}
+              className="absolute bottom-full left-3 right-3 mb-2 z-40 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-lg)] animate-peniel-fade py-1.5"
             >
               <div className="border-b border-[var(--border-hairline)] px-3.5 py-2.5">
                 <p className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
                   {user?.displayName}
                 </p>
                 <p className="truncate text-xs text-[var(--text-tertiary)]">{user?.email}</p>
+                {departmentLabel && (
+                  <p className="mt-0.5 truncate text-[11px] font-medium text-[var(--text-secondary)]">
+                    Department: {departmentLabel}
+                  </p>
+                )}
               </div>
 
               <div className="py-1">
                 <button
+                  ref={settingsItemRef}
                   type="button"
                   role="menuitem"
+                  aria-current={isSettingsActive ? "page" : undefined}
                   onClick={() => {
                     setMenuOpen(false);
-                    onNavigateChangePassword?.();
+                    onNavigateSettings?.();
                   }}
-                  className="flex w-full items-center px-3.5 py-2 text-left text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  className={[
+                    "flex w-full items-center px-3.5 py-2 text-left text-[13px] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] cursor-pointer",
+                    isSettingsActive
+                      ? "bg-[var(--bg-sidebar-selected)] font-semibold text-[var(--brand-pine)]"
+                      : "font-medium text-[var(--text-primary)]",
+                  ].join(" ")}
                 >
-                  Change Password
+                  Settings
                 </button>
               </div>
 
               <div className="border-t border-[var(--border-hairline)] pt-1">
                 <button
+                  ref={signOutItemRef}
                   type="button"
                   role="menuitem"
                   onClick={() => {
                     setMenuOpen(false);
                     onLogout?.();
                   }}
-                  className="flex w-full items-center px-3.5 py-2 text-left text-[13px] font-medium text-[var(--semantic-error-text)] hover:bg-[var(--semantic-error-bg)]/60 cursor-pointer"
+                  className="flex w-full items-center px-3.5 py-2 text-left text-[13px] font-medium text-[var(--semantic-error-text)] hover:bg-[var(--semantic-error-bg)]/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] cursor-pointer"
                 >
                   Sign Out
                 </button>
@@ -319,6 +403,11 @@ export function StaffPortalHeader({
                 {user?.email && (
                   <p className="truncate text-xs text-[var(--text-tertiary)]">{user.email}</p>
                 )}
+                {departmentLabel && (
+                  <p className="mt-0.5 truncate text-[11px] font-medium text-[var(--text-secondary)]">
+                    Department: {departmentLabel}
+                  </p>
+                )}
               </div>
               <Badge tone={roleMeta.tone} dot={false}>
                 {roleMeta.label}
@@ -357,15 +446,21 @@ export function StaffPortalHeader({
           <div className="space-y-1 border-t border-[var(--border-hairline)] pt-4">
             <button
               type="button"
-              onClick={() => handleDrawerNavigate(onNavigateChangePassword)}
-              className="flex min-h-10 w-full items-center rounded-[10px] px-3 py-2 text-left text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              aria-current={isSettingsActive ? "page" : undefined}
+              onClick={() => handleDrawerNavigate(onNavigateSettings)}
+              className={[
+                "flex min-h-10 w-full items-center rounded-[10px] px-3 py-2 text-left text-[13px] focus-visible:outline-2 cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)]",
+                isSettingsActive
+                  ? "bg-[var(--bg-sidebar-selected)] font-semibold text-[var(--brand-pine)] ring-1 ring-[var(--brand-pine-border)]/80"
+                  : "font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]",
+              ].join(" ")}
             >
-              Change Password
+              Settings
             </button>
             <button
               type="button"
               onClick={() => handleDrawerNavigate(onLogout)}
-              className="flex min-h-10 w-full items-center rounded-[10px] px-3 py-2 text-left text-[13px] font-medium text-[var(--semantic-error-text)] hover:bg-[var(--semantic-error-bg)]/60 cursor-pointer"
+              className="flex min-h-10 w-full items-center rounded-[10px] px-3 py-2 text-left text-[13px] font-medium text-[var(--semantic-error-text)] hover:bg-[var(--semantic-error-bg)]/60 focus-visible:outline-2 cursor-pointer"
             >
               Sign Out
             </button>

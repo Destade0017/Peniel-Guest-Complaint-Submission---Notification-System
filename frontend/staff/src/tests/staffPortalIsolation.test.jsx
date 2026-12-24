@@ -86,14 +86,17 @@ describe("Phase 10B-4 — Independent Staff Portal Isolation, Routing & Security
     // Open desktop account menu -> verify no Guest Portal link
     await user.click(screen.getByRole("button", { name: /Peniel Management/i }));
     const accountMenu = screen.getByRole("menu", { name: "Account menu" });
-    expect(within(accountMenu).getByRole("menuitem", { name: "Change Password" })).toBeInTheDocument();
+    expect(within(accountMenu).getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
+    expect(within(accountMenu).queryByRole("menuitem", { name: "Change Password" })).not.toBeInTheDocument();
     expect(within(accountMenu).getByRole("menuitem", { name: "Sign Out" })).toBeInTheDocument();
     expect(within(accountMenu).queryByText(/Guest Portal/i)).not.toBeInTheDocument();
 
-    // Open mobile menu -> verify no Guest Portal link
+    // Open mobile menu -> verify Settings replaces Change Password and no Guest Portal link
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Open navigation menu" }));
     const mobilePanel = document.getElementById("staff-mobile-menu");
+    expect(within(mobilePanel).getByRole("button", { name: "Settings" })).toBeInTheDocument();
+    expect(within(mobilePanel).queryByRole("button", { name: "Change Password" })).not.toBeInTheDocument();
     expect(within(mobilePanel).queryByText(/Guest Portal/i)).not.toBeInTheDocument();
   });
 
