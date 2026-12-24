@@ -369,15 +369,15 @@ export function ComplaintTimelinePanel({
                           {res.status}
                         </Badge>
                       </div>
-                      <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                      <span className="text-xs text-[var(--text-tertiary)] tabular-nums">
                         {formatDateTime(res.submittedAt)}
                       </span>
                     </div>
-                    <p className="text-[14px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap">
+                    <p className="text-[14px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words">
                       {res.summary}
                     </p>
                     {res.reviewNote && (
-                      <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+                      <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-secondary)] break-words">
                         <strong className="font-semibold text-[var(--text-primary)]">
                           {res.reviewedByLabel || "Management"}:
                         </strong>{" "}
@@ -435,7 +435,9 @@ export function ComplaintTimelinePanel({
                             By {entry.changedByLabel || entry.changedByRole}
                           </p>
                           {entry.note && (
-                            <p className="text-[13px] text-[var(--text-primary)]">{entry.note}</p>
+                            <p className="text-[13px] text-[var(--text-primary)] break-words">
+                              {entry.note}
+                            </p>
                           )}
                         </li>
                       ))}
@@ -473,7 +475,9 @@ export function ComplaintTimelinePanel({
                             {formatDateTime(a.assignedAt)}
                           </p>
                           {a.reason && (
-                            <p className="text-[13px] text-[var(--text-primary)]">{a.reason}</p>
+                            <p className="text-[13px] text-[var(--text-primary)] break-words">
+                              {a.reason}
+                            </p>
                           )}
                         </li>
                       ))}

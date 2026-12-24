@@ -258,7 +258,7 @@ export function ComplaintGuestCommunicationPanel({
 
             <Button
               type="submit"
-              variant="amber"
+              variant="primary"
               loading={busyAction === "send-guest-comm"}
               disabled={isBusy}
             >

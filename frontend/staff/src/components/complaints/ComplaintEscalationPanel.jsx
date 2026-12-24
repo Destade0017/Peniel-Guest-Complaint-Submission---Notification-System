@@ -123,7 +123,7 @@ export function ComplaintEscalationPanel({
 
         {isPendingAcknowledgement && (
           <div className="rounded-lg border border-[var(--semantic-error-border)] bg-[var(--semantic-error-bg)]/45 px-3 py-2.5 text-[13px] text-[var(--text-primary)] space-y-1">
-            <p className="font-medium leading-snug">{complaint.escalationReason}</p>
+            <p className="font-medium leading-snug break-words">{complaint.escalationReason}</p>
             <p className="text-xs text-[var(--text-secondary)] tabular-nums">
               Escalated {formatDateTime(complaint.escalationRequestedAt)}
             </p>
@@ -132,7 +132,7 @@ export function ComplaintEscalationPanel({
 
         {isAcknowledged && (
           <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-3 py-2.5 text-[13px] text-[var(--text-primary)] space-y-1">
-            <p className="leading-snug">{complaint.escalationReason}</p>
+            <p className="leading-snug break-words">{complaint.escalationReason}</p>
             <p className="text-xs text-[var(--text-tertiary)] tabular-nums">
               Escalated {formatDateTime(complaint.escalationRequestedAt)} &middot; Acknowledged{" "}
               {formatDateTime(complaint.escalationAcknowledgedAt)}
@@ -170,7 +170,7 @@ export function ComplaintEscalationPanel({
 
         {attentionHistory.length > 0 && (
           <div className="space-y-2 border-t border-[var(--border-hairline)] pt-3">
-            <h3 className="text-xs font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
+            <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
               Front Desk Attention Requests ({attentionHistory.length})
             </h3>
             <ol className="space-y-2">
@@ -179,13 +179,13 @@ export function ComplaintEscalationPanel({
                   key={item.id}
                   className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3.5 py-2.5 text-[13px] text-[var(--text-primary)]"
                 >
-                  <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-tertiary)]">
                     <span className="font-medium text-[var(--text-secondary)]">
                       {item.authorLabel || "Front Desk"}
                     </span>
                     <span className="tabular-nums">{formatDateTime(item.createdAt)}</span>
                   </div>
-                  <p className="mt-1">
+                  <p className="mt-1 break-words">
                     {item.message.replace(/^\[Management Attention Request\]\s*/, "")}
                   </p>
                 </li>
@@ -304,7 +304,7 @@ export function ComplaintEscalationPanel({
               ? "Formal escalation active (Management-managed)"
               : "Previous formal escalation acknowledged"}
           </p>
-          <p className="leading-snug">{complaint.escalationReason}</p>
+          <p className="leading-snug break-words">{complaint.escalationReason}</p>
           <p className="text-xs text-[var(--text-secondary)] tabular-nums">
             Escalated {formatDateTime(complaint.escalationRequestedAt)}
             {isAcknowledged
@@ -331,7 +331,7 @@ export function ComplaintEscalationPanel({
 
       {attentionHistory.length > 0 && (
         <div className="space-y-2 border-t border-[var(--border-hairline)] pt-3">
-          <h3 className="text-xs font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
+          <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
             Previous Attention Requests ({attentionHistory.length})
           </h3>
           <ol className="space-y-2">
@@ -340,13 +340,13 @@ export function ComplaintEscalationPanel({
                 key={item.id}
                 className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3.5 py-2.5 text-[13px] text-[var(--text-primary)]"
               >
-                <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-tertiary)]">
                   <span className="font-medium text-[var(--text-secondary)]">
                     {item.authorLabel || "Front Desk"}
                   </span>
                   <span className="tabular-nums">{formatDateTime(item.createdAt)}</span>
                 </div>
-                <p className="mt-1">
+                <p className="mt-1 break-words">
                   {item.message.replace(/^\[Management Attention Request\]\s*/, "")}
                 </p>
               </li>

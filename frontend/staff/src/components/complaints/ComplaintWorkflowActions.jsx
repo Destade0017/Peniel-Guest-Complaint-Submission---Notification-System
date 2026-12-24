@@ -459,10 +459,10 @@ export function ComplaintWorkflowActions({
       }
 
       return (
-        <Card>
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
+        <Card className="rounded-xl">
+          <CardHeader className="border-b border-[var(--border-hairline)] pb-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Review Proposed Resolution</CardTitle>
+              <CardTitle className="text-[15px]">Review Proposed Resolution</CardTitle>
               <Badge tone="warning">Pending Management Review</Badge>
             </div>
             <CardDescription>
@@ -471,13 +471,13 @@ export function ComplaintWorkflowActions({
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="pt-5 space-y-4">
+          <CardContent className="pt-4 space-y-4">
             {pendingResolution && (
               <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 p-4 space-y-1.5">
-                <p className="text-xs font-medium text-[var(--text-muted)]">
+                <p className="text-xs font-medium text-[var(--text-tertiary)]">
                   Submitted by {pendingResolution.submittedByLabel || "Assigned Department"}
                 </p>
-                <p className="text-[14px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap">
+                <p className="text-[14px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words">
                   {pendingResolution.summary}
                 </p>
               </div>
@@ -500,7 +500,7 @@ export function ComplaintWorkflowActions({
 
             <div className="flex flex-wrap items-center gap-3">
               <Button
-                variant="amber"
+                variant="primary"
                 loading={busyAction === "approve"}
                 disabled={isBusy}
                 onClick={() => setApproveConfirmOpen(true)}
@@ -525,7 +525,7 @@ export function ComplaintWorkflowActions({
             title="Approve resolution and close complaint?"
             description="Closing a complaint is permanent and cannot be reopened. The approved resolution will be recorded on the complaint."
             confirmLabel="Approve & Close"
-            confirmVariant="amber"
+            confirmVariant="primary"
             loading={busyAction === "approve"}
           />
         </Card>
@@ -556,14 +556,14 @@ export function ComplaintWorkflowActions({
       }
 
       return (
-        <Card>
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-            <CardTitle>Close Historical Legacy Resolved Complaint</CardTitle>
+        <Card className="rounded-xl">
+          <CardHeader className="border-b border-[var(--border-hairline)] pb-3.5">
+            <CardTitle className="text-[15px]">Close Historical Legacy Resolved Complaint</CardTitle>
             <CardDescription>
               Verified pre-v2 resolved record with no v2 assignments or resolution proposals.
             </CardDescription>
           </CardHeader>
-          <CardContent className="pt-5 space-y-4">
+          <CardContent className="pt-4 space-y-4">
             <Textarea
               id="legacy-close-note"
               label="Closure Note (Optional)"
@@ -575,7 +575,7 @@ export function ComplaintWorkflowActions({
               onChange={(e) => setLegacyCloseNote(e.target.value)}
             />
             <Button
-              variant="amber"
+              variant="primary"
               loading={busyAction === "legacy-close"}
               disabled={isBusy}
               onClick={() => setLegacyCloseConfirmOpen(true)}
@@ -591,7 +591,7 @@ export function ComplaintWorkflowActions({
             title="Close historical resolved complaint?"
             description="This permanently moves the historical RESOLVED complaint to CLOSED and cannot be undone."
             confirmLabel="Confirm Closure"
-            confirmVariant="amber"
+            confirmVariant="primary"
             loading={busyAction === "legacy-close"}
           />
         </Card>
@@ -611,24 +611,28 @@ export function ComplaintWorkflowActions({
   if (userRole === "DEPARTMENT") {
     if (status === "ASSIGNED") {
       return (
-        <Card>
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-            <CardTitle>Department Action</CardTitle>
-            <CardDescription>
+        <section
+          aria-label="Department Action"
+          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3"
+        >
+          <div>
+            <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+              Department Action
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
               Acknowledge assignment and begin working on this complaint.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-5">
-            <Button
-              variant="amber"
-              loading={busyAction === "start-work"}
-              disabled={isBusy}
-              onClick={() => onStartWork()}
-            >
-              Start Work
-            </Button>
-          </CardContent>
-        </Card>
+            </p>
+          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            loading={busyAction === "start-work"}
+            disabled={isBusy}
+            onClick={() => onStartWork()}
+          >
+            Start Work
+          </Button>
+        </section>
       );
     }
 
@@ -657,15 +661,15 @@ export function ComplaintWorkflowActions({
       }
 
       return (
-        <Card>
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-            <CardTitle>Submit Proposed Resolution</CardTitle>
+        <Card className="rounded-xl">
+          <CardHeader className="border-b border-[var(--border-hairline)] pb-3.5">
+            <CardTitle className="text-[15px]">Submit Proposed Resolution</CardTitle>
             <CardDescription>
               Describe the actions taken to resolve the issue. Management will review before closing
               the complaint.
             </CardDescription>
           </CardHeader>
-          <CardContent className="pt-5">
+          <CardContent className="pt-4">
             <form onSubmit={handleResolutionSubmit} noValidate className="space-y-4">
               <Textarea
                 id="department-resolution-summary"
@@ -688,7 +692,7 @@ export function ComplaintWorkflowActions({
               />
               <Button
                 type="submit"
-                variant="amber"
+                variant="primary"
                 loading={busyAction === "submit-resolution"}
                 disabled={isBusy}
               >
@@ -718,10 +722,16 @@ export function ComplaintWorkflowActions({
 
   // ─── FRONT DESK ──────────────────────────────────────────────────────────
   return (
-    <Alert tone="info" title="Front Desk View">
-      Management oversees assignment, rejection, and closure decisions. You can post guest-visible
-      tracking updates below, request Management attention, or use Messages for internal staff
-      conversation and guest email.
-    </Alert>
+    <section
+      aria-label="Front Desk View"
+      className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-1"
+    >
+      <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">Front Desk View</h2>
+      <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+        Management oversees assignment, rejection, and closure decisions. You can post guest-visible
+        tracking updates below, request Management attention, or use Messages for internal staff
+        conversation and guest email.
+      </p>
+    </section>
   );
 }

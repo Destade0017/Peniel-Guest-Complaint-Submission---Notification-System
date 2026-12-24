@@ -36,7 +36,7 @@ export function ComplaintDetailHeader({ complaint, userRole, onBack }) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs font-semibold tracking-tight text-[var(--text-primary)]">
+              <span className="inline-flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
                 {complaint.reference}
               </span>
               <StatusBadge status={complaint.status} />
@@ -57,7 +57,7 @@ export function ComplaintDetailHeader({ complaint, userRole, onBack }) {
               )}
             </div>
 
-            <h1 className="text-xl font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-2xl">
+            <h1 className="text-xl font-semibold tracking-[-0.02em] text-[var(--text-primary)] break-words sm:text-2xl">
               {complaint.subject}
             </h1>
 

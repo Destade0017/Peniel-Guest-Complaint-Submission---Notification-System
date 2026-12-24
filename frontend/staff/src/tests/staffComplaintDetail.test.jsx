@@ -1668,3 +1668,98 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     ).toHaveAttribute("aria-expanded", "false");
   });
 });
+
+describe("Phase S4H-6D — Visual Polish & Button Hierarchy Consistency", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renders a compact neutral Front Desk View section preserving permission context without an alert banner", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ data: buildComplaint({ status: "SUBMITTED" }) })
+    );
+
+    render(
+      <StaffComplaintDetailPage
+        token="fd-jwt"
+        user={FRONT_DESK_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const viewSection = await screen.findByRole("region", { name: "Front Desk View" });
+    expect(viewSection).toHaveTextContent("Front Desk View");
+    expect(viewSection).toHaveTextContent(
+      /Management oversees assignment, rejection, and closure decisions\. You can post guest-visible tracking updates below, request Management attention, or use Messages for internal staff conversation and guest email\./i
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve Complaint" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start Work" })).not.toBeInTheDocument();
+  });
+
+  it("uses Peniel Pine primary button hierarchy across Management and Department workflow CTAs", async () => {
+    const scenarios = [
+      {
+        user: MGMT_USER,
+        token: "mgmt-jwt",
+        complaint: buildComplaint({
+          status: "RESOLUTION_SUBMITTED",
+          departmentKey: "FACILITY",
+          resolutions: [
+            {
+              id: "res-1",
+              summary: "Repaired heater element.",
+              submittedByLabel: "Facility Department",
+              submittedAt: "2026-12-16T10:00:00.000Z",
+              status: "PENDING",
+            },
+          ],
+        }),
+        buttonName: "Approve & Close Complaint",
+      },
+      {
+        user: MGMT_USER,
+        token: "mgmt-jwt",
+        complaint: buildComplaint({ status: "RESOLVED", assignments: [], resolutions: [] }),
+        buttonName: "Close Legacy Complaint",
+      },
+      {
+        user: DEPT_USER,
+        token: "dept-jwt",
+        complaint: buildComplaint({ status: "ASSIGNED", departmentKey: "FACILITY" }),
+        buttonName: "Start Work",
+      },
+      {
+        user: DEPT_USER,
+        token: "dept-jwt",
+        complaint: buildComplaint({ status: "IN_PROGRESS", departmentKey: "FACILITY" }),
+        buttonName: "Submit Resolution for Review",
+      },
+    ];
+
+    for (const { user, token, complaint, buttonName } of scenarios) {
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: complaint }));
+
+      const { unmount } = render(
+        <StaffComplaintDetailPage
+          token={token}
+          user={user}
+          complaintId="cmp-1"
+          onBack={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      );
+
+      const cta = await screen.findByRole("button", { name: buttonName });
+      expect(cta).toHaveClass("bg-[var(--brand-pine)]");
+      expect(cta).not.toHaveClass("bg-[var(--brand-brass-ink)]");
+      unmount();
+    }
+  });
+});

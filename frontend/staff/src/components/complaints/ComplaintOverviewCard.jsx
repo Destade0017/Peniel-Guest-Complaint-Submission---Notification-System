@@ -136,10 +136,10 @@ export function ComplaintOverviewCard({ complaint, userRole }) {
 
         {complaint.resolutionSummary && (
           <div className="space-y-1.5">
-            <h3 className="text-xs font-semibold tracking-[0.06em] text-[var(--semantic-success-text)] uppercase">
+            <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[var(--semantic-success-text)] uppercase">
               Approved Resolution Summary
             </h3>
-            <div className="rounded-xl border border-[var(--semantic-success-border)] bg-[var(--semantic-success-bg)]/60 p-4 text-[14px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap">
+            <div className="rounded-xl border border-[var(--semantic-success-border)] bg-[var(--semantic-success-bg)]/60 p-4 text-[14px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words">
               {complaint.resolutionSummary}
             </div>
           </div>
