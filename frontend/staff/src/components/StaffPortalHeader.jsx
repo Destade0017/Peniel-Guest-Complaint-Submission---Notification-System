@@ -39,6 +39,21 @@ function NavIcon({ kind }) {
       </svg>
     );
   }
+  if (kind === "settings") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} className="h-4 w-4 shrink-0">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M16.17 12.06a1.35 1.35 0 0 0 .27 1.49l.05.05a1.64 1.64 0 0 1-2.32 2.32l-.05-.05a1.35 1.35 0 0 0-1.49-.27 1.35 1.35 0 0 0-.82 1.24v.14a1.64 1.64 0 1 1-3.28 0v-.07a1.35 1.35 0 0 0-.88-1.24 1.35 1.35 0 0 0-1.49.27l-.05.05a1.64 1.64 0 0 1-2.32-2.32l.05-.05a1.35 1.35 0 0 0 .27-1.49 1.35 1.35 0 0 0-1.24-.82H3.7a1.64 1.64 0 1 1 0-3.28h.07a1.35 1.35 0 0 0 1.24-.88 1.35 1.35 0 0 0-.27-1.49l-.05-.05a1.64 1.64 0 0 1 2.32-2.32l.05.05a1.35 1.35 0 0 0 1.49.27h.06a1.35 1.35 0 0 0 .82-1.24V3.7a1.64 1.64 0 1 1 3.28 0v.07a1.35 1.35 0 0 0 .82 1.24 1.35 1.35 0 0 0 1.49-.27l.05-.05a1.64 1.64 0 0 1 2.32 2.32l-.05.05a1.35 1.35 0 0 0-.27 1.49v.06a1.35 1.35 0 0 0 1.24.82h.14a1.64 1.64 0 1 1 0 3.28h-.07a1.35 1.35 0 0 0-1.24.82Z" />
+      </svg>
+    );
+  }
+  if (kind === "signout") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} className="h-4 w-4 shrink-0">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 16.5H5.25A1.75 1.75 0 0 1 3.5 14.75v-9.5A1.75 1.75 0 0 1 5.25 3.5H7.5M13 13.25 16.25 10 13 6.75M16.25 10H7.5" />
+      </svg>
+    );
+  }
   return (
     <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} className="h-4 w-4 shrink-0">
       <path strokeLinecap="round" strokeLinejoin="round" d="M10 3.25a4.5 4.5 0 0 0-4.5 4.5v2.45c0 .7-.26 1.38-.73 1.9l-.77.85h12l-.77-.85a2.85 2.85 0 0 1-.73-1.9V7.75a4.5 4.5 0 0 0-4.5-4.5Zm-1.75 12.25a1.75 1.75 0 0 0 3.5 0" />
@@ -288,13 +303,14 @@ export function StaffPortalHeader({
                     onNavigateSettings?.();
                   }}
                   className={[
-                    "flex w-full items-center px-3.5 py-2 text-left text-[13px] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] cursor-pointer",
+                    "flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[13px] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)]",
                     isSettingsActive
                       ? "bg-[var(--bg-sidebar-selected)] font-semibold text-[var(--brand-pine)]"
                       : "font-medium text-[var(--text-primary)]",
                   ].join(" ")}
                 >
-                  Settings
+                  <NavIcon kind="settings" />
+                  <span>Settings</span>
                 </button>
               </div>
 
@@ -307,9 +323,10 @@ export function StaffPortalHeader({
                     setMenuOpen(false);
                     onLogout?.();
                   }}
-                  className="flex w-full items-center px-3.5 py-2 text-left text-[13px] font-medium text-[var(--semantic-error-text)] hover:bg-[var(--semantic-error-bg)]/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[13px] font-medium text-[var(--semantic-error-text)] hover:bg-[var(--semantic-error-bg)]/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)]"
                 >
-                  Sign Out
+                  <NavIcon kind="signout" />
+                  <span>Sign Out</span>
                 </button>
               </div>
             </div>
@@ -449,20 +466,22 @@ export function StaffPortalHeader({
               aria-current={isSettingsActive ? "page" : undefined}
               onClick={() => handleDrawerNavigate(onNavigateSettings)}
               className={[
-                "flex min-h-10 w-full items-center rounded-[10px] px-3 py-2 text-left text-[13px] focus-visible:outline-2 cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)]",
+                "flex min-h-10 w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13px] focus-visible:outline-2 cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)]",
                 isSettingsActive
                   ? "bg-[var(--bg-sidebar-selected)] font-semibold text-[var(--brand-pine)] ring-1 ring-[var(--brand-pine-border)]/80"
                   : "font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]",
               ].join(" ")}
             >
-              Settings
+              <NavIcon kind="settings" />
+              <span>Settings</span>
             </button>
             <button
               type="button"
               onClick={() => handleDrawerNavigate(onLogout)}
-              className="flex min-h-10 w-full items-center rounded-[10px] px-3 py-2 text-left text-[13px] font-medium text-[var(--semantic-error-text)] hover:bg-[var(--semantic-error-bg)]/60 focus-visible:outline-2 cursor-pointer"
+              className="flex min-h-10 w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13px] font-medium text-[var(--semantic-error-text)] hover:bg-[var(--semantic-error-bg)]/60 focus-visible:outline-2 cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)]"
             >
-              Sign Out
+              <NavIcon kind="signout" />
+              <span>Sign Out</span>
             </button>
           </div>
         </div>

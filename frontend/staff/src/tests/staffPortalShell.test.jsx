@@ -206,9 +206,13 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     expect(within(menu).getByText("Management Desk")).toBeInTheDocument();
     expect(within(menu).getByText("management@peniel.example")).toBeInTheDocument();
     expect(within(trigger).getByText("Management")).toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
+    const settingsMenuItem = within(menu).getByRole("menuitem", { name: "Settings" });
+    expect(settingsMenuItem).toBeInTheDocument();
+    expect(settingsMenuItem.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
     expect(within(menu).queryByRole("menuitem", { name: "Change Password" })).not.toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Sign Out" })).toBeInTheDocument();
+    const signOutMenuItem = within(menu).getByRole("menuitem", { name: "Sign Out" });
+    expect(signOutMenuItem).toBeInTheDocument();
+    expect(signOutMenuItem.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
     expect(menu.className).not.toContain("glass-surface");
     expect(menu.className).toContain("bg-[var(--bg-elevated)]");
 
@@ -447,7 +451,9 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     );
     expect(within(mobileNav).getByRole("button", { name: "Accounts" })).toBeInTheDocument();
     expect(within(mobileNav).getByRole("button", { name: "Notifications" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Settings" })).toBeInTheDocument();
+    const drawerSettingsBtn = within(dialog).getByRole("button", { name: "Settings" });
+    expect(drawerSettingsBtn).toBeInTheDocument();
+    expect(drawerSettingsBtn.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Change Password" })).not.toBeInTheDocument();
 
     // Escape closes drawer, restores body scroll and returns focus to menu trigger

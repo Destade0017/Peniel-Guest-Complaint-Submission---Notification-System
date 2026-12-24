@@ -116,17 +116,24 @@ describe("Phase 2 — Staff Settings Page & /settings Route", () => {
     ).toBeInTheDocument();
     expect(within(overview).queryByText(/Contact Management/i)).not.toBeInTheDocument();
 
-    // Management shortcuts present and wired
+    // Management navigation list rows present with decorative icons and wired callbacks
     const admin = screen.getByRole("region", { name: "Workspace Administration" });
-    await user.click(within(admin).getByRole("button", { name: "Open Staff Accounts" }));
+    const accountsRow = within(admin).getByRole("button", { name: "Open Staff Accounts" });
+    expect(accountsRow.querySelectorAll('svg[aria-hidden="true"]').length).toBeGreaterThanOrEqual(2);
+    await user.click(accountsRow);
     expect(onNavigateAccounts).toHaveBeenCalledTimes(1);
-    await user.click(within(admin).getByRole("button", { name: "Open Notifications" }));
+
+    const notificationsRow = within(admin).getByRole("button", { name: "Open Notifications" });
+    expect(notificationsRow.querySelectorAll('svg[aria-hidden="true"]').length).toBeGreaterThanOrEqual(2);
+    await user.click(notificationsRow);
     expect(onNavigateNotifications).toHaveBeenCalledTimes(1);
 
     // Session section factual copy + sign out callback
     const session = screen.getByRole("region", { name: "Session & Sign Out" });
     expect(within(session).getByText(/clears your session on this browser only/i)).toBeInTheDocument();
-    await user.click(within(session).getByRole("button", { name: "Sign Out" }));
+    const signOutBtn = within(session).getByRole("button", { name: "Sign Out" });
+    expect(signOutBtn.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
+    await user.click(signOutBtn);
     expect(onLogout).toHaveBeenCalledTimes(1);
   });
 
