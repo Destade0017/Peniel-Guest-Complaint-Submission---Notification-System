@@ -79,8 +79,7 @@ export function ComplaintEscalationPanel({
 
   // ─── MANAGEMENT: Formal Escalation & Acknowledgement ──────────────────────
   if (isManagement) {
-    function handleEscalateSubmit(event) {
-      event.preventDefault();
+    async function handleConfirmEscalate() {
       if (isBusy || isPendingAcknowledgement) return;
 
       const trimmed = escalationReason.trim();
@@ -96,16 +95,14 @@ export function ComplaintEscalationPanel({
         });
         return;
       }
-      setEscalationLocalErrors({});
-      setEscalateConfirmOpen(true);
-    }
 
-    async function handleConfirmEscalate() {
-      if (isBusy) return;
-      const res = await onEscalate({ reason: escalationReason.trim() });
-      setEscalateConfirmOpen(false);
+      setEscalationLocalErrors({});
+      const res = await onEscalate({ reason: trimmed });
       if (res?.ok) {
+        setEscalateConfirmOpen(false);
         setEscalationReason("");
+      } else if (!res?.hasFieldErrors) {
+        setEscalateConfirmOpen(false);
       }
     }
 
@@ -116,136 +113,131 @@ export function ComplaintEscalationPanel({
     }
 
     return (
-      <section aria-label="Formal Escalation">
-        <Card>
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle>Formal Escalation</CardTitle>
-                <CardDescription>
-                  Management-controlled formal escalation. Notifies Management and any actively
-                  assigned department.
-                </CardDescription>
-              </div>
-              {isPendingAcknowledgement && <Badge tone="error">Pending Acknowledgement</Badge>}
-              {isAcknowledged && <Badge tone="sage">Escalation Acknowledged</Badge>}
-            </div>
-          </CardHeader>
+      <section
+        aria-label="Formal Escalation"
+        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+            Formal Escalation
+          </h2>
+          {isPendingAcknowledgement && <Badge tone="error">Pending Acknowledgement</Badge>}
+          {isAcknowledged && <Badge tone="sage">Escalation Acknowledged</Badge>}
+        </div>
 
-          <CardContent className="pt-5 space-y-5">
-            {isPendingAcknowledgement && (
-              <div className="space-y-4">
-                <Alert
-                  tone="error"
-                  title="Active unacknowledged formal escalation"
-                  action={
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={isBusy}
-                      loading={busyAction === "acknowledge-escalation"}
-                      onClick={() => setAcknowledgeConfirmOpen(true)}
-                    >
-                      Acknowledge Escalation
-                    </Button>
-                  }
+        {isPendingAcknowledgement && (
+          <div className="rounded-lg border border-[var(--semantic-error-border)] bg-[var(--semantic-error-bg)]/45 px-3 py-2.5 text-[13px] text-[var(--text-primary)] space-y-1">
+            <p className="font-medium leading-snug">{complaint.escalationReason}</p>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Escalated {formatDateTime(complaint.escalationRequestedAt)}
+            </p>
+          </div>
+        )}
+
+        {isAcknowledged && (
+          <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-3 py-2.5 text-[13px] text-[var(--text-primary)] space-y-1">
+            <p className="leading-snug">{complaint.escalationReason}</p>
+            <p className="text-xs text-[var(--text-tertiary)]">
+              Escalated {formatDateTime(complaint.escalationRequestedAt)} &middot; Acknowledged{" "}
+              {formatDateTime(complaint.escalationAcknowledgedAt)}
+            </p>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          {!isPendingAcknowledgement ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => {
+                setEscalationLocalErrors({});
+                setEscalateConfirmOpen(true);
+              }}
+            >
+              Escalate Complaint
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={isBusy}
+              loading={busyAction === "acknowledge-escalation"}
+              onClick={() => setAcknowledgeConfirmOpen(true)}
+            >
+              Acknowledge Escalation
+            </Button>
+          )}
+        </div>
+
+        {attentionHistory.length > 0 && (
+          <div className="space-y-2 border-t border-[var(--border-hairline)] pt-3">
+            <h3 className="text-xs font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
+              Front Desk Attention Requests ({attentionHistory.length})
+            </h3>
+            <ol className="space-y-2">
+              {attentionHistory.map((item) => (
+                <li
+                  key={item.id}
+                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3.5 py-2.5 text-[13px] text-[var(--text-primary)]"
                 >
-                  <p className="font-medium">{complaint.escalationReason}</p>
-                  <p className="mt-1 text-xs opacity-90">
-                    Escalated on {formatDateTime(complaint.escalationRequestedAt)}. Acknowledge this
-                    escalation before issuing another formal escalation.
+                  <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                    <span className="font-medium text-[var(--text-secondary)]">
+                      {item.authorLabel || "Front Desk"}
+                    </span>
+                    <span>{formatDateTime(item.createdAt)}</span>
+                  </div>
+                  <p className="mt-1">
+                    {item.message.replace(/^\[Management Attention Request\]\s*/, "")}
                   </p>
-                </Alert>
-              </div>
-            )}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
 
-            {isAcknowledged && (
-              <Alert tone="info" title="Previous formal escalation acknowledged">
-                <p>{complaint.escalationReason}</p>
-                <p className="mt-1 text-xs opacity-90">
-                  Escalated {formatDateTime(complaint.escalationRequestedAt)} &middot; Acknowledged{" "}
-                  {formatDateTime(complaint.escalationAcknowledgedAt)}
-                </p>
-              </Alert>
-            )}
-
-            {!isPendingAcknowledgement && (
-              <form onSubmit={handleEscalateSubmit} noValidate className="space-y-4">
-                <Textarea
-                  id="formal-escalation-reason"
-                  label={isAcknowledged ? "Re-Escalation Reason" : "Formal Escalation Reason"}
-                  required
-                  rows={3}
-                  value={escalationReason}
-                  disabled={isBusy}
-                  hint="3 to 1500 characters."
-                  error={escalationLocalErrors.reason || escalationFieldErrors.reason}
-                  placeholder="Describe why this complaint requires formal escalation..."
-                  onChange={(e) => {
-                    setEscalationReason(e.target.value);
-                    setEscalationLocalErrors({});
-                  }}
-                />
-                <Button
-                  type="submit"
-                  variant="danger"
-                  loading={busyAction === "escalate"}
-                  disabled={isBusy}
-                >
-                  {isAcknowledged ? "Re-Escalate Complaint" : "Formally Escalate Complaint"}
-                </Button>
-              </form>
-            )}
-
-            {attentionHistory.length > 0 && (
-              <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
-                <h3 className="text-xs font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
-                  Front Desk Attention Requests ({attentionHistory.length})
-                </h3>
-                <ol className="space-y-2">
-                  {attentionHistory.map((item) => (
-                    <li
-                      key={item.id}
-                      className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3.5 py-2.5 text-[13px] text-[var(--text-primary)]"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-                        <span className="font-medium text-[var(--text-secondary)]">
-                          {item.authorLabel || "Front Desk"}
-                        </span>
-                        <span>{formatDateTime(item.createdAt)}</span>
-                      </div>
-                      <p className="mt-1">
-                        {item.message.replace(/^\[Management Attention Request\]\s*/, "")}
-                      </p>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
-          </CardContent>
-
-          <ConfirmDialog
-            open={escalateConfirmOpen}
-            onClose={() => setEscalateConfirmOpen(false)}
-            onConfirm={handleConfirmEscalate}
-            title="Formally escalate this complaint?"
-            description="This records a formal Management escalation and queues escalation notifications for Management and any currently assigned active department."
-            confirmLabel="Confirm Escalation"
-            confirmVariant="danger"
-            loading={busyAction === "escalate"}
+        <ConfirmDialog
+          open={escalateConfirmOpen}
+          onClose={() => {
+            setEscalateConfirmOpen(false);
+            setEscalationLocalErrors({});
+          }}
+          onConfirm={handleConfirmEscalate}
+          title="Formally escalate this complaint?"
+          description="This records a formal Management escalation and queues escalation notifications for Management and any currently assigned active department."
+          confirmLabel="Confirm Escalation"
+          confirmVariant="danger"
+          loading={busyAction === "escalate"}
+        >
+          <Textarea
+            id="formal-escalation-reason"
+            label={isAcknowledged ? "Re-Escalation Reason" : "Formal Escalation Reason"}
+            required
+            rows={3}
+            value={escalationReason}
+            disabled={isBusy}
+            hint="3 to 1500 characters."
+            error={escalationLocalErrors.reason || escalationFieldErrors.reason}
+            placeholder="Describe why this complaint requires formal escalation..."
+            onChange={(e) => {
+              setEscalationReason(e.target.value);
+              setEscalationLocalErrors({});
+            }}
           />
+        </ConfirmDialog>
 
-          <ConfirmDialog
-            open={acknowledgeConfirmOpen}
-            onClose={() => setAcknowledgeConfirmOpen(false)}
-            onConfirm={handleConfirmAcknowledge}
-            title="Acknowledge formal escalation?"
-            description="Marks the current formal escalation as acknowledged by Management in the audit record."
-            confirmLabel="Confirm Acknowledgement"
-            confirmVariant="primary"
-            loading={busyAction === "acknowledge-escalation"}
-          />
-        </Card>
+        <ConfirmDialog
+          open={acknowledgeConfirmOpen}
+          onClose={() => setAcknowledgeConfirmOpen(false)}
+          onConfirm={handleConfirmAcknowledge}
+          title="Acknowledge formal escalation?"
+          description="Marks the current formal escalation as acknowledged by Management in the audit record."
+          confirmLabel="Confirm Acknowledgement"
+          confirmVariant="primary"
+          loading={busyAction === "acknowledge-escalation"}
+        />
       </section>
     );
   }

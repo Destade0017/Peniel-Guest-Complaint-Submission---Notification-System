@@ -107,22 +107,34 @@ describe("Phase 9C-4C-2 — Formal Escalation & Front Desk Management Attention"
     );
 
     const section = await screen.findByRole("region", { name: "Formal Escalation" });
-    // Acknowledgement unavailable before escalation
+    // Compact initial state: button visible, acknowledgement absent, reason input hidden
+    expect(within(section).getByRole("button", { name: "Escalate Complaint" })).toBeInTheDocument();
     expect(
       within(section).queryByRole("button", { name: "Acknowledge Escalation" })
     ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Formal Escalation Reason/i)).not.toBeInTheDocument();
     // Must not expose guest contact details inside the escalation panel
     expect(within(section).queryByText("sola@example.com")).not.toBeInTheDocument();
     expect(within(section).queryByText("+2348011223344")).not.toBeInTheDocument();
 
-    // 1. Formally escalate with confirmation
+    // 1. Open compact escalation dialog, verify empty reason blocked, then submit
+    await user.click(within(section).getByRole("button", { name: "Escalate Complaint" }));
+    const escDialog = await screen.findByRole("dialog");
+    expect(
+      within(escDialog).getByText(/records a formal Management escalation/i)
+    ).toBeInTheDocument();
+
+    // Empty submission blocked client-side (no POST sent)
+    await user.click(within(escDialog).getByRole("button", { name: "Confirm Escalation" }));
+    expect(
+      within(escDialog).getByText("Escalation reason must be at least 3 characters.")
+    ).toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
     await user.type(
-      within(section).getByLabelText(/Formal Escalation Reason/i),
+      within(escDialog).getByLabelText(/Formal Escalation Reason/i),
       "Guest VIP stay impacted over 24 hours."
     );
-    await user.click(within(section).getByRole("button", { name: "Formally Escalate Complaint" }));
-
-    const escDialog = await screen.findByRole("dialog");
     await user.click(within(escDialog).getByRole("button", { name: "Confirm Escalation" }));
 
     expect(await screen.findByText("Complaint formally escalated.")).toBeInTheDocument();
@@ -133,10 +145,13 @@ describe("Phase 9C-4C-2 — Formal Escalation & Front Desk Management Attention"
       reason: "Guest VIP stay impacted over 24 hours.",
     });
 
-    // While pending acknowledgement, formal escalate form is hidden
+    // While pending acknowledgement, Escalate button is hidden and compact summary + Acknowledge appear
     expect(
-      within(section).queryByRole("button", { name: /Escalate Complaint/i })
+      within(section).queryByRole("button", { name: "Escalate Complaint" })
     ).not.toBeInTheDocument();
+    expect(
+      within(section).getByText("Guest VIP stay impacted over 24 hours.")
+    ).toBeInTheDocument();
     expect(
       within(section).getByRole("button", { name: "Acknowledge Escalation" })
     ).toBeInTheDocument();
@@ -152,9 +167,13 @@ describe("Phase 9C-4C-2 — Formal Escalation & Front Desk Management Attention"
     expect(ackInit.method).toBe("POST");
     expect(ackInit.body).toBeUndefined();
 
-    // After acknowledgement, re-escalation becomes available again
+    // After acknowledgement, Escalate Complaint returns and acknowledged history remains visible
     expect(
-      within(section).getByRole("button", { name: "Re-Escalate Complaint" })
+      within(section).getByRole("button", { name: "Escalate Complaint" })
+    ).toBeInTheDocument();
+    expect(within(section).getByText("Escalation Acknowledged")).toBeInTheDocument();
+    expect(
+      within(section).getByText("Guest VIP stay impacted over 24 hours.")
     ).toBeInTheDocument();
   });
 
@@ -225,7 +244,7 @@ describe("Phase 9C-4C-2 — Formal Escalation & Front Desk Management Attention"
     );
     // Front Desk cannot formally escalate or acknowledge
     expect(
-      screen.queryByRole("button", { name: /Formally Escalate/i })
+      screen.queryByRole("button", { name: /Escalate Complaint|Formally Escalate/i })
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Acknowledge Escalation/i })
@@ -339,32 +358,36 @@ describe("Phase 9C-4C-2 — Formal Escalation & Front Desk Management Attention"
       />
     );
 
-    const reasonInput = await screen.findByLabelText(/Formal Escalation Reason/i);
-    await user.type(reasonInput, "Urgent safety concern.");
+    await screen.findByRole("button", { name: "Escalate Complaint" });
 
-    // 409 conflict preserves draft and offers Refresh Complaint
-    await user.click(screen.getByRole("button", { name: "Formally Escalate Complaint" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm Escalation" }));
+    // 409 conflict closes dialog, preserves draft, and offers Refresh Complaint
+    await user.click(screen.getByRole("button", { name: "Escalate Complaint" }));
+    const dlg1 = await screen.findByRole("dialog");
+    await user.type(within(dlg1).getByLabelText(/Formal Escalation Reason/i), "Urgent safety concern.");
+    await user.click(within(dlg1).getByRole("button", { name: "Confirm Escalation" }));
     expect(
       await screen.findByText("An active unacknowledged formal escalation already exists.")
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Refresh Complaint" })).toBeInTheDocument();
-    expect(reasonInput).toHaveValue("Urgent safety concern.");
+
+    // Reopening dialog confirms draft was preserved
+    await user.click(screen.getByRole("button", { name: "Escalate Complaint" }));
+    const dlg2 = await screen.findByRole("dialog");
+    expect(within(dlg2).getByLabelText(/Formal Escalation Reason/i)).toHaveValue("Urgent safety concern.");
 
     // 403 inline without logout
-    await user.click(screen.getByRole("button", { name: "Formally Escalate Complaint" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm Escalation" }));
+    await user.click(within(dlg2).getByRole("button", { name: "Confirm Escalation" }));
     expect(await screen.findByText("Forbidden.")).toBeInTheDocument();
     expect(onLogout).not.toHaveBeenCalled();
 
     // 404 inline without logout
-    await user.click(screen.getByRole("button", { name: "Formally Escalate Complaint" }));
+    await user.click(screen.getByRole("button", { name: "Escalate Complaint" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm Escalation" }));
     expect(await screen.findByText("Complaint not found.")).toBeInTheDocument();
     expect(onLogout).not.toHaveBeenCalled();
 
     // 401 invokes centralized logout
-    await user.click(screen.getByRole("button", { name: "Formally Escalate Complaint" }));
+    await user.click(screen.getByRole("button", { name: "Escalate Complaint" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm Escalation" }));
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1));
   });
@@ -405,9 +428,10 @@ describe("Phase 9C-4C-2 — Formal Escalation & Front Desk Management Attention"
     );
 
     await screen.findByText("Complaint A");
-    await user.type(screen.getByLabelText(/Formal Escalation Reason/i), "Escalating A");
-    await user.click(screen.getByRole("button", { name: "Formally Escalate Complaint" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm Escalation" }));
+    await user.click(screen.getByRole("button", { name: "Escalate Complaint" }));
+    const dlgA = await screen.findByRole("dialog");
+    await user.type(within(dlgA).getByLabelText(/Formal Escalation Reason/i), "Escalating A");
+    await user.click(within(dlgA).getByRole("button", { name: "Confirm Escalation" }));
 
     await waitFor(() => expect(typeof resolveEscalateA).toBe("function"));
 
@@ -423,7 +447,11 @@ describe("Phase 9C-4C-2 — Formal Escalation & Front Desk Management Attention"
     );
 
     expect(await screen.findByText("Complaint B")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Formal Escalation Reason/i)).toHaveValue("");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Escalate Complaint" }));
+    expect(
+      within(await screen.findByRole("dialog")).getByLabelText(/Formal Escalation Reason/i)
+    ).toHaveValue("");
 
     // Resolve A's stale escalation
     resolveEscalateA(mockJsonResponse({ data: complaintAEscalated }));
