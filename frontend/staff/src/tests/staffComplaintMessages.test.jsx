@@ -10,6 +10,8 @@ import {
   useComplaintMessages,
 } from "../hooks/useComplaintMessages.js";
 import { StaffComplaintDetailPage } from "../pages/StaffComplaintDetailPage.jsx";
+import { ComplaintMessagesWorkspace } from "../components/complaints/ComplaintMessagesWorkspace.jsx";
+import { ComplaintGuestCommunicationPanel } from "../components/complaints/ComplaintGuestCommunicationPanel.jsx";
 
 const MGMT_USER = {
   id: "u-mgmt",
@@ -493,7 +495,7 @@ describe("Phase S4C — Internal Conversation API & Workspace Integration", () =
           })
         );
       }
-      return Promise.resolve(mockJson({ data: buildComplaint({ status: "IN_PROGRESS" }) }));
+      return Promise.resolve(mockJson({ data: buildComplaint({ id: "cmp-legacy", status: "IN_PROGRESS" }) }));
     });
 
     const { unmount } = render(
@@ -523,7 +525,7 @@ describe("Phase S4C — Internal Conversation API & Workspace Integration", () =
       if (url.includes("/messages")) {
         return Promise.resolve(mockJson({ message: "Complaint not found." }, 404));
       }
-      return Promise.resolve(mockJson({ data: buildComplaint({ status: "IN_PROGRESS" }) }));
+      return Promise.resolve(mockJson({ data: buildComplaint({ id: "cmp-lost", status: "IN_PROGRESS" }) }));
     });
 
     render(
@@ -540,5 +542,399 @@ describe("Phase S4C — Internal Conversation API & Workspace Integration", () =
     expect(await screen.findByText("Conversation unavailable")).toBeInTheDocument();
     const dialog = screen.getByRole("dialog");
     expect(dialog.querySelector(".shrink-0.border-t")).toBeNull();
+  });
+});
+
+function createDeferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+describe("Cross-complaint conversation isolation", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("A/B/C: clears stale complaint immediately on direct cmp-1 -> cmp-2 switch while Messages is open with drafts", async () => {
+    const user = userEvent.setup();
+    const cmp1 = buildComplaint({
+      id: "cmp-1",
+      reference: "PEN-20261221-CMP001",
+      subject: "Complaint One Subject",
+      communications: [
+        {
+          id: "comm-1",
+          subject: "Cmp-1 Sent Email Subject",
+          bodyText: "Cmp-1 sent email body",
+          toEmail: "ada1@example.com",
+          sentByLabel: "Management Desk",
+          sentByRole: "MANAGEMENT",
+          createdAt: "2026-12-21T09:00:00.000Z",
+        },
+      ],
+    });
+    const cmp2 = buildComplaint({
+      id: "cmp-2",
+      reference: "PEN-20261221-CMP002",
+      subject: "Complaint Two Subject",
+      email: "bob2@example.com",
+      communications: [
+        {
+          id: "comm-2",
+          subject: "Cmp-2 Sent Email Subject",
+          bodyText: "Cmp-2 sent email body",
+          toEmail: "bob2@example.com",
+          sentByLabel: "Management Desk",
+          sentByRole: "MANAGEMENT",
+          createdAt: "2026-12-21T10:00:00.000Z",
+        },
+      ],
+    });
+
+    const cmp2DetailDeferred = createDeferred();
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/complaints/cmp-1/messages")) {
+        return Promise.resolve(
+          messagesPage([
+            buildMessage({
+              id: "m-cmp1",
+              complaintId: "cmp-1",
+              body: "Message belonging only to cmp-1",
+            }),
+          ])
+        );
+      }
+      if (url.includes("/complaints/cmp-2/messages")) {
+        return Promise.resolve(
+          messagesPage([
+            buildMessage({
+              id: "m-cmp2",
+              complaintId: "cmp-2",
+              body: "Message belonging only to cmp-2",
+            }),
+          ])
+        );
+      }
+      if (url.includes("/complaints/cmp-2")) {
+        return cmp2DetailDeferred.promise;
+      }
+      return Promise.resolve(mockJson({ data: cmp1 }));
+    });
+
+    const { rerender } = render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    // Open Messages on cmp-1 and type drafts in both tabs
+    await user.click(await screen.findByRole("button", { name: /Messages/i }));
+    expect(await screen.findByText("Message belonging only to cmp-1")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Internal message"), "Unsaved cmp-1 internal draft");
+
+    await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
+    expect(await screen.findByText("Cmp-1 Sent Email Subject")).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Email Subject/i), "Unsaved cmp-1 subject");
+    await user.type(screen.getByLabelText(/Message to Guest/i), "Unsaved cmp-1 body");
+
+    // Switch complaintId directly on the same StaffComplaintDetailPage instance while Messages is open
+    rerender(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-2"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    // Must immediately show loading skeleton with zero stale cmp-1 data or open dialog
+    expect(screen.getByLabelText("Loading complaint details")).toBeInTheDocument();
+    expect(screen.queryByText("Complaint One Subject")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Resolve cmp-2 detail
+    await act(async () => {
+      cmp2DetailDeferred.resolve(mockJson({ data: cmp2 }));
+    });
+
+    expect(await screen.findByText("Complaint Two Subject")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Reopen Messages on cmp-2: Internal Conversation is default tab with ONLY cmp-2 message & empty draft
+    await user.click(screen.getByRole("button", { name: /Messages/i }));
+    expect(screen.getByRole("tab", { name: /Internal Conversation/i })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    expect(await screen.findByText("Message belonging only to cmp-2")).toBeInTheDocument();
+    expect(screen.queryByText("Message belonging only to cmp-1")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Internal message")).toHaveValue("");
+
+    // Switch to Guest Email tab: ONLY cmp-2 communication & empty drafts
+    await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
+    expect(await screen.findByText("Cmp-2 Sent Email Subject")).toBeInTheDocument();
+    expect(screen.queryByText("Cmp-1 Sent Email Subject")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Email Subject/i)).toHaveValue("");
+    expect(screen.getByLabelText(/Message to Guest/i)).toHaveValue("");
+  });
+
+  it("D: discards delayed in-flight GET /messages response from cmp-1 arriving after switching to cmp-2", async () => {
+    const delayedCmp1 = createDeferred();
+    const cmp2Deferred = createDeferred();
+    let cmp1Signal = null;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.includes("/complaints/cmp-1/messages")) {
+        cmp1Signal = init?.signal || null;
+        return delayedCmp1.promise;
+      }
+      if (url.includes("/complaints/cmp-2/messages")) {
+        return cmp2Deferred.promise;
+      }
+      return Promise.resolve(messagesPage([]));
+    });
+
+    const { result, rerender, unmount } = renderHook(
+      ({ complaintId }) =>
+        useComplaintMessages({
+          token: "mgmt-jwt",
+          complaintId,
+          active: true,
+          onLogout: vi.fn(),
+        }),
+      { initialProps: { complaintId: "cmp-1" } }
+    );
+
+    await waitFor(() => expect(cmp1Signal).not.toBeNull());
+
+    // Switch to cmp-2 while cmp-1 GET is still pending
+    rerender({ complaintId: "cmp-2" });
+    expect(cmp1Signal.aborted).toBe(true);
+
+    // Resolve cmp-2 first
+    await act(async () => {
+      cmp2Deferred.resolve(
+        messagesPage([
+          buildMessage({
+            id: "m-2-auth",
+            complaintId: "cmp-2",
+            body: "Cmp-2 authoritative message",
+          }),
+        ])
+      );
+    });
+    await waitFor(() =>
+      expect(result.current.messages.map((m) => m.body)).toEqual(["Cmp-2 authoritative message"])
+    );
+
+    // Resolve delayed cmp-1 response afterwards (simulating a late response ignoring abort)
+    await act(async () => {
+      delayedCmp1.resolve(
+        messagesPage([
+          buildMessage({
+            id: "m-1-stale",
+            complaintId: "cmp-1",
+            body: "Stale cmp-1 delayed message",
+          }),
+        ])
+      );
+    });
+
+    expect(result.current.messages.map((m) => m.body)).toEqual(["Cmp-2 authoritative message"]);
+    expect(result.current.messages.some((m) => m.id === "m-1-stale")).toBe(false);
+    unmount();
+  });
+
+  it("E: targets the active complaint ID and never reuses clientRequestId across complaints for Internal Messages or Guest Email", async () => {
+    const postCalls = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (init?.method === "POST" && url.includes("/messages")) {
+        postCalls.push({ url, body: JSON.parse(init.body) });
+        if (postCalls.length === 1) {
+          return Promise.reject(new TypeError("Network offline"));
+        }
+        return Promise.resolve(
+          mockJson({
+            data: buildMessage({
+              id: "m-cmp2-ok",
+              complaintId: "cmp-2",
+              body: "Shared retry text",
+              isOwnAccount: true,
+            }),
+            duplicate: false,
+          }, 201)
+        );
+      }
+      return Promise.resolve(messagesPage([]));
+    });
+
+    const { result, rerender, unmount } = renderHook(
+      ({ complaintId }) =>
+        useComplaintMessages({
+          token: "mgmt-jwt",
+          complaintId,
+          active: true,
+          onLogout: vi.fn(),
+        }),
+      { initialProps: { complaintId: "cmp-1" } }
+    );
+
+    await waitFor(() => expect(result.current.hasLoadedInitial).toBe(true));
+    act(() => {
+      result.current.setDraft("Shared retry text");
+    });
+    await act(async () => {
+      await result.current.sendMessage();
+    });
+    expect(postCalls).toHaveLength(1);
+    expect(postCalls[0].url).toContain("/api/v1/staff/complaints/cmp-1/messages");
+
+    // Switch to cmp-2 and submit the exact same text
+    rerender({ complaintId: "cmp-2" });
+    await waitFor(() => expect(result.current.hasLoadedInitial).toBe(true));
+    expect(result.current.draft).toBe("");
+
+    act(() => {
+      result.current.setDraft("Shared retry text");
+    });
+    await act(async () => {
+      await result.current.sendMessage();
+    });
+
+    expect(postCalls).toHaveLength(2);
+    expect(postCalls[1].url).toContain("/api/v1/staff/complaints/cmp-2/messages");
+    expect(postCalls[1].body.clientRequestId).not.toBe(postCalls[0].body.clientRequestId);
+    unmount();
+  });
+
+  it("F: resets ComplaintMessagesWorkspace and ComplaintGuestCommunicationPanel on direct complaint prop change without parent key", async () => {
+    const user = userEvent.setup();
+    const cmp1 = buildComplaint({
+      id: "cmp-1",
+      reference: "PEN-20261221-CMP001",
+      email: "guest1@example.com",
+    });
+    const cmp2 = buildComplaint({
+      id: "cmp-2",
+      reference: "PEN-20261221-CMP002",
+      email: "guest2@example.com",
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(messagesPage([])));
+
+    // 1. ComplaintMessagesWorkspace without outer key
+    const { rerender: rerenderWs, unmount: unmountWs } = render(
+      <ComplaintMessagesWorkspace
+        token="mgmt-jwt"
+        complaint={cmp1}
+        userRole="MANAGEMENT"
+        busyAction=""
+        onLogout={vi.fn()}
+        onSendGuestCommunication={vi.fn().mockResolvedValue({ ok: false })}
+        onDismissAwaitingCommunication={vi.fn().mockResolvedValue({ ok: true })}
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: /Messages/i }));
+    await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
+    await user.type(screen.getByLabelText(/Email Subject/i), "Draft for cmp-1");
+    await user.type(screen.getByLabelText(/Message to Guest/i), "Body for cmp-1");
+
+    // Rerender same unkeyed wrapper with cmp-2
+    rerenderWs(
+      <ComplaintMessagesWorkspace
+        token="mgmt-jwt"
+        complaint={cmp2}
+        userRole="MANAGEMENT"
+        busyAction=""
+        onLogout={vi.fn()}
+        onSendGuestCommunication={vi.fn().mockResolvedValue({ ok: true })}
+        onDismissAwaitingCommunication={vi.fn().mockResolvedValue({ ok: true })}
+      />
+    );
+
+    // Panel closes immediately on complaint switch
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Reopen -> tab resets to Internal Conversation, Guest Email inputs are cleared
+    await user.click(screen.getByRole("button", { name: /Messages/i }));
+    expect(screen.getByRole("tab", { name: /Internal Conversation/i })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
+    expect(screen.getByLabelText(/Email Subject/i)).toHaveValue("");
+    expect(screen.getByLabelText(/Message to Guest/i)).toHaveValue("");
+    unmountWs();
+
+    // 2. ComplaintGuestCommunicationPanel with reused draftStoreRef across complaints
+    const sharedDraftStoreRef = { current: null };
+    const sentGuestComms = [];
+    const onSendGuestComm = (targetId) => async (payload) => {
+      sentGuestComms.push({ targetId, ...payload });
+      return { ok: sentGuestComms.length > 1 };
+    };
+
+    const { rerender: rerenderPanel } = render(
+      <ComplaintGuestCommunicationPanel
+        embedded
+        draftStoreRef={sharedDraftStoreRef}
+        complaint={cmp1}
+        userRole="MANAGEMENT"
+        busyAction=""
+        onSendGuestCommunication={onSendGuestComm("cmp-1")}
+        onDismissAwaitingCommunication={vi.fn().mockResolvedValue({ ok: true })}
+      />
+    );
+
+    await user.type(screen.getByLabelText(/Email Subject/i), "Same guest subject");
+    await user.type(screen.getByLabelText(/Message to Guest/i), "Same guest body text");
+    await user.click(screen.getByRole("button", { name: /Send Guest Email/i }));
+    await waitFor(() => expect(sentGuestComms).toHaveLength(1));
+
+    // Switch complaint prop while passing the EXACT same draftStoreRef
+    rerenderPanel(
+      <ComplaintGuestCommunicationPanel
+        embedded
+        draftStoreRef={sharedDraftStoreRef}
+        complaint={cmp2}
+        userRole="MANAGEMENT"
+        busyAction=""
+        onSendGuestCommunication={onSendGuestComm("cmp-2")}
+        onDismissAwaitingCommunication={vi.fn().mockResolvedValue({ ok: true })}
+      />
+    );
+
+    expect(screen.getByLabelText(/Email Subject/i)).toHaveValue("");
+    expect(screen.getByLabelText(/Message to Guest/i)).toHaveValue("");
+
+    await user.type(screen.getByLabelText(/Email Subject/i), "Same guest subject");
+    await user.type(screen.getByLabelText(/Message to Guest/i), "Same guest body text");
+    await user.click(screen.getByRole("button", { name: /Send Guest Email/i }));
+    await waitFor(() => expect(sentGuestComms).toHaveLength(2));
+
+    expect(sentGuestComms[0].targetId).toBe("cmp-1");
+    expect(sentGuestComms[1].targetId).toBe("cmp-2");
+    expect(sentGuestComms[1].clientRequestId).not.toBe(sentGuestComms[0].clientRequestId);
   });
 });

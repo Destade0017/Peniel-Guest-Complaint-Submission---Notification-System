@@ -569,13 +569,14 @@ export function useComplaintMessages({
     setFieldError("");
     setSendError("");
 
+    const targetId = complaintId;
     const prev = pendingRequestRef.current;
-    const isExactRetry = prev !== null && prev.body === trimmed;
+    const isExactRetry =
+      prev !== null && prev.complaintId === targetId && prev.body === trimmed;
     const clientRequestId = isExactRetry ? prev.id : generateMessageRequestId();
-    pendingRequestRef.current = { id: clientRequestId, body: trimmed };
+    pendingRequestRef.current = { id: clientRequestId, complaintId: targetId, body: trimmed };
 
     const myGen = generationRef.current;
-    const targetId = complaintId;
     sendControllerRef.current?.abort();
     const controller = new AbortController();
     sendControllerRef.current = controller;

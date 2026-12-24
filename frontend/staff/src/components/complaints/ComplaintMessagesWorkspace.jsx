@@ -32,7 +32,7 @@ function useIsMobileViewport() {
   return isMobile;
 }
 
-export function ComplaintMessagesWorkspace({
+function ComplaintMessagesWorkspaceInner({
   token,
   complaint,
   userRole,
@@ -58,7 +58,12 @@ export function ComplaintMessagesWorkspace({
   const guestEmailTabRef = useRef(null);
   const wasOpenRef = useRef(false);
   // Preserves Guest Email draft & content-bound idempotency snapshot across close/reopen on the same complaint
-  const guestEmailDraftRef = useRef({ subject: "", bodyText: "", pendingRequest: null });
+  const guestEmailDraftRef = useRef({
+    complaintId: complaint?.id || null,
+    subject: "",
+    bodyText: "",
+    pendingRequest: null,
+  });
 
   const titleId = useId();
   const internalTabId = useId();
@@ -307,6 +312,8 @@ export function ComplaintMessagesWorkspace({
             className={effectiveTab === "internal" ? "flex min-h-0 flex-1 flex-col" : ""}
           >
             <InternalConversationPane
+              key={`internal-pane-${complaint?.id || "none"}`}
+              complaintId={complaint?.id}
               messages={internalMessages.messages}
               hasLoadedInitial={internalMessages.hasLoadedInitial}
               loadingInitial={internalMessages.loadingInitial}
@@ -338,6 +345,7 @@ export function ComplaintMessagesWorkspace({
               className="flex-1 overflow-y-auto overscroll-contain px-4 py-4"
             >
               <ComplaintGuestCommunicationPanel
+                key={`guest-comm-panel-${complaint?.id || "none"}`}
                 embedded
                 draftStoreRef={guestEmailDraftRef}
                 complaint={complaint}
@@ -353,5 +361,14 @@ export function ComplaintMessagesWorkspace({
       </div>
       )}
     </>
+  );
+}
+
+export function ComplaintMessagesWorkspace(props) {
+  return (
+    <ComplaintMessagesWorkspaceInner
+      key={props.complaint?.id || "no-complaint"}
+      {...props}
+    />
   );
 }

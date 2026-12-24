@@ -149,7 +149,7 @@ describe("Phase S4G — Guest PII Anonymisation Removed from Staff Portal", () =
     vi.restoreAllMocks();
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       mockJsonResponse({
-        data: buildComplaint({ status: "SUBMITTED", departmentKey: null, closedAt: null }),
+        data: buildComplaint({ id: "cmp-2", status: "SUBMITTED", departmentKey: null, closedAt: null }),
       })
     );
 
@@ -172,6 +172,7 @@ describe("Phase S4G — Guest PII Anonymisation Removed from Staff Portal", () =
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       mockJsonResponse({
         data: buildComplaint({
+          id: "cmp-anon",
           status: "CLOSED",
           guestName: null,
           email: null,

@@ -33,7 +33,15 @@ function formatDateTime(iso) {
   });
 }
 
-export function ComplaintGuestCommunicationPanel({
+function readScopedDraft(storeRef, complaintId) {
+  const current = storeRef?.current;
+  if (current && complaintId && current.complaintId === complaintId) {
+    return current;
+  }
+  return { subject: "", bodyText: "", pendingRequest: null };
+}
+
+function ComplaintGuestCommunicationPanelInner({
   complaint,
   userRole,
   busyAction,
@@ -44,17 +52,19 @@ export function ComplaintGuestCommunicationPanel({
   draftStoreRef = null,
 }) {
   const isAuthorisedRole = userRole === "MANAGEMENT" || userRole === "FRONT_DESK";
-  const [subject, setSubject] = useState(() => draftStoreRef?.current?.subject || "");
-  const [bodyText, setBodyText] = useState(() => draftStoreRef?.current?.bodyText || "");
+  const complaintId = complaint?.id || null;
+  const [subject, setSubject] = useState(() => readScopedDraft(draftStoreRef, complaintId).subject);
+  const [bodyText, setBodyText] = useState(() => readScopedDraft(draftStoreRef, complaintId).bodyText);
   const [localErrors, setLocalErrors] = useState({});
   const [dismissConfirmOpen, setDismissConfirmOpen] = useState(false);
 
-  // Stable idempotency snapshot bound to normalized payload: { id, subject, bodyText }
-  const pendingRequestRef = useRef(draftStoreRef?.current?.pendingRequest || null);
+  // Stable idempotency snapshot bound to complaintId + normalized payload: { id, complaintId, subject, bodyText }
+  const pendingRequestRef = useRef(readScopedDraft(draftStoreRef, complaintId).pendingRequest || null);
 
   function syncDraftStore(nextSubject, nextBodyText, nextPending) {
     if (!draftStoreRef) return;
     draftStoreRef.current = {
+      complaintId,
       subject: nextSubject,
       bodyText: nextBodyText,
       pendingRequest: nextPending,
@@ -100,11 +110,15 @@ export function ComplaintGuestCommunicationPanel({
 
     const prev = pendingRequestRef.current;
     const isExactRetry =
-      prev !== null && prev.subject === trimmedSubject && prev.bodyText === trimmedBody;
+      prev !== null &&
+      prev.complaintId === complaintId &&
+      prev.subject === trimmedSubject &&
+      prev.bodyText === trimmedBody;
     const requestId = isExactRetry ? prev.id : generateClientRequestId();
 
     pendingRequestRef.current = {
       id: requestId,
+      complaintId,
       subject: trimmedSubject,
       bodyText: trimmedBody,
     };
@@ -322,5 +336,14 @@ export function ComplaintGuestCommunicationPanel({
       {dismissDialog}
     </Card>
     </section>
+  );
+}
+
+export function ComplaintGuestCommunicationPanel(props) {
+  return (
+    <ComplaintGuestCommunicationPanelInner
+      key={props.complaint?.id || "no-complaint"}
+      {...props}
+    />
   );
 }

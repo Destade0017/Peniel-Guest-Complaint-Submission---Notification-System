@@ -63,7 +63,7 @@ function getReadOnlyMessage(reason) {
   return "You cannot post messages in this conversation.";
 }
 
-export function InternalConversationPane({
+function InternalConversationPaneInner({
   messages,
   hasLoadedInitial,
   loadingInitial,
@@ -126,8 +126,12 @@ export function InternalConversationPane({
     if (messages.length === 0) {
       didInitialScrollRef.current = false;
       lastMessageIdRef.current = null;
+      if (prependCount === 0) {
+        lastPrependCountRef.current = 0;
+        prevScrollHeightRef.current = 0;
+      }
     }
-  }, [messages.length]);
+  }, [messages.length, prependCount]);
 
   async function handleLoadOlderClick() {
     if (scrollRef.current) {
@@ -387,5 +391,14 @@ export function InternalConversationPane({
       </div>
       )}
     </div>
+  );
+}
+
+export function InternalConversationPane(props) {
+  return (
+    <InternalConversationPaneInner
+      key={props.complaintId ?? "default"}
+      {...props}
+    />
   );
 }

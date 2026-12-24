@@ -469,6 +469,7 @@ export default function StaffApp() {
             />
           ) : parsed.kind === "complaint-detail" ? (
             <StaffComplaintDetailPage
+              key={parsed.id}
               token={staffToken}
               user={staffUser}
               complaintId={parsed.id}

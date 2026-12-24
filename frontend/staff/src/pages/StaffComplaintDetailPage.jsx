@@ -51,20 +51,38 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   const activeFetchIdRef = useRef(0);
 
   const loadComplaint = useCallback(async () => {
+    const targetComplaintId = complaintId;
     const reqId = activeFetchIdRef.current + 1;
     activeFetchIdRef.current = reqId;
     setLoading(true);
+    setComplaint((prev) => (prev?.id === targetComplaintId ? prev : null));
     setLoadError("");
     setLoadStatus(null);
     setIsConflictError(false);
     setRefreshWarning("");
 
     try {
-      const data = await fetchStaffComplaintDetail(token, complaintId);
-      if (activeFetchIdRef.current !== reqId) return;
+      const data = await fetchStaffComplaintDetail(token, targetComplaintId);
+      if (
+        activeFetchIdRef.current !== reqId ||
+        currentComplaintIdRef.current !== targetComplaintId
+      ) {
+        return;
+      }
+      if (data?.id && data.id !== targetComplaintId) {
+        setComplaint(null);
+        setLoadStatus(null);
+        setLoadError("Received mismatched complaint details. Please try again.");
+        return;
+      }
       setComplaint(data);
     } catch (err) {
-      if (activeFetchIdRef.current !== reqId) return;
+      if (
+        activeFetchIdRef.current !== reqId ||
+        currentComplaintIdRef.current !== targetComplaintId
+      ) {
+        return;
+      }
       if (err instanceof ApiError && err.status === 401) {
         onLogout?.("Your session has expired. Please sign in again.");
         return;
@@ -73,7 +91,10 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
       setLoadStatus(err instanceof ApiError ? err.status : null);
       setLoadError(err?.message || "Failed to load complaint details.");
     } finally {
-      if (activeFetchIdRef.current === reqId) {
+      if (
+        activeFetchIdRef.current === reqId &&
+        currentComplaintIdRef.current === targetComplaintId
+      ) {
         setLoading(false);
       }
     }
@@ -103,6 +124,8 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     if (busyActionRef.current) return { ok: false };
 
     const targetComplaintId = complaintId;
+    if (!complaint || complaint.id !== targetComplaintId) return { ok: false };
+
     const myGen = mutationGenRef.current + 1;
     mutationGenRef.current = myGen;
     const isCurrent = () =>
@@ -151,11 +174,15 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             : null;
 
       if (nextDetail) {
-        setComplaint(nextDetail);
+        if (!nextDetail.id || nextDetail.id === targetComplaintId) {
+          setComplaint(nextDetail);
+        }
       } else {
         const refreshed = await fetchStaffComplaintDetail(token, targetComplaintId);
         if (!isCurrent()) return { ok: false };
-        setComplaint(refreshed);
+        if (!refreshed?.id || refreshed.id === targetComplaintId) {
+          setComplaint(refreshed);
+        }
       }
       if (resolvedSuccessMessage) setActionSuccess(resolvedSuccessMessage);
       return { ok: true, data: result };
@@ -195,7 +222,9 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     }
   }
 
-  if (loading) {
+  const isMismatchedComplaint = Boolean(complaint && complaint.id !== complaintId);
+
+  if (loading || isMismatchedComplaint) {
     return (
       <div aria-busy="true" aria-label="Loading complaint details" className="space-y-6">
         <Card className="rounded-xl">
@@ -256,6 +285,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     );
   }
 
+  const activeComplaintId = complaint.id;
   const hasSecondaryControls = user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK";
 
   return (
@@ -319,29 +349,29 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             busyAction={busyAction}
             actionFieldErrors={actionFieldErrors}
             onAssign={(payload) =>
-              runMutation("assign", () => assignStaffComplaint(token, complaintId, payload), {
+              runMutation("assign", () => assignStaffComplaint(token, activeComplaintId, payload), {
                 successMessage: "Complaint assigned to department.",
               })
             }
             onReassign={(payload) =>
-              runMutation("reassign", () => reassignStaffComplaint(token, complaintId, payload), {
+              runMutation("reassign", () => reassignStaffComplaint(token, activeComplaintId, payload), {
                 successMessage: "Complaint reassigned to new department.",
               })
             }
             onReject={(payload) =>
-              runMutation("reject", () => rejectStaffComplaint(token, complaintId, payload), {
+              runMutation("reject", () => rejectStaffComplaint(token, activeComplaintId, payload), {
                 successMessage: "Complaint has been rejected.",
               })
             }
             onStartWork={() =>
-              runMutation("start-work", () => startStaffComplaintWork(token, complaintId), {
+              runMutation("start-work", () => startStaffComplaintWork(token, activeComplaintId), {
                 successMessage: "Work started. Complaint is now In Progress.",
               })
             }
             onSubmitResolution={(payload) =>
               runMutation(
                 "submit-resolution",
-                () => submitStaffComplaintResolution(token, complaintId, payload),
+                () => submitStaffComplaintResolution(token, activeComplaintId, payload),
                 {
                   successMessage: "Resolution submitted for Management review.",
                 }
@@ -350,7 +380,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             onApproveResolution={(payload) =>
               runMutation(
                 "approve",
-                () => approveStaffComplaintResolution(token, complaintId, payload),
+                () => approveStaffComplaintResolution(token, activeComplaintId, payload),
                 {
                   successMessage: "Resolution approved and complaint closed.",
                 }
@@ -359,7 +389,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             onReturnResolution={(payload) =>
               runMutation(
                 "return",
-                () => returnStaffComplaintResolution(token, complaintId, payload),
+                () => returnStaffComplaintResolution(token, activeComplaintId, payload),
                 {
                   successMessage: "Resolution returned to the assigned department for revision.",
                 }
@@ -369,7 +399,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
               runMutation(
                 "legacy-close",
                 () =>
-                  updateStaffComplaintStatus(token, complaintId, {
+                  updateStaffComplaintStatus(token, activeComplaintId, {
                     status: "CLOSED",
                     ...(payload?.note ? { note: payload.note } : {}),
                   }),
@@ -389,7 +419,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
                 busyAction={busyAction}
                 escalationFieldErrors={escalationFieldErrors}
                 onEscalate={(payload) =>
-                  runMutation("escalate", () => escalateStaffComplaint(token, complaintId, payload), {
+                  runMutation("escalate", () => escalateStaffComplaint(token, activeComplaintId, payload), {
                     successMessage: "Complaint formally escalated.",
                     target: "escalation",
                   })
@@ -397,7 +427,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
                 onAcknowledgeEscalation={() =>
                   runMutation(
                     "acknowledge-escalation",
-                    () => acknowledgeStaffComplaintEscalation(token, complaintId),
+                    () => acknowledgeStaffComplaintEscalation(token, activeComplaintId),
                     {
                       successMessage: "Formal escalation acknowledged.",
                       target: "escalation",
@@ -407,7 +437,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
                 onRequestManagementAttention={(payload) =>
                   runMutation(
                     "request-attention",
-                    () => requestStaffManagementAttention(token, complaintId, payload),
+                    () => requestStaffManagementAttention(token, activeComplaintId, payload),
                     {
                       successMessage: (result) =>
                         result?.duplicate
@@ -429,7 +459,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
                   onRevokeTrackingToken={() =>
                     runMutation(
                       "revoke-token",
-                      () => revokeStaffComplaintTrackingToken(token, complaintId),
+                      () => revokeStaffComplaintTrackingToken(token, activeComplaintId),
                       {
                         successMessage: "Guest tracking link revoked.",
                         refetchAfter: true,
@@ -439,7 +469,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
                   onRegenerateTrackingToken={() =>
                     runMutation(
                       "regenerate-token",
-                      () => regenerateStaffComplaintTrackingToken(token, complaintId),
+                      () => regenerateStaffComplaintTrackingToken(token, activeComplaintId),
                       {
                         successMessage: "New guest tracking link generated.",
                         refetchAfter: true,
@@ -461,7 +491,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             busyAction={busyAction}
             noteFieldErrors={noteFieldErrors}
             onAddUpdate={(payload) =>
-              runMutation("add-update", () => addStaffProgressUpdate(token, complaintId, payload), {
+              runMutation("add-update", () => addStaffProgressUpdate(token, activeComplaintId, payload), {
                 successMessage: "Guest-visible update posted.",
                 target: "note",
                 refetchAfter: true,
@@ -484,7 +514,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             ? (payload) =>
                 runMutation(
                   "send-guest-comm",
-                  () => sendStaffGuestCommunication(token, complaintId, payload),
+                  () => sendStaffGuestCommunication(token, activeComplaintId, payload),
                   {
                     successMessage: (result) =>
                       result?.duplicate
@@ -501,7 +531,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             ? () =>
                 runMutation(
                   "dismiss-awaiting",
-                  () => dismissStaffAwaitingCommunication(token, complaintId),
+                  () => dismissStaffAwaitingCommunication(token, activeComplaintId),
                   {
                     successMessage: "Awaiting guest communication reminder dismissed.",
                   }
