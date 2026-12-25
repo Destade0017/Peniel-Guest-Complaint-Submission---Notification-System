@@ -164,4 +164,31 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
     expect(css).toContain("scroll-behavior: auto");
   });
+
+  it("uses deliberate narrow-screen header identity without truncation and keeps footer touch targets >= 44px through tablet breakpoints", () => {
+    render(<GuestCareApp links={PROD_LINKS} />);
+
+    const banner = screen.getByRole("banner");
+    const brandLink = within(banner).getByRole("link", { name: /Peniel Serviced Apartments/i });
+    expect(within(brandLink).getByRole("img", { name: "Peniel Serviced Apartments" })).toBeInTheDocument();
+
+    const fullName = within(brandLink).getByText("Peniel Serviced Apartments");
+    expect(fullName.className).toContain("hidden");
+    expect(fullName.className).toContain("sm:block");
+    expect(fullName.className).toContain("whitespace-nowrap");
+    expect(fullName.className).not.toContain("truncate");
+
+    const careLabel = within(brandLink).getByText("Guest Care");
+    expect(careLabel.className).toContain("whitespace-nowrap");
+    expect(careLabel.className).not.toContain("truncate");
+
+    const footer = screen.getByRole("contentinfo");
+    const footerLinks = within(footer).getAllByRole("link");
+    expect(footerLinks.length).toBe(8);
+    for (const link of footerLinks) {
+      expect(link.className).toContain("min-h-11");
+      expect(link.className).not.toContain("md:min-h-9");
+      expect(link.className).not.toContain("sm:min-h-8");
+    }
+  });
 });

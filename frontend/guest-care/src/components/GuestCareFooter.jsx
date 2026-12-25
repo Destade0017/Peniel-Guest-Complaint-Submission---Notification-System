@@ -25,7 +25,7 @@ export function GuestCareFooter({ links }) {
               <li>
                 <a
                   href={links.submitComplaintUrl}
-                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] md:min-h-9"
+                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] xl:min-h-9"
                 >
                   Submit a Complaint
                 </a>
@@ -33,7 +33,7 @@ export function GuestCareFooter({ links }) {
               <li>
                 <a
                   href={links.trackComplaintUrl}
-                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] md:min-h-9"
+                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] xl:min-h-9"
                 >
                   Track a Complaint
                 </a>
@@ -41,7 +41,7 @@ export function GuestCareFooter({ links }) {
               <li>
                 <a
                   href={links.shareFeedbackUrl}
-                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] md:min-h-9"
+                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] xl:min-h-9"
                 >
                   Share Feedback
                 </a>
@@ -57,7 +57,7 @@ export function GuestCareFooter({ links }) {
               <li>
                 <a
                   href="#care-actions"
-                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] md:min-h-9"
+                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] xl:min-h-9"
                 >
                   Guest Care Services
                 </a>
@@ -65,7 +65,7 @@ export function GuestCareFooter({ links }) {
               <li>
                 <a
                   href="#hospitality"
-                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] md:min-h-9"
+                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] xl:min-h-9"
                 >
                   Hospitality at Peniel
                 </a>
@@ -73,7 +73,7 @@ export function GuestCareFooter({ links }) {
               <li>
                 <a
                   href="#commitments"
-                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] md:min-h-9"
+                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] xl:min-h-9"
                 >
                   Our Care Principles
                 </a>
@@ -81,7 +81,7 @@ export function GuestCareFooter({ links }) {
               <li>
                 <a
                   href="#assistance"
-                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] md:min-h-9"
+                  className="inline-flex min-h-11 items-center text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] xl:min-h-9"
                 >
                   Additional Assistance
                 </a>
@@ -95,7 +95,7 @@ export function GuestCareFooter({ links }) {
           <a
             href={links.staffLoginUrl}
             rel="nofollow"
-            className="inline-flex min-h-11 items-center text-[12px] font-normal text-[var(--text-tertiary)] underline-offset-4 transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] hover:underline sm:min-h-8"
+            className="inline-flex min-h-11 items-center text-[12px] font-normal text-[var(--text-tertiary)] underline-offset-4 transition-colors duration-[var(--duration-fast)] hover:text-[var(--text-primary)] hover:underline xl:min-h-9"
           >
             Staff Login
           </a>

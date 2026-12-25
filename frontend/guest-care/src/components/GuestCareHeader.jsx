@@ -50,16 +50,16 @@ export function GuestCareHeader({ links }) {
           <BrandLogo size="sm" alt="Peniel Serviced Apartments" />
           <span
             aria-hidden="true"
-            className="hidden h-5 w-px shrink-0 bg-[var(--border-hairline)] sm:block"
+            className="h-4 w-px shrink-0 bg-[var(--border-hairline)] sm:h-5"
           />
           <span className="min-w-0 leading-tight">
             <span
               aria-hidden="true"
-              className="block truncate text-[13px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[14px]"
+              className="hidden whitespace-nowrap text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] sm:block"
             >
               Peniel Serviced Apartments
             </span>
-            <span className="block truncate text-[11px] font-medium tracking-[0.01em] text-[var(--text-tertiary)]">
+            <span className="block whitespace-nowrap text-[13px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] sm:text-[11px] sm:font-medium sm:tracking-[0.01em] sm:text-[var(--text-tertiary)]">
               Guest Care
             </span>
           </span>
