@@ -14,17 +14,17 @@ describe("Phase 2 — Peniel Guest Care scaffold", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders the temporary scaffold successfully with zero backend calls or forms", () => {
+  it("renders the Guest Care application successfully with zero backend calls or forms", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     render(<GuestCareApp />);
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "Peniel Guest Care" })
+      screen.getByRole("heading", { level: 1, name: "Every stay deserves quiet attention." })
     ).toBeInTheDocument();
     expect(screen.getAllByText(/Peniel Serviced Apartments/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole("link", { name: "Submit a Complaint" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Track a Complaint" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Share Feedback" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Submit a Complaint/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole("link", { name: /Track/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole("link", { name: /Share Feedback/i }).length).toBeGreaterThanOrEqual(1);
 
     const footer = screen.getByRole("contentinfo");
     expect(within(footer).getByRole("link", { name: "Staff Login" })).toHaveAttribute(
@@ -71,18 +71,24 @@ describe("Phase 2 — Peniel Guest Care scaffold", () => {
     expect(links.staffLoginUrl).toBe("https://preview-staff.example.com/login");
 
     render(<GuestCareApp links={links} />);
-    expect(screen.getByRole("link", { name: "Submit a Complaint" })).toHaveAttribute(
-      "href",
-      "https://preview-guest.example.com/"
-    );
-    expect(screen.getByRole("link", { name: "Track a Complaint" })).toHaveAttribute(
-      "href",
-      "https://preview-guest.example.com/track"
-    );
-    expect(screen.getByRole("link", { name: "Share Feedback" })).toHaveAttribute(
-      "href",
-      "https://preview-guest.example.com/feedback"
-    );
+    const submitLinks = screen.getAllByRole("link", { name: /Submit a Complaint/i });
+    expect(submitLinks.length).toBeGreaterThanOrEqual(1);
+    for (const el of submitLinks) {
+      expect(el).toHaveAttribute("href", "https://preview-guest.example.com/");
+    }
+
+    const trackLinks = screen.getAllByRole("link", { name: /Track/i });
+    expect(trackLinks.length).toBeGreaterThanOrEqual(1);
+    for (const el of trackLinks) {
+      expect(el).toHaveAttribute("href", "https://preview-guest.example.com/track");
+    }
+
+    const feedbackLinks = screen.getAllByRole("link", { name: /Share Feedback/i });
+    expect(feedbackLinks.length).toBeGreaterThanOrEqual(1);
+    for (const el of feedbackLinks) {
+      expect(el).toHaveAttribute("href", "https://preview-guest.example.com/feedback");
+    }
+
     expect(screen.getByRole("link", { name: "Staff Login" })).toHaveAttribute(
       "href",
       "https://preview-staff.example.com/login"

@@ -6,6 +6,60 @@
   --font-editorial: "Newsreader", Georgia, "Times New Roman", serif;
 }
 
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--bg-guest-canvas);
+    color: var(--text-primary);
+  }
+}
+
 .font-editorial {
   font-family: var(--font-editorial);
+  font-optical-sizing: auto;
+}
+
+.pine-surface :focus-visible {
+  outline: 2px solid var(--brand-brass-border);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 50;
+  transform: translateY(-200%);
+  border-radius: 9999px;
+  background-color: var(--brand-pine);
+  color: var(--text-on-brand);
+  padding: 0.625rem 1.125rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: var(--shadow-md);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--brand-brass-border);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .guest-care-arrow,
+  .skip-link,
+  .guest-care-fade {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .group:hover .guest-care-arrow {
+    transform: none !important;
+  }
 }

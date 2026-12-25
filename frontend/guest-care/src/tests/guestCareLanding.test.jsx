@@ -1,0 +1,167 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import GuestCareApp from "../GuestCareApp.jsx";
+import { resolvePortalLinks } from "../config/portalLinks.js";
+
+const PROD_LINKS = resolvePortalLinks({ PROD: true });
+
+describe("Phase 3 — Peniel Guest Care Landing Page", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renders all seven approved sections with Phase 1B copy and zero prohibited claims", () => {
+    render(<GuestCareApp links={PROD_LINKS} />);
+
+    // 1. Navigation header
+    const banner = screen.getByRole("banner");
+    expect(within(banner).getByRole("link", { name: /Submit a Complaint/i })).toBeInTheDocument();
+
+    // 2. Editorial Hero + Monograph panel stages
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Every stay deserves quiet attention." })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Logged on Submission")).toBeInTheDocument();
+    expect(screen.getByText("Reviewed & Assigned")).toBeInTheDocument();
+    expect(screen.getByText("Status Visibility")).toBeInTheDocument();
+
+    // 3. Guest Care Actions
+    expect(screen.getByRole("heading", { level: 2, name: "How Can We Assist You?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Submit a Complaint" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Track an Existing Complaint" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Share Guest Feedback" })).toBeInTheDocument();
+
+    // 4. Hospitality Introduction with Elim, Bethany, Ebenezer
+    const hospitalitySection = document.getElementById("hospitality");
+    expect(hospitalitySection).not.toBeNull();
+    expect(within(hospitalitySection).getByText(/Elim · Bethany · Ebenezer/)).toBeInTheDocument();
+
+    // 5. Guest Care Commitments
+    expect(screen.getByRole("heading", { level: 3, name: "Attentive Listening" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Structured Assistance" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Continuous Improvement" })).toBeInTheDocument();
+
+    // 6. Additional Assistance
+    expect(screen.getByRole("heading", { level: 2, name: /In-Stay & Online Support/i })).toBeInTheDocument();
+    expect(screen.getByText(/Peniel Front Desk directly/i)).toBeInTheDocument();
+
+    // 7. Footer with official motto
+    const footer = screen.getByRole("contentinfo");
+    expect(within(footer).getByText("We make a home for you.")).toBeInTheDocument();
+
+    // Prohibited / corrected phrases absent
+    const fullText = document.body.textContent || "";
+    expect(fullText).not.toMatch(/permanent record/i);
+    expect(fullText).not.toMatch(/approves every/i);
+    expect(fullText).not.toMatch(/within \d+ (minute|hour)/i);
+    expect(fullText).not.toMatch(/tel:|mailto:/i);
+  });
+
+  it("enforces exactly one H1, semantic landmarks, and skip-to-content link", () => {
+    render(<GuestCareApp links={PROD_LINKS} />);
+
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getAllByRole("banner")).toHaveLength(1);
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+    expect(screen.getAllByRole("contentinfo")).toHaveLength(1);
+
+    const skipLink = screen.getByRole("link", { name: "Skip to main content" });
+    expect(skipLink).toHaveAttribute("href", "#main-content");
+    expect(document.getElementById("main-content")).toBe(screen.getByRole("main"));
+  });
+
+  it("routes all complaint, tracking, and feedback links to verified destinations in the same tab via native anchors", () => {
+    render(<GuestCareApp links={PROD_LINKS} />);
+
+    const submitLinks = screen.getAllByRole("link", { name: /Submit a Complaint/i });
+    const trackLinks = screen.getAllByRole("link", { name: /Track (an existing complaint|Complaint Status|Your Complaint|a Complaint)/i });
+    const feedbackLinks = screen.getAllByRole("link", { name: /Share Feedback/i });
+
+    expect(submitLinks.length).toBeGreaterThanOrEqual(4);
+    expect(trackLinks.length).toBeGreaterThanOrEqual(4);
+    expect(feedbackLinks.length).toBeGreaterThanOrEqual(3);
+
+    for (const el of submitLinks) {
+      expect(el.tagName).toBe("A");
+      expect(el).toHaveAttribute("href", "https://guest.penielapartments.com/");
+      expect(el).not.toHaveAttribute("target");
+    }
+    for (const el of trackLinks) {
+      expect(el.tagName).toBe("A");
+      expect(el).toHaveAttribute("href", "https://guest.penielapartments.com/track");
+      expect(el).not.toHaveAttribute("target");
+    }
+    for (const el of feedbackLinks) {
+      expect(el.tagName).toBe("A");
+      expect(el).toHaveAttribute("href", "https://guest.penielapartments.com/feedback");
+      expect(el).not.toHaveAttribute("target");
+    }
+  });
+
+  it("places discreet Staff Login exclusively in the footer and nowhere in header or main", () => {
+    render(<GuestCareApp links={PROD_LINKS} />);
+
+    const banner = screen.getByRole("banner");
+    const main = screen.getByRole("main");
+    const footer = screen.getByRole("contentinfo");
+
+    expect(within(banner).queryByText(/staff/i)).not.toBeInTheDocument();
+    expect(within(main).queryByText(/staff login/i)).not.toBeInTheDocument();
+
+    const staffLink = within(footer).getByRole("link", { name: "Staff Login" });
+    expect(staffLink).toHaveAttribute("href", "https://staff.penielapartments.com/login");
+    expect(staffLink).toHaveAttribute("rel", "nofollow");
+    expect(staffLink).not.toHaveAttribute("target");
+  });
+
+  it("makes zero fetch calls, renders zero forms, and emits zero inline style attributes", () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const { container } = render(<GuestCareApp links={PROD_LINKS} />);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(container.querySelector("form")).toBeNull();
+    expect(container.querySelectorAll("[style]")).toHaveLength(0);
+  });
+
+  it("supports accessible mobile navigation disclosure with Escape dismissal and focus return", async () => {
+    const user = userEvent.setup();
+    render(<GuestCareApp links={PROD_LINKS} />);
+
+    const toggle = screen.getByRole("button", { name: "Open navigation menu" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveAttribute("aria-controls", "mobile-guest-care-nav");
+    expect(document.getElementById("mobile-guest-care-nav")).toBeNull();
+
+    // Open menu
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle).toHaveAccessibleName("Close navigation menu");
+    const panel = document.getElementById("mobile-guest-care-nav");
+    expect(panel).not.toBeNull();
+    expect(within(panel).queryByText(/staff/i)).not.toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: "Submit a Complaint" })).toHaveAttribute(
+      "href",
+      "https://guest.penielapartments.com/"
+    );
+
+    // Press Escape -> closes and restores focus to toggle button
+    await user.keyboard("{Escape}");
+    expect(document.getElementById("mobile-guest-care-nav")).toBeNull();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveFocus();
+  });
+
+  it("declares prefers-reduced-motion support and uses solid alabaster header without glass-nav", () => {
+    render(<GuestCareApp links={PROD_LINKS} />);
+    const banner = screen.getByRole("banner");
+    expect(banner.className).toContain("bg-[var(--bg-guest-canvas)]");
+    expect(banner.className).not.toContain("glass-nav");
+
+    const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
+    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(css).toContain("scroll-behavior: auto");
+  });
+});
