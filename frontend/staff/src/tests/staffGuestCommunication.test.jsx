@@ -93,8 +93,6 @@ function emptyMessagesResponse() {
 }
 
 async function openGuestEmailTab(user) {
-  const launcher = await screen.findByRole("button", { name: /Messages/i });
-  await user.click(launcher);
   const guestTab = await screen.findByRole("tab", { name: /Guest Email/i });
   await user.click(guestTab);
 }
@@ -254,10 +252,10 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     );
 
     await screen.findByText("PNL-20261216-COM001");
-    await user.click(screen.getByRole("button", { name: /Messages/i }));
-    expect(await screen.findByText("No messages yet")).toBeInTheDocument();
     expect(screen.queryByRole("tablist", { name: "Message sections" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /Guest Email/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Load Internal Conversation" }));
+    expect(await screen.findByText("No messages yet")).toBeInTheDocument();
     expect(screen.queryByText("Guest Communication")).not.toBeInTheDocument();
     expect(screen.queryByText("Inspection scheduled for 3 PM")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send Guest Email" })).not.toBeInTheDocument();
@@ -720,11 +718,11 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     ).not.toBeInTheDocument();
   });
 
-  it("Phase S4B: preserves Guest Email drafts across tab switches and close/reopen, and closes nested ConfirmDialog before Messages workspace on Escape", async () => {
+  it("Phase 5B: preserves Guest Email drafts across inline tab switches, uses blue follow-up indicator, keeps lazy activation, and closes nested ConfirmDialog on Escape", async () => {
     const user = userEvent.setup();
     const initial = buildComplaint({ awaitingGuestCommunication: true });
 
-    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       if (String(input).includes("/messages")) return Promise.resolve(emptyMessagesResponse());
       return Promise.resolve(mockJsonResponse({ data: initial }));
     });
@@ -739,29 +737,30 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
       />
     );
 
-    const launcher = await screen.findByRole("button", { name: /Messages/i });
-    expect(launcher).toHaveAttribute("aria-expanded", "false");
+    const guestTab = await screen.findByRole("tab", { name: /Guest Email/i });
     expect(screen.queryByRole("dialog", { name: "Messages" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Messages/i })).not.toBeInTheDocument();
+    // Follow-up indicator dot uses external blue token (never --brand-brass)
+    const followUpDot = guestTab.querySelector('span[aria-hidden="true"]');
+    expect(followUpDot).toHaveClass("bg-[var(--staff-external-border-accent)]");
+    expect(followUpDot).not.toHaveClass("bg-[var(--brand-brass)]");
+    // Lazy activation: zero GET /messages on initial page render
+    expect(fetchSpy.mock.calls.filter(([u]) => String(u).includes("/messages"))).toHaveLength(0);
 
-    // Open -> defaults to Internal Conversation
-    await user.click(launcher);
-    expect(launcher).toHaveAttribute("aria-expanded", "true");
-    expect(await screen.findByText("No messages yet")).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Messages" })).not.toHaveAttribute("aria-modal");
-
-    // Switch to Guest Email, enter draft, switch back to Internal, return -> draft preserved
-    await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
+    // Switch to Guest Email, enter draft, switch to Internal (activates lazy fetch), return -> draft preserved
+    await user.click(guestTab);
     await user.type(screen.getByLabelText(/Email Subject/i), "Preserved subject");
     await user.type(screen.getByLabelText(/Message to Guest/i), "Preserved body text.");
 
     await user.click(screen.getByRole("tab", { name: /Internal Conversation/i }));
-    expect(screen.getByText("No messages yet")).toBeInTheDocument();
+    expect(await screen.findByText("No messages yet")).toBeInTheDocument();
+    expect(fetchSpy.mock.calls.filter(([u]) => String(u).includes("/messages"))).toHaveLength(1);
 
-    await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
+    await user.click(guestTab);
     expect(screen.getByLabelText(/Email Subject/i)).toHaveValue("Preserved subject");
     expect(screen.getByLabelText(/Message to Guest/i)).toHaveValue("Preserved body text.");
 
-    // Open nested Dismiss Reminder ConfirmDialog -> first Escape closes ONLY the ConfirmDialog
+    // Open nested Dismiss Reminder ConfirmDialog -> Escape closes ONLY the ConfirmDialog
     await user.click(screen.getByRole("button", { name: "Dismiss Reminder" }));
     expect(
       await screen.findByRole("dialog", { name: /Dismiss awaiting communication reminder/i })
@@ -773,22 +772,11 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
         screen.queryByRole("dialog", { name: /Dismiss awaiting communication reminder/i })
       ).not.toBeInTheDocument()
     );
-    expect(screen.getByRole("dialog", { name: "Messages" })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Email Subject/i)).toHaveValue("Preserved subject");
-
-    // Second Escape closes Messages workspace and restores focus to launcher
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: "Messages" })).not.toBeInTheDocument();
-    expect(launcher).toHaveFocus();
-
-    // Reopen on the same complaint -> draft still preserved
-    await user.click(launcher);
-    await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
     expect(screen.getByLabelText(/Email Subject/i)).toHaveValue("Preserved subject");
     expect(screen.getByLabelText(/Message to Guest/i)).toHaveValue("Preserved body text.");
   });
 
-  it("Phase S4B: uses modal bottom sheet semantics with body scroll lock on mobile (< 768px)", async () => {
+  it("Phase 5B: renders inline Communications inside the mobile Messages tab (no modal dialog, no scroll lock) and avoids initial /messages fetch", async () => {
     const user = userEvent.setup();
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query) => ({
@@ -803,7 +791,7 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
     }));
 
     try {
-      vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
         if (String(input).includes("/messages")) return Promise.resolve(emptyMessagesResponse());
         return Promise.resolve(mockJsonResponse({ data: buildComplaint() }));
       });
@@ -818,16 +806,15 @@ describe("Phase 9C-4C-1 — Guest Communication & Awaiting Communication", () =>
         />
       );
 
-      const launcher = await screen.findByRole("button", { name: /Messages/i });
-      await user.click(launcher);
-
-      const mobileDialog = screen.getByRole("dialog", { name: "Messages" });
-      expect(mobileDialog).toHaveAttribute("aria-modal", "true");
-      expect(document.body.style.overflow).toBe("hidden");
-
-      await user.click(screen.getByRole("button", { name: "Close messages" }));
+      const mobileTabs = await screen.findByRole("tablist", { name: "Complaint detail sections" });
       expect(screen.queryByRole("dialog", { name: "Messages" })).not.toBeInTheDocument();
-      expect(document.body.style.overflow).toBe("");
+      expect(fetchSpy.mock.calls.filter(([u]) => String(u).includes("/messages"))).toHaveLength(0);
+
+      await user.click(within(mobileTabs).getByRole("tab", { name: "Messages" }));
+      expect(await screen.findByText("No messages yet")).toBeInTheDocument();
+      expect(document.body.style.overflow).not.toBe("hidden");
+      expect(screen.queryByRole("dialog", { name: "Messages" })).not.toBeInTheDocument();
+      expect(fetchSpy.mock.calls.filter(([u]) => String(u).includes("/messages"))).toHaveLength(1);
     } finally {
       window.matchMedia = originalMatchMedia;
     }

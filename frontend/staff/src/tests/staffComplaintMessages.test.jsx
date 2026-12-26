@@ -216,7 +216,10 @@ describe("Phase S4C — Internal Conversation API & Workspace Integration", () =
       />
     );
 
-    await user.click(await screen.findByRole("button", { name: /Messages/i }));
+    const loadBtn = await screen.findByRole("button", { name: "Load Internal Conversation" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Messages/i })).not.toBeInTheDocument();
+    await user.click(loadBtn);
     expect(await screen.findByText("Recent incoming message")).toBeInTheDocument();
     expect(screen.getByText("Facility Team")).toBeInTheDocument();
 
@@ -282,7 +285,7 @@ describe("Phase S4C — Internal Conversation API & Workspace Integration", () =
       />
     );
 
-    await user.click(await screen.findByRole("button", { name: /Messages/i }));
+    await user.click(await screen.findByRole("button", { name: "Load Internal Conversation" }));
     expect(await screen.findByText("Final period history")).toBeInTheDocument();
     expect(
       screen.getByText(/This complaint is closed\. Conversation history is read-only\./i)
@@ -508,7 +511,7 @@ describe("Phase S4C — Internal Conversation API & Workspace Integration", () =
       />
     );
 
-    await user.click(await screen.findByRole("button", { name: /Messages/i }));
+    await user.click(await screen.findByRole("button", { name: "Load Internal Conversation" }));
     await waitFor(() =>
       expect(
         screen.getAllByText(
@@ -538,10 +541,10 @@ describe("Phase S4C — Internal Conversation API & Workspace Integration", () =
       />
     );
 
-    await user.click(await screen.findByRole("button", { name: /Messages/i }));
+    await user.click(await screen.findByRole("button", { name: "Load Internal Conversation" }));
     expect(await screen.findByText("Conversation unavailable")).toBeInTheDocument();
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.querySelector(".shrink-0.border-t")).toBeNull();
+    const commsSection = screen.getByRole("region", { name: "Communications" });
+    expect(commsSection.querySelector(".shrink-0.border-t")).toBeNull();
   });
 });
 
@@ -643,8 +646,8 @@ describe("Cross-complaint conversation isolation", () => {
       />
     );
 
-    // Open Messages on cmp-1 and type drafts in both tabs
-    await user.click(await screen.findByRole("button", { name: /Messages/i }));
+    // Activate inline Internal Conversation on cmp-1 and type drafts in both tabs
+    await user.click(await screen.findByRole("button", { name: "Load Internal Conversation" }));
     expect(await screen.findByText("Message belonging only to cmp-1")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Internal message"), "Unsaved cmp-1 internal draft");
 
@@ -653,7 +656,7 @@ describe("Cross-complaint conversation isolation", () => {
     await user.type(screen.getByLabelText(/Email Subject/i), "Unsaved cmp-1 subject");
     await user.type(screen.getByLabelText(/Message to Guest/i), "Unsaved cmp-1 body");
 
-    // Switch complaintId directly on the same StaffComplaintDetailPage instance while Messages is open
+    // Switch complaintId directly on the same StaffComplaintDetailPage instance
     rerender(
       <StaffComplaintDetailPage
         token="mgmt-jwt"
@@ -664,10 +667,9 @@ describe("Cross-complaint conversation isolation", () => {
       />
     );
 
-    // Must immediately show loading skeleton with zero stale cmp-1 data or open dialog
+    // Must immediately show loading skeleton with zero stale cmp-1 data
     expect(screen.getByLabelText("Loading complaint details")).toBeInTheDocument();
     expect(screen.queryByText("Complaint One Subject")).not.toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     // Resolve cmp-2 detail
     await act(async () => {
@@ -675,14 +677,14 @@ describe("Cross-complaint conversation isolation", () => {
     });
 
     expect(await screen.findByText("Complaint Two Subject")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    // Reopen Messages on cmp-2: Internal Conversation is default tab with ONLY cmp-2 message & empty draft
-    await user.click(screen.getByRole("button", { name: /Messages/i }));
+    // Lazy activation resets on cmp-2: Internal Conversation is default tab and requires explicit activation
     expect(screen.getByRole("tab", { name: /Internal Conversation/i })).toHaveAttribute(
       "aria-selected",
       "true"
     );
+    expect(screen.queryByText("Message belonging only to cmp-1")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Load Internal Conversation" }));
     expect(await screen.findByText("Message belonging only to cmp-2")).toBeInTheDocument();
     expect(screen.queryByText("Message belonging only to cmp-1")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Internal message")).toHaveValue("");
@@ -855,7 +857,6 @@ describe("Cross-complaint conversation isolation", () => {
       />
     );
 
-    await user.click(screen.getByRole("button", { name: /Messages/i }));
     await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
     await user.type(screen.getByLabelText(/Email Subject/i), "Draft for cmp-1");
     await user.type(screen.getByLabelText(/Message to Guest/i), "Body for cmp-1");
@@ -873,15 +874,12 @@ describe("Cross-complaint conversation isolation", () => {
       />
     );
 
-    // Panel closes immediately on complaint switch
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-
-    // Reopen -> tab resets to Internal Conversation, Guest Email inputs are cleared
-    await user.click(screen.getByRole("button", { name: /Messages/i }));
+    // Tab resets to Internal Conversation with lazy prompt, and Guest Email inputs are cleared
     expect(screen.getByRole("tab", { name: /Internal Conversation/i })).toHaveAttribute(
       "aria-selected",
       "true"
     );
+    expect(screen.getByRole("button", { name: "Load Internal Conversation" })).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: /Guest Email/i }));
     expect(screen.getByLabelText(/Email Subject/i)).toHaveValue("");
     expect(screen.getByLabelText(/Message to Guest/i)).toHaveValue("");

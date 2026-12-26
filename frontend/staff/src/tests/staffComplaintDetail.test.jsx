@@ -2015,13 +2015,15 @@ describe("Phase 4 — Responsive D6 Tablet Drawer & D7 Mobile Workspace", () => 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("D7 Mobile: switches Details / Actions / Activity tabs and renders sticky primary action only for role-permitted states", async () => {
+  it("D7 Mobile: uses Details | Messages | Activity tabs, keeps workflow actions in Details, and renders sticky primary action only for role-permitted states", async () => {
     mockViewport("mobile");
     const user = userEvent.setup();
     const submitted = buildComplaint({ status: "SUBMITTED" });
 
-    // MANAGEMENT on SUBMITTED -> sticky bar shown
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: submitted }));
+    // MANAGEMENT on SUBMITTED -> sticky bar shown & workflow actions accessible inside Details
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse({ data: submitted }));
     const { unmount } = render(
       <StaffComplaintDetailPage
         token="mgmt-jwt"
@@ -2034,15 +2036,20 @@ describe("Phase 4 — Responsive D6 Tablet Drawer & D7 Mobile Workspace", () => 
 
     const tablist = await screen.findByRole("tablist", { name: "Complaint detail sections" });
     expect(within(tablist).getByRole("tab", { name: "Details" })).toHaveAttribute("aria-selected", "true");
+    expect(within(tablist).getByRole("tab", { name: "Messages" })).toBeInTheDocument();
+    expect(within(tablist).getByRole("tab", { name: "Activity" })).toBeInTheDocument();
+    expect(within(tablist).queryByRole("tab", { name: "Actions" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Complaint Description" })).toBeInTheDocument();
-
-    const stickyBtn = screen.getByRole("button", { name: "Review Complaint" });
-    await user.click(stickyBtn);
-    expect(within(tablist).getByRole("tab", { name: "Actions" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("button", { name: "Approve Complaint" })).toBeInTheDocument();
+    expect(fetchSpy.mock.calls.filter(([u]) => String(u).includes("/messages"))).toHaveLength(0);
 
     await user.click(within(tablist).getByRole("tab", { name: "Activity" }));
     expect(screen.getByText("Activity History")).toBeInTheDocument();
+
+    const stickyBtn = screen.getByRole("button", { name: "Review Complaint" });
+    await user.click(stickyBtn);
+    expect(within(tablist).getByRole("tab", { name: "Details" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Approve Complaint" })).toBeInTheDocument();
     unmount();
 
     // FRONT_DESK on SUBMITTED -> NO sticky bottom action bar
