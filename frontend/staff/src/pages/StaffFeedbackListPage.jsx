@@ -79,12 +79,14 @@ function replaceSelectedUrl(id) {
   }
 }
 
+const SPLIT_PANE_MEDIA_QUERY = "(min-width: 1280px)";
+
 function useFeedbackViewportMode() {
   const getIsDesktop = () => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
       return true;
     }
-    return window.matchMedia("(min-width: 1024px)").matches;
+    return window.matchMedia(SPLIT_PANE_MEDIA_QUERY).matches;
   };
 
   const [isDesktop, setIsDesktop] = useState(getIsDesktop);
@@ -93,7 +95,7 @@ function useFeedbackViewportMode() {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
       return undefined;
     }
-    const mq = window.matchMedia("(min-width: 1024px)");
+    const mq = window.matchMedia(SPLIT_PANE_MEDIA_QUERY);
     const handleChange = (event) => setIsDesktop(event.matches);
     setIsDesktop(mq.matches);
 
@@ -570,7 +572,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
 
   return (
     <section aria-labelledby="staff-feedback-heading" className="min-w-0">
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_440px] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_440px] xl:items-start">
         {/* LEFT PANE — Guest Feedback List & Controls */}
         {showListPane && (
           <div className="min-w-0 space-y-4">
@@ -1041,7 +1043,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
 
         {/* RIGHT PANE — Embedded FeedbackDetailWorkspace (or Compact Detail View) */}
         {showDetailPane && (
-          <div className="min-w-0 space-y-3 lg:sticky lg:top-6 lg:self-start">
+          <div className="min-w-0 space-y-3 xl:sticky xl:top-6 xl:self-start">
             {!isDesktop && (
               <Button
                 variant="secondary"
@@ -1053,7 +1055,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
               </Button>
             )}
 
-            <div className="overflow-x-clip rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)] lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
+            <div className="overflow-x-clip rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)] xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
               {selectedId ? (
                 <FeedbackDetailWorkspace
                   key={selectedId}

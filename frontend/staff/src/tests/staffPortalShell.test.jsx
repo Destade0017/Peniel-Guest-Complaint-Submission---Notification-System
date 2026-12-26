@@ -659,9 +659,10 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     expect(headerInner).not.toHaveClass("max-w-6xl");
   });
 
-  it("keeps header inner width synchronized with main content wrapper across /, /complaints, /feedback, and /feedback/:id", async () => {
+  it("keeps header inner width synchronized with main content wrapper and enforces unified sidebar across top-level routes while preserving rail-light on complaint details", async () => {
     const user = userEvent.setup();
     const feedbackId = "fb-align-1";
+    const complaintId = "cmp-rail-1";
     window.localStorage.setItem("peniel_staff_token", "valid-jwt");
     window.history.replaceState({}, "", "/");
 
@@ -672,6 +673,28 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
       }
       if (url.includes("/api/v1/complaints/categories") || url.includes("/api/v1/categories")) {
         return mockJsonResponse({ data: [] });
+      }
+      if (url.includes(`/api/v1/staff/complaints/${complaintId}`)) {
+        return mockJsonResponse({
+          data: {
+            id: complaintId,
+            reference: "PEN-RAIL-001",
+            status: "SUBMITTED",
+            subject: "Air conditioning check",
+            description: "Cooling feels weak in the bedroom.",
+            guestName: "Sample Guest",
+            guestEmail: "sample@example.invalid",
+            guestPhone: "+2348000000000",
+            roomNumber: "204",
+            block: "ELIM",
+            category: "MAINTENANCE",
+            createdAt: "2026-12-26T08:00:00.000Z",
+            updatedAt: "2026-12-26T08:00:00.000Z",
+            timeline: [],
+            internalNotes: [],
+            escalations: [],
+          },
+        });
       }
       if (url.includes("/api/v1/staff/complaints")) {
         return mockJsonResponse({
@@ -708,6 +731,19 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
           },
         });
       }
+      if (url.includes("/api/v1/staff/notifications/stats")) {
+        return mockJsonResponse({
+          data: { total: 0, sent: 0, pending: 0, processing: 0, failed: 0, retryable: 0, blocked: 0 },
+        });
+      }
+      if (url.includes("/api/v1/staff/notifications")) {
+        return mockJsonResponse({
+          data: {
+            items: [],
+            pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
+          },
+        });
+      }
       return mockJsonResponse({ data: {} });
     });
 
@@ -737,20 +773,42 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/feedback"));
     expect(screen.getByRole("complementary", { name: "Staff workspace sidebar" })).toHaveAttribute(
       "data-shell-variant",
-      "rail-dark"
+      "sidebar"
     );
     expect(document.querySelector("header > div")).toHaveClass("max-w-[1360px]");
     expect(document.querySelector("main").parentElement).toHaveClass("max-w-[1360px]");
+
+    // Notifications (/notifications)
+    await user.click(within(nav).getByRole("button", { name: "Notifications" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/notifications"));
+    expect(screen.getByRole("complementary", { name: "Staff workspace sidebar" })).toHaveAttribute(
+      "data-shell-variant",
+      "sidebar"
+    );
+    expect(document.querySelector("header > div")).toHaveClass("max-w-6xl");
+    expect(document.querySelector("main").parentElement).toHaveClass("max-w-6xl");
 
     unmount();
 
     // Feedback Detail (/feedback/:id)
     window.history.replaceState({}, "", `/feedback/${feedbackId}`);
+    const fbDetail = render(<App />);
+    await screen.findByRole("navigation", { name: "Staff portal navigation" });
+    expect(screen.getByRole("complementary", { name: "Staff workspace sidebar" })).toHaveAttribute(
+      "data-shell-variant",
+      "sidebar"
+    );
+    expect(document.querySelector("header > div")).toHaveClass("max-w-6xl");
+    expect(document.querySelector("main").parentElement).toHaveClass("max-w-6xl");
+    fbDetail.unmount();
+
+    // Complaint Details (/complaints/:id) retains compact light icon rail
+    window.history.replaceState({}, "", `/complaints/${complaintId}`);
     render(<App />);
     await screen.findByRole("navigation", { name: "Staff portal navigation" });
     expect(screen.getByRole("complementary", { name: "Staff workspace sidebar" })).toHaveAttribute(
       "data-shell-variant",
-      "rail-dark"
+      "rail-light"
     );
     expect(document.querySelector("header > div")).toHaveClass("max-w-6xl");
     expect(document.querySelector("main").parentElement).toHaveClass("max-w-6xl");

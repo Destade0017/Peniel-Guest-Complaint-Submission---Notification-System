@@ -333,11 +333,7 @@ export default function StaffApp() {
                 : "dashboard";
 
   const shellVariant =
-    parsed.kind === "complaint-detail"
-      ? "rail-light"
-      : parsed.kind === "feedback-list" || parsed.kind === "feedback-detail"
-        ? "rail-dark"
-        : "sidebar";
+    parsed.kind === "complaint-detail" ? "rail-light" : "sidebar";
 
   const shellContentOffset =
     shellVariant === "rail-light" || shellVariant === "rail-dark"

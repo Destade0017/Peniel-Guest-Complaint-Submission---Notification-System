@@ -138,7 +138,7 @@ function mockMatchMedia(matches) {
   const listeners = new Set();
   const mq = {
     matches,
-    media: "(min-width: 1024px)",
+    media: "(min-width: 1280px)",
     addEventListener: vi.fn((event, cb) => {
       if (event === "change") listeners.add(cb);
     }),
@@ -703,7 +703,7 @@ describe("Phase 6C — StaffFeedbackListPage (D5 Master-Detail Workspace)", () =
     expect(await screen.findByText("Compliment — Food")).toBeInTheDocument();
   });
 
-  it("uses deliberate list-to-detail transition with Back button on compact (<1024px) viewports while preserving filters", async () => {
+  it("uses deliberate list-to-detail transition with Back button on compact (<1280px) viewports while preserving filters", async () => {
     mockMatchMedia(false);
     vi.spyOn(globalThis, "fetch").mockImplementation(makeFeedbackMock());
 
@@ -716,6 +716,8 @@ describe("Phase 6C — StaffFeedbackListPage (D5 Master-Detail Workspace)", () =
         onLogout={vi.fn()}
       />
     );
+
+    expect(window.matchMedia).toHaveBeenCalledWith("(min-width: 1280px)");
 
     // Starts in list view — detail pane not rendered yet
     expect(await screen.findByText("PFB-20261216-AAA111")).toBeInTheDocument();
@@ -737,6 +739,28 @@ describe("Phase 6C — StaffFeedbackListPage (D5 Master-Detail Workspace)", () =
     await user.click(screen.getByRole("button", { name: "Back to Feedback List" }));
     expect(await screen.findByRole("region", { name: "Filter feedback" })).toBeInTheDocument();
     expect(screen.getByText("Status: New")).toBeInTheDocument();
+  });
+
+  it("applies 380px xl and 440px 2xl split-pane grid classes at >=1280px", async () => {
+    mockMatchMedia(true);
+    vi.spyOn(globalThis, "fetch").mockImplementation(makeFeedbackMock());
+
+    render(
+      <StaffFeedbackListPage
+        token="jwt-token"
+        user={MGMT_USER}
+        onSelectFeedback={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(window.matchMedia).toHaveBeenCalledWith("(min-width: 1280px)");
+    await screen.findByText("PFB-20261216-AAA111");
+    const section = screen.getByRole("region", { name: "Guest Feedback" });
+    const splitGrid = section.firstElementChild;
+    expect(splitGrid.className).toContain("xl:grid-cols-[minmax(0,1fr)_380px]");
+    expect(splitGrid.className).toContain("2xl:grid-cols-[minmax(0,1fr)_440px]");
+    expect(splitGrid.className).toContain("xl:items-start");
   });
 
   it("Phase 3F: renders accessible feedback heading, filter region with active chips, and pagination landmark", async () => {
