@@ -18,6 +18,7 @@ export function ComplaintTrackingControls({
   complaint,
   userRole,
   busyAction,
+  embedded = false,
   onRevokeTrackingToken,
   onRegenerateTrackingToken,
 }) {
@@ -79,11 +80,21 @@ export function ComplaintTrackingControls({
   return (
     <section
       aria-label="Guest Tracking Token Controls"
-      className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3"
+      className={
+        embedded
+          ? "space-y-3"
+          : "rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3"
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+          <h2
+            className={
+              embedded
+                ? "text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]"
+                : "text-[13px] font-semibold text-[var(--text-primary)]"
+            }
+          >
             Guest Tracking Access
           </h2>
           {isAnonymised ? (

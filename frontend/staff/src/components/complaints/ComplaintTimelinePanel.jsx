@@ -47,6 +47,7 @@ export function ComplaintTimelinePanel({
   userRole,
   busyAction,
   noteFieldErrors = {},
+  embedded = false,
   onAddUpdate,
 }) {
   const isFullReadRole = userRole === "MANAGEMENT" || userRole === "FRONT_DESK";
@@ -144,79 +145,103 @@ export function ComplaintTimelinePanel({
     }
   }
 
-  return (
-    <Card className="rounded-xl">
-      <CardHeader className="border-b border-[var(--border-hairline)] pb-3.5">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-          <div className="min-w-0 flex-1">
+  const headerContent = (
+    <>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+        <div className="min-w-0 flex-1">
+          {embedded ? (
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+              Activity History
+            </h2>
+          ) : (
             <CardTitle className="text-[16px]">Activity History</CardTitle>
-            <CardDescription>
-              {isFullReadRole
-                ? "Tracking updates, resolutions, and complaint audit trail."
-                : "Historical updates and resolution proposals."}
-            </CardDescription>
-          </div>
-
-          {isFullReadRole && (
-            <Button
-              type="button"
-              variant={composerOpen ? "ghost" : "secondary"}
-              size="sm"
-              className="shrink-0 self-start"
-              aria-expanded={composerOpen}
-              aria-controls={composerPanelId}
-              disabled={isBusy}
-              onClick={() => {
-                setLocalErrors({});
-                setComposerOpen((prev) => !prev);
-              }}
-            >
-              {composerOpen ? "Cancel" : "Post Guest Update"}
-            </Button>
           )}
+          <p className="mt-1 text-[12.5px] text-[var(--text-tertiary)]">
+            {isFullReadRole
+              ? "Tracking updates, resolutions, and complaint audit trail."
+              : "Historical updates and resolution proposals."}
+          </p>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Activity history views"
-          onKeyDown={handleTabKeyDown}
-          className={`mt-3.5 grid gap-1 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1 ${
-            isFullReadRole ? "grid-cols-3" : "grid-cols-2"
-          }`}
-        >
-          {tabs.map((tab) => {
-            const isSelected = effectiveTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                ref={(el) => {
-                  tabRefs.current[tab.id] = el;
-                }}
-                id={`${baseId}-tab-${tab.id}`}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                aria-controls={`${baseId}-panel-${tab.id}`}
-                tabIndex={isSelected ? 0 : -1}
-                onClick={() => setActiveTab(tab.id)}
-                className={[
-                  "inline-flex min-h-[38px] sm:min-h-[34px] flex-wrap items-center justify-center gap-1 rounded-[8px] px-2 py-1.5 text-[12px] sm:text-[13px] font-medium leading-tight transition-[background-color,color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] cursor-pointer",
-                  isSelected
-                    ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-                ].join(" ")}
+        {isFullReadRole && (
+          <Button
+            type="button"
+            variant={composerOpen ? "ghost" : "secondary"}
+            size="sm"
+            className="shrink-0 self-start"
+            aria-expanded={composerOpen}
+            aria-controls={composerPanelId}
+            disabled={isBusy}
+            onClick={() => {
+              setLocalErrors({});
+              setComposerOpen((prev) => !prev);
+            }}
+          >
+            {composerOpen ? "Cancel" : "Post Guest Update"}
+          </Button>
+        )}
+      </div>
+
+      <div
+        role="tablist"
+        aria-label="Activity history views"
+        onKeyDown={handleTabKeyDown}
+        className={
+          embedded
+            ? "mt-3 flex flex-wrap items-center gap-1.5"
+            : `mt-3.5 grid gap-1 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1 ${
+                isFullReadRole ? "grid-cols-3" : "grid-cols-2"
+              }`
+        }
+      >
+        {tabs.map((tab) => {
+          const isSelected = effectiveTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              ref={(el) => {
+                tabRefs.current[tab.id] = el;
+              }}
+              id={`${baseId}-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              aria-controls={`${baseId}-panel-${tab.id}`}
+              tabIndex={isSelected ? 0 : -1}
+              onClick={() => setActiveTab(tab.id)}
+              className={
+                embedded
+                  ? [
+                      "inline-flex min-h-8 items-center justify-center gap-1 rounded-full border px-3 py-1 text-[12px] font-medium leading-tight transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer",
+                      isSelected
+                        ? "border-[var(--staff-navy)] bg-[var(--staff-navy)] text-white"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted-surface)] hover:text-[var(--text-primary)]",
+                    ].join(" ")
+                  : [
+                      "inline-flex min-h-[38px] sm:min-h-[34px] flex-wrap items-center justify-center gap-1 rounded-[8px] px-2 py-1.5 text-[12px] sm:text-[13px] font-medium leading-tight transition-[background-color,color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] cursor-pointer",
+                      isSelected
+                        ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+                    ].join(" ")
+              }
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`text-[11px] font-normal tabular-nums ${
+                  embedded && isSelected ? "text-white/80" : "text-[var(--text-tertiary)]"
+                }`}
               >
-                <span>{tab.label}</span>
-                <span className="text-[11px] font-normal text-[var(--text-tertiary)] tabular-nums">
-                  ({tab.count})
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </CardHeader>
+                ({tab.count})
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
 
-      <CardContent className="pt-4 space-y-4">
+  const bodyContent = (
+    <>
         {isFullReadRole && composerOpen && (
           <div
             id={composerPanelId}
@@ -488,7 +513,24 @@ export function ComplaintTimelinePanel({
               </div>
             ))}
         </div>
-      </CardContent>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <section className="space-y-4 border-t border-[var(--border-hairline)] pt-6">
+        <div className="space-y-1">{headerContent}</div>
+        <div className="space-y-4">{bodyContent}</div>
+      </section>
+    );
+  }
+
+  return (
+    <Card className="rounded-xl">
+      <CardHeader className="border-b border-[var(--border-hairline)] pb-3.5">
+        {headerContent}
+      </CardHeader>
+      <CardContent className="pt-4 space-y-4">{bodyContent}</CardContent>
     </Card>
   );
 }

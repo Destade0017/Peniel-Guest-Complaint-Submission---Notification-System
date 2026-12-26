@@ -38,6 +38,7 @@ function ComplaintMessagesWorkspaceInner({
   userRole,
   busyAction,
   commFieldErrors = {},
+  bottomOffsetClass = "bottom-20 right-4 sm:bottom-5 sm:right-5",
   onSendGuestCommunication,
   onDismissAwaitingCommunication,
   onLogout,
@@ -153,7 +154,7 @@ function ComplaintMessagesWorkspaceInner({
         onClick={handleToggle}
         aria-expanded={open}
         aria-controls={open ? titleId : undefined}
-        className="fixed bottom-5 right-5 z-40 inline-flex min-h-11 items-center gap-2 rounded-full border border-transparent bg-[var(--brand-pine)] px-4 py-2.5 text-[14px] font-medium text-[var(--text-on-brand)] shadow-[var(--shadow-md)] transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:bg-[var(--brand-pine-hover)] active:scale-[0.98] motion-reduce:transition-none cursor-pointer"
+        className={`fixed ${bottomOffsetClass} z-40 inline-flex min-h-11 items-center gap-2 rounded-full border border-transparent bg-[var(--brand-pine)] px-4 py-2.5 text-[14px] font-medium text-[var(--text-on-brand)] shadow-[var(--shadow-md)] transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:bg-[var(--brand-pine-hover)] active:scale-[0.98] motion-reduce:transition-none cursor-pointer`}
       >
         <svg
           aria-hidden="true"

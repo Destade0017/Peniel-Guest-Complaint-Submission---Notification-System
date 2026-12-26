@@ -32,6 +32,7 @@ export function ComplaintEscalationPanel({
   userRole,
   busyAction,
   escalationFieldErrors = {},
+  embedded = false,
   onEscalate,
   onAcknowledgeEscalation,
   onRequestManagementAttention,
@@ -108,13 +109,20 @@ export function ComplaintEscalationPanel({
       setAcknowledgeConfirmOpen(false);
     }
 
-    return (
+    const sectionShellClass = embedded
+    ? "space-y-3"
+    : "rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3";
+  const headingClass = embedded
+    ? "text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]"
+    : "text-[13px] font-semibold text-[var(--text-primary)]";
+
+  return (
       <section
         aria-label="Formal Escalation"
-        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3"
+        className={sectionShellClass}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+          <h2 className={headingClass}>
             Formal Escalation
           </h2>
           {isPendingAcknowledgement && <Badge tone="error">Pending Acknowledgement</Badge>}
@@ -281,10 +289,20 @@ export function ComplaintEscalationPanel({
   return (
     <section
       aria-label="Management Attention"
-      className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3"
+      className={
+        embedded
+          ? "space-y-3"
+          : "rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3"
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+        <h2
+          className={
+            embedded
+              ? "text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]"
+              : "text-[13px] font-semibold text-[var(--text-primary)]"
+          }
+        >
           Management Attention
         </h2>
         {isPendingAcknowledgement && <Badge tone="error">Formally Escalated</Badge>}

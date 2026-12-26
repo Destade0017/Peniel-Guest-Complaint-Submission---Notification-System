@@ -25,6 +25,7 @@ export function ComplaintWorkflowActions({
   userRole,
   busyAction,
   actionFieldErrors = {},
+  embedded = false,
   onAssign,
   onReassign,
   onReject,
@@ -34,7 +35,12 @@ export function ComplaintWorkflowActions({
   onReturnResolution,
   onCloseLegacyResolved,
 }) {
-  const isBusy = Boolean(busyAction);
+  const sectionShellClass = embedded
+    ? "space-y-3"
+    : "rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3";
+  const headingClass = embedded
+    ? "text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]"
+    : "text-[13px] font-semibold text-[var(--text-primary)]";
   const status = complaint.status;
 
   // Management — Assign / Approve modal
