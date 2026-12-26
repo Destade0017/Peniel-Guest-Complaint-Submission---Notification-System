@@ -818,4 +818,194 @@ describe("Phase 6B — FeedbackDetailWorkspace Extraction & Race Hardening", () 
       "--staff-internal-"
     );
   });
+
+  it("prevents stale Archive mutation (200 and 409) from feedback A from affecting feedback B's record, confirmation panel, or draft", async () => {
+    const user = userEvent.setup();
+    let resolveArchiveA1;
+    let rejectArchiveA2;
+    let archivePostCount = 0;
+    let fbAGets = 0;
+
+    const fbA = makeFeedback({ id: "fb-A", reference: "PFB-ARCH-AAA", status: "REVIEWED" });
+    const fbB = makeFeedback({ id: "fb-B", reference: "PFB-ARCH-BBB", status: "COMPLETED" });
+    const onFeedbackUpdated = vi.fn();
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
+      const target = String(url);
+      if (target.endsWith("/fb-A/archive") && init?.method === "POST") {
+        archivePostCount += 1;
+        if (archivePostCount === 1) {
+          return new Promise((resolve) => {
+            resolveArchiveA1 = resolve;
+          });
+        }
+        return new Promise((_, reject) => {
+          rejectArchiveA2 = reject;
+        });
+      }
+      if (target.endsWith("/fb-A")) {
+        fbAGets += 1;
+        return Promise.resolve(mockJson({ data: fbA }));
+      }
+      if (target.endsWith("/fb-B")) {
+        return Promise.resolve(mockJson({ data: fbB }));
+      }
+      return Promise.resolve(mockJson({ data: fbB }));
+    });
+
+    const { rerender } = render(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-A"
+        onFeedbackUpdated={onFeedbackUpdated}
+        onLogout={vi.fn()}
+      />
+    );
+
+    await screen.findByText("PFB-ARCH-AAA");
+    await user.click(screen.getByRole("button", { name: "Archive Feedback" }));
+    const confirmBtnA1 = screen.getByRole("button", { name: "Confirm Archive" });
+    await user.click(confirmBtnA1);
+    await user.click(confirmBtnA1); // duplicate click blocked while pending
+    expect(archivePostCount).toBe(1);
+    await waitFor(() => expect(typeof resolveArchiveA1).toBe("function"));
+
+    // Switch to B, open B's own archive confirmation panel, and enter a draft transition note
+    rerender(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-B"
+        onFeedbackUpdated={onFeedbackUpdated}
+        onLogout={vi.fn()}
+      />
+    );
+    await screen.findByText("PFB-ARCH-BBB");
+    await user.type(screen.getByLabelText("Optional Transition Note"), "Draft note for B");
+    await user.click(screen.getByRole("button", { name: "Archive Feedback" }));
+    expect(screen.getByRole("region", { name: "Confirm archive feedback" })).toBeInTheDocument();
+
+    // Resolve stale A archive 200 -> B's record, open confirmation, and draft remain unaffected
+    resolveArchiveA1(mockJson({ data: { ...fbA, status: "ARCHIVED" } }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByText("PFB-ARCH-BBB")).toBeInTheDocument();
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Confirm archive feedback" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm Archive" })).not.toBeDisabled();
+    expect(screen.getByLabelText("Optional Transition Note")).toHaveValue("Draft note for B");
+    expect(screen.queryByText(/Feedback has been archived/i)).not.toBeInTheDocument();
+    expect(onFeedbackUpdated).not.toHaveBeenCalled();
+
+    // Start second archive on A, switch to B, then reject A with 409 -> no conflict alert or refresh on B
+    rerender(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-A"
+        onFeedbackUpdated={onFeedbackUpdated}
+        onLogout={vi.fn()}
+      />
+    );
+    await screen.findByText("PFB-ARCH-AAA");
+    await user.click(screen.getByRole("button", { name: "Archive Feedback" }));
+    await user.click(screen.getByRole("button", { name: "Confirm Archive" }));
+    await waitFor(() => expect(typeof rejectArchiveA2).toBe("function"));
+
+    rerender(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-B"
+        onFeedbackUpdated={onFeedbackUpdated}
+        onLogout={vi.fn()}
+      />
+    );
+    await screen.findByText("PFB-ARCH-BBB");
+    await user.type(screen.getByLabelText("Optional Transition Note"), "Draft survives 409");
+    await user.click(screen.getByRole("button", { name: "Archive Feedback" }));
+    const aGetsBefore409 = fbAGets;
+
+    rejectArchiveA2({ status: 409, message: "Conflict on A" });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByText("PFB-ARCH-BBB")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Confirm archive feedback" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Optional Transition Note")).toHaveValue("Draft survives 409");
+    expect(screen.queryByText(/synchronised with the latest version/i)).not.toBeInTheDocument();
+    expect(fbAGets).toBe(aGetsBefore409);
+    expect(onFeedbackUpdated).not.toHaveBeenCalled();
+  });
+
+  it("prevents stale Reopen mutation from feedback A from affecting feedback B's record, confirmation panel, or draft", async () => {
+    const user = userEvent.setup();
+    let resolveReopenA;
+    let reopenPostCount = 0;
+
+    const fbA = makeFeedback({ id: "fb-A", reference: "PFB-REOP-AAA", status: "ARCHIVED" });
+    const fbB = makeFeedback({ id: "fb-B", reference: "PFB-REOP-BBB", status: "ARCHIVED" });
+    const onFeedbackUpdated = vi.fn();
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
+      const target = String(url);
+      if (target.endsWith("/fb-A/reopen") && init?.method === "POST") {
+        reopenPostCount += 1;
+        return new Promise((resolve) => {
+          resolveReopenA = resolve;
+        });
+      }
+      if (target.endsWith("/fb-A")) return Promise.resolve(mockJson({ data: fbA }));
+      if (target.endsWith("/fb-B")) return Promise.resolve(mockJson({ data: fbB }));
+      return Promise.resolve(mockJson({ data: fbB }));
+    });
+
+    const { rerender } = render(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-A"
+        onFeedbackUpdated={onFeedbackUpdated}
+        onLogout={vi.fn()}
+      />
+    );
+
+    await screen.findByText("PFB-REOP-AAA");
+    await user.click(screen.getByRole("button", { name: "Reopen to New" }));
+    const confirmBtnA = screen.getByRole("button", { name: "Confirm Reopen" });
+    await user.click(confirmBtnA);
+    await user.click(confirmBtnA); // duplicate click blocked while pending
+    expect(reopenPostCount).toBe(1);
+    await waitFor(() => expect(typeof resolveReopenA).toBe("function"));
+
+    // Switch to archived B, open B's own reopen confirmation panel, and enter a draft note
+    rerender(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-B"
+        onFeedbackUpdated={onFeedbackUpdated}
+        onLogout={vi.fn()}
+      />
+    );
+    await screen.findByText("PFB-REOP-BBB");
+    await user.type(screen.getByLabelText("Optional Transition Note"), "Reopen reason for B");
+    await user.click(screen.getByRole("button", { name: "Reopen to New" }));
+    expect(screen.getByRole("region", { name: "Confirm reopen feedback" })).toBeInTheDocument();
+
+    // Resolve stale A reopen 200 -> B remains Archived with confirmation and draft intact
+    resolveReopenA(mockJson({ data: { ...fbA, status: "NEW" } }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByText("PFB-REOP-BBB")).toBeInTheDocument();
+    expect(screen.getByText("Archived")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Confirm reopen feedback" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm Reopen" })).not.toBeDisabled();
+    expect(screen.getByLabelText("Optional Transition Note")).toHaveValue("Reopen reason for B");
+    expect(screen.queryByText(/Feedback has been reopened to New/i)).not.toBeInTheDocument();
+    expect(onFeedbackUpdated).not.toHaveBeenCalled();
+  });
 });
