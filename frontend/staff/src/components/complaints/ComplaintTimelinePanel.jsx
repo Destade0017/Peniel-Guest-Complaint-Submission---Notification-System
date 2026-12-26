@@ -707,16 +707,16 @@ function TimelineEventRow({ event, isLast }) {
   return (
     <li className="relative flex items-start gap-3 py-3 first:pt-1 last:pb-1">
       <div className="relative flex w-2.5 shrink-0 justify-center self-stretch">
-        <span
-          aria-hidden="true"
-          className={`relative z-10 mt-[6px] h-2 w-2 rounded-full ${dotClass}`}
-        />
         {!isLast && (
           <span
             aria-hidden="true"
             className="absolute bottom-[-18px] top-[16px] w-px bg-[var(--border-hairline)]"
           />
         )}
+        <span
+          aria-hidden="true"
+          className={`relative mt-[6px] h-2 w-2 rounded-full ${dotClass}`}
+        />
       </div>
 
       <div className="min-w-0 flex-1">
@@ -1045,7 +1045,7 @@ export function ComplaintTimelinePanel({
     return (
       <section
         aria-label="Activity History"
-        className="space-y-4 border-t border-[var(--border-hairline)] pt-6"
+        className="isolate space-y-4 border-t border-[var(--border-hairline)] pt-6"
       >
         <div className="space-y-1">{headerContent}</div>
         <div className="space-y-4">{bodyContent}</div>
