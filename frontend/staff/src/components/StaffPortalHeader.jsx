@@ -10,6 +10,7 @@ const ROLE_DISPLAY = Object.freeze({
 });
 
 const SECTION_TITLES = Object.freeze({
+  dashboard: "Operations Overview",
   complaints: "Complaints",
   feedback: "Feedback",
   accounts: "Staff Accounts",
@@ -103,6 +104,7 @@ export function StaffPortalHeader({
   user,
   activeSection = "complaints",
   shellVariant = "sidebar",
+  onNavigateDashboard,
   onNavigateComplaints,
   onNavigateFeedback,
   onNavigateAccounts,
@@ -134,8 +136,10 @@ export function StaffPortalHeader({
   const isCompactRail = shellVariant === "rail-light" || shellVariant === "rail-dark";
   const isDarkRail = shellVariant === "rail-dark";
 
+  const handleDashboardNav = onNavigateDashboard || onNavigateComplaints;
+
   const operationsItems = [
-    { key: "dashboard", label: "Dashboard", active: false, onClick: onNavigateComplaints },
+    { key: "dashboard", label: "Dashboard", active: activeSection === "dashboard", onClick: handleDashboardNav },
     { key: "complaints", label: "Complaints", active: activeSection === "complaints", onClick: onNavigateComplaints },
     { key: "feedback", label: "Feedback", active: activeSection === "feedback", onClick: onNavigateFeedback },
     ...(isManagement
@@ -151,7 +155,7 @@ export function StaffPortalHeader({
   ];
 
   const bottomNavItems = [
-    { key: "home", icon: "dashboard", label: "Home", active: false, onClick: onNavigateComplaints },
+    { key: "home", icon: "home", label: "Home", active: activeSection === "dashboard", onClick: handleDashboardNav },
     { key: "cases", icon: "complaints", label: "Cases", active: activeSection === "complaints", onClick: onNavigateComplaints },
     { key: "feedback", icon: "feedback", label: "Feedback", active: activeSection === "feedback", onClick: onNavigateFeedback },
     ...(isManagement
@@ -329,7 +333,7 @@ export function StaffPortalHeader({
         >
           <button
             type="button"
-            onClick={onNavigateComplaints}
+            onClick={handleDashboardNav}
             aria-label={isCompactRail ? "Peniel Staff Portal Home" : undefined}
             className="flex min-w-0 items-center gap-2.5 rounded-[8px] py-0.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
           >
@@ -586,7 +590,7 @@ export function StaffPortalHeader({
             </button>
             <button
               type="button"
-              onClick={onNavigateComplaints}
+              onClick={handleDashboardNav}
               className="flex min-w-0 items-center gap-2 rounded-[8px] py-0.5 text-left cursor-pointer"
             >
               <StaffBrandMark size="sm" alt="" className="hidden sm:inline-flex" />

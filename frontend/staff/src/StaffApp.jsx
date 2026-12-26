@@ -5,6 +5,7 @@ import { StaffBrandMark } from "./components/StaffBrandMark.jsx";
 import { StaffLoginPage } from "./pages/StaffLoginPage.jsx";
 import { StaffChangePasswordPage } from "./pages/StaffChangePasswordPage.jsx";
 import { StaffSettingsPage } from "./pages/StaffSettingsPage.jsx";
+import { StaffOverviewPage } from "./pages/StaffOverviewPage.jsx";
 import { StaffDashboardPage } from "./pages/StaffDashboardPage.jsx";
 import { StaffComplaintDetailPage } from "./pages/StaffComplaintDetailPage.jsx";
 import { StaffFeedbackListPage } from "./pages/StaffFeedbackListPage.jsx";
@@ -63,6 +64,9 @@ function parseStaffRoute(pathname) {
     return { kind: "settings" };
   }
 
+  if (path === "/complaints" || path === "/complaints/") {
+    return { kind: "complaints-list" };
+  }
   const complaintMatch = path.match(/^\/complaints\/([^/]+)\/?$/);
   if (complaintMatch) {
     return { kind: "complaint-detail", id: safeDecodePathSegment(complaintMatch[1]) };
@@ -189,6 +193,7 @@ export default function StaffApp() {
 
     const parsed = parseStaffRoute(route.path);
     const preservePath =
+      parsed.kind === "complaints-list" ||
       parsed.kind === "complaint-detail" ||
       parsed.kind === "feedback-list" ||
       parsed.kind === "feedback-detail" ||
@@ -323,7 +328,9 @@ export default function StaffApp() {
             ? "settings"
             : parsed.kind === "change-password"
               ? "account"
-              : "complaints";
+              : parsed.kind === "complaints-list" || parsed.kind === "complaint-detail"
+                ? "complaints"
+                : "dashboard";
 
   const shellVariant =
     parsed.kind === "complaint-detail"
@@ -352,7 +359,8 @@ export default function StaffApp() {
           user={staffUser}
           activeSection={activeStaffSection}
           shellVariant={shellVariant}
-          onNavigateComplaints={() => navigate("/")}
+          onNavigateDashboard={() => navigate("/")}
+          onNavigateComplaints={() => navigate("/complaints")}
           onNavigateFeedback={() => navigate("/feedback")}
           onNavigateAccounts={() => navigate("/accounts")}
           onNavigateNotifications={() => navigate("/notifications")}
@@ -495,14 +503,24 @@ export default function StaffApp() {
               token={staffToken}
               user={staffUser}
               complaintId={parsed.id}
-              onBack={() => navigate("/")}
+              onBack={() => navigate("/complaints")}
               onLogout={handleStaffLogout}
             />
-          ) : parsed.kind === "dashboard" || parsed.kind === "login" ? (
+          ) : parsed.kind === "complaints-list" ? (
             <StaffDashboardPage
               token={staffToken}
               user={staffUser}
               onSelectComplaint={(id) => navigate(`/complaints/${encodeURIComponent(id)}`)}
+              onLogout={handleStaffLogout}
+            />
+          ) : parsed.kind === "dashboard" || parsed.kind === "login" ? (
+            <StaffOverviewPage
+              token={staffToken}
+              user={staffUser}
+              onSelectComplaint={(id) => navigate(`/complaints/${encodeURIComponent(id)}`)}
+              onSelectFeedback={(id) => navigate(`/feedback/${encodeURIComponent(id)}`)}
+              onNavigateComplaints={() => navigate("/complaints")}
+              onNavigateFeedback={() => navigate("/feedback")}
               onLogout={handleStaffLogout}
             />
           ) : (
@@ -518,7 +536,7 @@ export default function StaffApp() {
                   The requested Staff Portal page does not exist.
                 </p>
                 <div className="pt-2">
-                  <Button variant="primary" onClick={() => navigate("/")}>
+                  <Button variant="primary" onClick={() => navigate("/complaints")}>
                     Back to Complaints
                   </Button>
                 </div>
