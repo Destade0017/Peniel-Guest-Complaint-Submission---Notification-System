@@ -75,6 +75,15 @@
   }
 }
 
+.lounge-evening-vignette {
+  background: linear-gradient(
+    180deg,
+    rgba(17, 33, 28, 0.08) 0%,
+    rgba(17, 33, 28, 0) 35%,
+    rgba(17, 33, 28, 0.28) 100%
+  );
+}
+
 .skip-link {
   position: fixed;
   top: 0.75rem;

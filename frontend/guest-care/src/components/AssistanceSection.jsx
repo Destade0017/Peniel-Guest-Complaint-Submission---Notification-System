@@ -1,6 +1,9 @@
+import { GUEST_CARE_MEDIA } from "../config/mediaAssets.js";
 import { ArrowIcon } from "./ArrowIcon.jsx";
 
 export function AssistanceSection({ links }) {
+  const loungeMedia = GUEST_CARE_MEDIA.assistanceLounge;
+
   const rows = [
     {
       label: "Report a Stay Issue",
@@ -23,39 +26,69 @@ export function AssistanceSection({ links }) {
     <section
       id="assistance"
       aria-labelledby="assistance-heading"
-      className="scroll-mt-20 pb-16 sm:pb-20 lg:pb-24"
+      className="pine-surface scroll-mt-20 bg-[var(--brand-pine-active)] py-16 text-[var(--bg-guest-canvas)] sm:py-20 lg:py-24"
     >
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-6 sm:p-8 lg:grid-cols-12 lg:items-start lg:gap-12 lg:p-12">
-          <div className="lg:col-span-7">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-brass-ink)] tabular-nums">
-              04 · Additional Assistance
+      <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-center lg:gap-14 lg:px-8">
+        <figure className="lg:col-span-6">
+          <div className="relative overflow-hidden rounded-[14px] border border-white/12 bg-[var(--text-primary)] shadow-[var(--shadow-lg)]">
+            <picture className="block">
+              <source srcSet={loungeMedia.webp} type="image/webp" />
+              <img
+                src={loungeMedia.fallback}
+                alt={loungeMedia.alt}
+                width={loungeMedia.width}
+                height={loungeMedia.height}
+                loading="lazy"
+                decoding="async"
+                className="aspect-[3/2] w-full object-cover object-center"
+              />
+            </picture>
+            <div
+              aria-hidden="true"
+              className="lounge-evening-vignette pointer-events-none absolute inset-0"
+            />
+          </div>
+          <figcaption className="mt-3 text-[11.5px] leading-snug text-[var(--bg-guest-canvas)]/78">
+            Illustrative hospitality imagery · Not a photograph of Peniel Serviced Apartments
+          </figcaption>
+        </figure>
+
+        <div className="lg:col-span-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-brass-border)] tabular-nums">
+            04 · Additional Assistance
+          </p>
+          <h2
+            id="assistance-heading"
+            className="font-editorial mt-2.5 text-[1.75rem] leading-[1.14] font-normal tracking-[-0.02em] text-[var(--text-on-brand)] sm:text-[2.25rem] lg:text-[2.5rem]"
+          >
+            In-Stay &amp; Online Support
+          </h2>
+
+          <div className="mt-6 border-l-2 border-[var(--brand-brass-border)] pl-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--brand-brass-border)]">
+              In-Person Assistance
             </p>
-            <h2
-              id="assistance-heading"
-              className="font-editorial mt-2.5 text-[1.75rem] leading-[1.15] font-normal tracking-[-0.02em] text-[var(--text-primary)] sm:text-[2.125rem]"
-            >
-              In-Stay &amp; Online Support
-            </h2>
-            <p className="mt-4 max-w-[54ch] text-[15px] leading-[1.68] text-[var(--text-secondary)]">
+            <p className="mt-1 text-[14.5px] leading-[1.64] text-[var(--bg-guest-canvas)]/88">
               For immediate physical assistance inside your apartment, please speak with Peniel
-              Front Desk directly. For formal logging, status tracking, or written feedback, use
-              the Peniel Guest Care Portal.
+              Front Desk directly.
             </p>
           </div>
 
-          <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)] lg:col-span-5 lg:border-t-0">
+          <p className="mt-5 text-[14.5px] leading-[1.64] text-[var(--bg-guest-canvas)]/82">
+            For formal logging, status tracking, or written feedback, continue through the Peniel
+            Guest Care Portal.
+          </p>
+
+          <div className="mt-7 divide-y divide-white/12 border-y border-white/15">
             {rows.map((row) => (
               <div
                 key={row.href}
-                className="flex flex-wrap items-center justify-between gap-2 py-4 first:pt-4 lg:first:pt-0 last:pb-0"
+                className="flex flex-wrap items-center justify-between gap-2 py-3"
               >
-                <span className="text-[13px] font-medium text-[var(--text-tertiary)]">
-                  {row.label}
-                </span>
+                <span className="text-[13px] text-[var(--bg-guest-canvas)]/75">{row.label}</span>
                 <a
                   href={row.href}
-                  className="group inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-[var(--brand-pine)] underline decoration-[var(--brand-pine-border)] underline-offset-4 transition-colors duration-[var(--duration-fast)] hover:decoration-[var(--brand-pine)]"
+                  className="group inline-flex min-h-11 items-center gap-2 text-[14.5px] font-medium text-[var(--text-on-brand)] underline decoration-[var(--brand-brass-border)]/70 underline-offset-4 transition-colors duration-[var(--duration-fast)] hover:text-[var(--brand-brass-border)] hover:decoration-[var(--brand-brass-border)]"
                 >
                   <span>{row.linkText}</span>
                   <ArrowIcon />

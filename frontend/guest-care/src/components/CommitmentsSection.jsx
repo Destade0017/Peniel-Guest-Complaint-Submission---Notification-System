@@ -24,10 +24,10 @@ export function CommitmentsSection() {
     <section
       id="commitments"
       aria-labelledby="commitments-heading"
-      className="scroll-mt-20 py-14 sm:py-20 lg:py-24"
+      className="scroll-mt-20 bg-[var(--bg-guest-canvas)] py-16 sm:py-20 lg:py-24"
     >
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        <div>
+      <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-14 lg:px-8">
+        <div className="lg:col-span-4">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-brass-ink)] tabular-nums">
             03 · Our Care Principles
           </p>
@@ -37,23 +37,30 @@ export function CommitmentsSection() {
           >
             Built Around Clear Follow-Up
           </h2>
+          <div aria-hidden="true" className="mt-5 h-px w-10 bg-[var(--brand-brass)]" />
+          <p className="mt-4 max-w-[34ch] text-[15px] leading-[1.64] text-[var(--text-secondary)]">
+            Three practical standards that guide how Peniel Guest Care handles every guest report
+            and reflection.
+          </p>
         </div>
 
-        <ol className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-3 md:gap-8 lg:mt-12 lg:gap-10">
+        <ol className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-strong)]/85 lg:col-span-8">
           {COMMITMENTS.map((item) => (
             <li
               key={item.index}
-              className="border-t border-[var(--border-strong)] pt-6"
+              className="grid grid-cols-1 gap-3 py-7 sm:grid-cols-[4.5rem_1fr] sm:items-baseline sm:gap-6 sm:py-8"
             >
-              <p className="text-[11px] font-semibold tracking-[0.12em] text-[var(--brand-brass-ink)] tabular-nums">
+              <span className="font-editorial text-[2rem] leading-none font-normal tracking-[-0.02em] text-[var(--brand-brass-ink)] tabular-nums sm:text-[2.375rem]">
                 {item.index}
-              </p>
-              <h3 className="font-editorial mt-3 text-[1.375rem] leading-[1.25] font-medium tracking-[-0.015em] text-[var(--text-primary)]">
-                {item.title}
-              </h3>
-              <p className="mt-3 text-[15px] leading-[1.65] text-[var(--text-secondary)]">
-                {item.description}
-              </p>
+              </span>
+              <div>
+                <h3 className="font-editorial text-[1.375rem] leading-[1.24] font-medium tracking-[-0.015em] text-[var(--text-primary)] sm:text-[1.5rem]">
+                  {item.title}
+                </h3>
+                <p className="mt-2.5 max-w-[54ch] text-[15px] leading-[1.66] text-[var(--text-secondary)]">
+                  {item.description}
+                </p>
+              </div>
             </li>
           ))}
         </ol>

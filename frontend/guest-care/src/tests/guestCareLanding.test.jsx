@@ -254,4 +254,59 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
       "min-h-11"
     );
   });
+
+  it("renders local WebP/JPEG bedroom and lounge images with lazy loading, clear stock disclaimers, and separated residence blocks", () => {
+    render(<GuestCareApp links={PROD_LINKS} />);
+
+    // Hospitality showcase bedroom
+    const hospitality = document.getElementById("hospitality");
+    const hFigure = hospitality.querySelector("figure");
+    expect(hFigure).not.toBeNull();
+    const hWebp = hFigure.querySelector('source[type="image/webp"]');
+    expect(hWebp).not.toBeNull();
+    expect(hWebp.getAttribute("srcset") || "").not.toMatch(/^https?:\/\//i);
+    expect(hWebp.getAttribute("srcset") || "").toMatch(/\.webp(\?.*)?$|data:image\/webp/i);
+    const hImg = hFigure.querySelector("img");
+    expect(hImg).toHaveAttribute("loading", "lazy");
+    expect(hImg.getAttribute("src") || "").not.toMatch(/^https?:\/\//i);
+    expect(hImg.getAttribute("alt")).toBeTruthy();
+    expect(hImg.getAttribute("alt")).not.toMatch(/peniel/i);
+    expect(within(hFigure).getByText(/Not a photograph of Peniel Serviced Apartments/i)).toBeInTheDocument();
+    // Residence blocks remain outside <figure> so the photo is not implied to depict them
+    expect(within(hFigure).queryByText(/Elim · Bethany · Ebenezer/)).not.toBeInTheDocument();
+    expect(within(hospitality).getByText(/Elim · Bethany · Ebenezer/)).toBeInTheDocument();
+
+    // Commitments editorial numbered list
+    const commitments = document.getElementById("commitments");
+    const principleList = commitments.querySelector("ol");
+    expect(principleList).not.toBeNull();
+    expect(within(principleList).getAllByRole("listitem")).toHaveLength(3);
+
+    // Assistance dark Pine lounge showcase
+    const assistance = document.getElementById("assistance");
+    expect(assistance.className).toContain("bg-[var(--brand-pine-active)]");
+    const aFigure = assistance.querySelector("figure");
+    expect(aFigure).not.toBeNull();
+    const aWebp = aFigure.querySelector('source[type="image/webp"]');
+    expect(aWebp).not.toBeNull();
+    expect(aWebp.getAttribute("srcset") || "").not.toMatch(/^https?:\/\//i);
+    expect(aWebp.getAttribute("srcset") || "").toMatch(/\.webp(\?.*)?$|data:image\/webp/i);
+    const aImg = aFigure.querySelector("img");
+    expect(aImg).toHaveAttribute("loading", "lazy");
+    expect(aImg.getAttribute("src") || "").not.toMatch(/^https?:\/\//i);
+    expect(aImg.getAttribute("alt")).toBeTruthy();
+    expect(aImg.getAttribute("alt")).not.toMatch(/peniel/i);
+    expect(within(aFigure).getByText(/Not a photograph of Peniel Serviced Apartments/i)).toBeInTheDocument();
+    expect(within(assistance).getByText(/Peniel Front Desk directly/i)).toBeInTheDocument();
+    expect(within(assistance).getByText(/Peniel Guest Care Portal/i)).toBeInTheDocument();
+
+    // Footer keeps all 8 links at min-h-11 across all breakpoints
+    const footer = screen.getByRole("contentinfo");
+    const footerLinks = within(footer).getAllByRole("link");
+    expect(footerLinks).toHaveLength(8);
+    for (const link of footerLinks) {
+      expect(link.className).toContain("min-h-11");
+      expect(link.className).not.toContain("xl:min-h-9");
+    }
+  });
 });
