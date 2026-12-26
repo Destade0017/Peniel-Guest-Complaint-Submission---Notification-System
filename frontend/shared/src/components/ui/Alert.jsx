@@ -9,6 +9,10 @@ const TONE_MAP = {
     "bg-[var(--semantic-info-bg)] text-[var(--semantic-info-text)] border-[var(--semantic-info-border)]",
   neutral:
     "bg-[var(--semantic-neutral-bg)] text-[var(--semantic-neutral-text)] border-[var(--semantic-neutral-border)]",
+  internal:
+    "bg-[var(--staff-internal-bg,#fffbeb)] text-[var(--staff-internal-text,#92400e)] border-[var(--staff-internal-border,#fde68a)]",
+  external:
+    "bg-[var(--staff-external-bg,#eff6ff)] text-[var(--staff-external-text,#1e40af)] border-[var(--staff-external-border,#bfdbfe)]",
 };
 
 export default function Alert({

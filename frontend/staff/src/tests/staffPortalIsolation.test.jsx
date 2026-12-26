@@ -53,7 +53,9 @@ describe("Phase 10B-4 — Independent Staff Portal Isolation, Routing & Security
 
   it("renders Staff Login with official BrandLogo and zero Guest Portal navigation when signed out", async () => {
     render(<StaffApp />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Staff Portal" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Sign in to Staff Portal" })
+    ).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Peniel Serviced Apartments" })).toBeInTheDocument();
 
     expect(screen.queryByRole("button", { name: /Guest Portal/i })).not.toBeInTheDocument();

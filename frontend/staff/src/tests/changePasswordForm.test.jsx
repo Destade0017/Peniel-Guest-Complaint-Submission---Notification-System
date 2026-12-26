@@ -4,6 +4,38 @@ import userEvent from "@testing-library/user-event";
 import { ChangePasswordForm } from "../components/account/ChangePasswordForm.jsx";
 
 describe("ChangePasswordForm", () => {
+  it("supports Show/Hide password visibility toggles independently without submitting the form", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<ChangePasswordForm onSubmit={onSubmit} />);
+
+    const currentInput = screen.getByLabelText(/Current Password/i);
+    const newInput = screen.getByLabelText(/^New Password/i);
+    const confirmInput = screen.getByLabelText(/Confirm New Password/i);
+
+    expect(currentInput).toHaveAttribute("type", "password");
+    expect(newInput).toHaveAttribute("type", "password");
+    expect(confirmInput).toHaveAttribute("type", "password");
+
+    const toggleButtons = screen.getAllByRole("button", { name: "Show" });
+    expect(toggleButtons).toHaveLength(3);
+
+    await user.click(toggleButtons[0]);
+    expect(currentInput).toHaveAttribute("type", "text");
+    expect(newInput).toHaveAttribute("type", "password");
+    expect(confirmInput).toHaveAttribute("type", "password");
+
+    await user.click(toggleButtons[1]);
+    expect(newInput).toHaveAttribute("type", "text");
+
+    await user.click(toggleButtons[2]);
+    expect(confirmInput).toHaveAttribute("type", "text");
+
+    await user.click(screen.getAllByRole("button", { name: "Hide" })[0]);
+    expect(currentInput).toHaveAttribute("type", "password");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("renders Sign Out without Cancel in mandatory mode, and renders Cancel conditionally in voluntary mode", async () => {
     const user = userEvent.setup();
     const onLogout = vi.fn();

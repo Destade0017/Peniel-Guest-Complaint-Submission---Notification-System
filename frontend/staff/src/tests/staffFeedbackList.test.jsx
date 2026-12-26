@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../StaffApp.jsx";
 import { StaffFeedbackListPage } from "../pages/StaffFeedbackListPage.jsx";
@@ -336,7 +336,12 @@ describe("Task 5E-2 — Staff Portal Navigation, Deep-Link & Session Verificatio
     expect(await screen.findByRole("heading", { name: "Guest Complaints" })).toBeInTheDocument();
 
     // Switch back to Feedback tab
-    await user.click(screen.getByRole("button", { name: "Feedback" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Staff portal navigation" })).getByRole(
+        "button",
+        { name: "Feedback" }
+      )
+    );
     expect(window.location.pathname).toBe("/feedback");
     expect(await screen.findByText("PFB-20261216-AAA111")).toBeInTheDocument();
   });

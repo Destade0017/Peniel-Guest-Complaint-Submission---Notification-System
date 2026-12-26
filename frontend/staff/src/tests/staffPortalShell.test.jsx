@@ -333,8 +333,8 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     const onLoginSuccess = vi.fn();
     render(<StaffLoginPage onLoginSuccess={onLoginSuccess} />);
 
-    const emailInput = screen.getByLabelText(/Email Address/i);
-    const passwordInput = screen.getByLabelText(/Password/i);
+    const emailInput = screen.getByLabelText(/Work Email/i);
+    const passwordInput = screen.getByLabelText(/^Password/i);
     const submitBtn = screen.getByRole("button", { name: "Sign In" });
 
     await user.type(emailInput, "management@peniel.example");
@@ -393,7 +393,7 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
 
     render(<App />);
 
-    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(await screen.findByText("Sign in to Staff Portal")).toBeInTheDocument();
     expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
     expect(window.location.pathname).toBe("/login");
   });
@@ -404,7 +404,7 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
 
     render(<App />);
 
-    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(await screen.findByText("Sign in to Staff Portal")).toBeInTheDocument();
     expect(
       screen.queryByRole("navigation", { name: "Staff portal navigation" })
     ).not.toBeInTheDocument();
@@ -482,5 +482,103 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign Out" }));
     expect(onLogout).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("Phase 2: supports Show/Hide password toggle on StaffLoginPage without submitting the form", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    render(<StaffLoginPage onLoginSuccess={vi.fn()} />);
+
+    const passwordInput = screen.getByLabelText(/^Password/i);
+    const toggleBtn = screen.getByRole("button", { name: "Show password" });
+    expect(passwordInput).toHaveAttribute("type", "password");
+    expect(toggleBtn).toHaveAttribute("aria-pressed", "false");
+
+    await user.type(passwordInput, "SecretPass123!");
+    await user.click(toggleBtn);
+    expect(passwordInput).toHaveAttribute("type", "text");
+    expect(screen.getByRole("button", { name: "Hide password" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(passwordInput).toHaveAttribute("type", "password");
+  });
+
+  it("Phase 2: renders compact light rail (D4), dark navy rail (D5), and role-aware mobile bottom navigation (D7)", async () => {
+    const user = userEvent.setup();
+    const noop = () => {};
+
+    const { rerender } = render(
+      <StaffPortalHeader
+        user={MGMT_USER}
+        activeSection="complaints"
+        shellVariant="rail-light"
+        onNavigateComplaints={noop}
+        onNavigateFeedback={noop}
+        onNavigateAccounts={noop}
+        onNavigateNotifications={noop}
+        onNavigateSettings={noop}
+        onLogout={noop}
+      />
+    );
+
+    const aside = screen.getByRole("complementary", { name: "Staff workspace sidebar" });
+    expect(aside).toHaveAttribute("data-shell-variant", "rail-light");
+    expect(aside.className).toContain("lg:w-14");
+    expect(aside.className).toContain("bg-[var(--bg-sidebar)]");
+
+    const bottomNav = screen.getByRole("navigation", { name: "Mobile bottom navigation" });
+    expect(within(bottomNav).getAllByRole("button")).toHaveLength(5);
+    expect(within(bottomNav).getByRole("button", { name: "Home" })).toBeInTheDocument();
+    expect(within(bottomNav).getByRole("button", { name: "Cases" })).toBeInTheDocument();
+    expect(within(bottomNav).getByRole("button", { name: "Feedback" })).toBeInTheDocument();
+    expect(within(bottomNav).getByRole("button", { name: "Alerts" })).toBeInTheDocument();
+    expect(within(bottomNav).getByRole("button", { name: "More" })).toBeInTheDocument();
+
+    // More opens drawer
+    await user.click(within(bottomNav).getByRole("button", { name: "More" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    // Feedback dark navy rail (D5)
+    rerender(
+      <StaffPortalHeader
+        user={FRONT_DESK_USER}
+        activeSection="feedback"
+        shellVariant="rail-dark"
+        onNavigateComplaints={noop}
+        onNavigateFeedback={noop}
+        onNavigateAccounts={noop}
+        onNavigateNotifications={noop}
+        onNavigateSettings={noop}
+        onLogout={noop}
+      />
+    );
+    expect(aside).toHaveAttribute("data-shell-variant", "rail-dark");
+    expect(aside.className).toContain("bg-[var(--staff-navy)]");
+    // Front Desk must NOT see Alerts/Notifications in bottom nav
+    expect(within(bottomNav).getAllByRole("button")).toHaveLength(4);
+    expect(within(bottomNav).queryByRole("button", { name: "Alerts" })).not.toBeInTheDocument();
+
+    // Department must NOT see Alerts/Notifications in bottom nav
+    rerender(
+      <StaffPortalHeader
+        user={DEPT_USER}
+        activeSection="complaints"
+        shellVariant="sidebar"
+        onNavigateComplaints={noop}
+        onNavigateFeedback={noop}
+        onNavigateAccounts={noop}
+        onNavigateNotifications={noop}
+        onNavigateSettings={noop}
+        onLogout={noop}
+      />
+    );
+    expect(aside).toHaveAttribute("data-shell-variant", "sidebar");
+    expect(within(bottomNav).getAllByRole("button")).toHaveLength(4);
+    expect(within(bottomNav).queryByRole("button", { name: "Alerts" })).not.toBeInTheDocument();
   });
 });

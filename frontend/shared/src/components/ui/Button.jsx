@@ -11,6 +11,8 @@ const VARIANT_CLASSES = {
     "bg-[var(--semantic-error-solid)] text-[var(--text-on-brand)] border border-transparent hover:bg-[var(--semantic-error-solid-hover)] shadow-[var(--shadow-xs)]",
   dangerSoft:
     "bg-[var(--semantic-error-bg)] text-[var(--semantic-error-text)] border border-[var(--semantic-error-border)] hover:bg-[var(--semantic-error-soft-hover)]",
+  internal:
+    "bg-[var(--staff-internal-action,#92400e)] text-[var(--text-on-brand)] border border-transparent hover:bg-[var(--staff-internal-action-hover,#78350f)] shadow-[var(--shadow-xs)]",
 };
 
 const SIZE_CLASSES = {

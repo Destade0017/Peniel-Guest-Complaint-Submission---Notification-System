@@ -1,22 +1,14 @@
 import { useRef, useState } from "react";
 import { ApiError, staffLogin } from "../api/staffAuth.js";
-import {
-  Alert,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  Input,
-} from "@shared/components/ui/index.js";
+import { StaffBrandMark } from "../components/StaffBrandMark.jsx";
+import { Alert, Button, Input } from "@shared/components/ui/index.js";
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_REGEX = /^[^\s@]+\@[^\s@]+\.[^\s@]+$/;
 
 export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -53,6 +45,7 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
     try {
       const data = await staffLogin(trimmedEmail, password);
       setPassword("");
+      setShowPassword(false);
       onLoginSuccess(data);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -66,32 +59,30 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-md">
-      <Card className="overflow-hidden">
-        <CardHeader className="border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] pb-5 sm:px-7 sm:pt-7">
-          <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)] text-[var(--brand-pine)]"
-            >
-              <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-                <path
-                  fillRule="evenodd"
-                  d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            </span>
-            <div className="min-w-0">
-              <CardTitle>Staff &amp; Management Sign In</CardTitle>
-            </div>
+    <div className="mx-auto w-full max-w-[440px]">
+      <div className="staff-card-gold-top rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-6 py-7 shadow-[var(--shadow-xs)] sm:px-8 sm:py-8">
+        {/* Brand Header (D1) */}
+        <div className="flex items-center gap-3">
+          <StaffBrandMark size="md" alt="Peniel Serviced Apartments" />
+          <div className="min-w-0 leading-tight">
+            <p className="truncate text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+              Peniel Serviced Apartments
+            </p>
+            <p className="text-[12px] text-[var(--text-tertiary)]">Staff Portal</p>
           </div>
-          <CardDescription className="mt-2.5">
-            Sign in with your shared department, Front Desk, or Management credentials.
-          </CardDescription>
-        </CardHeader>
+        </div>
 
-        <CardContent className="space-y-5 pt-6 pb-7 sm:px-7 sm:pt-7">
+        {/* Left-Aligned Title & Subtitle */}
+        <div className="mt-7">
+          <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
+            Sign in to Staff Portal
+          </h1>
+          <p className="mt-1.5 text-[14px] text-[var(--text-secondary)]">
+            Hospitality Operations &amp; Guest Recovery
+          </p>
+        </div>
+
+        <div className="mt-6 space-y-5">
           {notice && <Alert tone="info">{notice}</Alert>}
           {error && <Alert tone="error">{error}</Alert>}
 
@@ -101,7 +92,7 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
               id="staff-email"
               name="email"
               type="email"
-              label="Email Address"
+              label="Work Email"
               autoComplete="username"
               required
               value={email}
@@ -112,20 +103,22 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
                 if (error) setError("");
               }}
-              placeholder="department@peniel.example"
+              placeholder="Enter your work email"
             />
 
             <Input
               ref={passwordRef}
               id="staff-password"
               name="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               label="Password"
               autoComplete="current-password"
               required
               value={password}
               disabled={loading}
               error={fieldErrors.password}
+              hint="Password managers and paste are supported."
+              placeholder="Enter your password"
               onChange={(e) => {
                 setPassword(e.target.value);
                 if (fieldErrors.password) {
@@ -133,6 +126,18 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
                 }
                 if (error) setError("");
               }}
+              endAdornment={
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  disabled={loading}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="rounded-[6px] px-2 py-1 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-muted-surface)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] cursor-pointer transition-colors duration-[var(--duration-fast)]"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              }
             />
 
             <div className="pt-2">
@@ -147,12 +152,12 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
               </Button>
             </div>
           </form>
-        </CardContent>
+        </div>
 
-        <CardFooter className="justify-center px-5 py-3 text-center text-xs text-[var(--text-tertiary)] sm:px-7">
-          Authorised Peniel Serviced Apartments staff accounts only.
-        </CardFooter>
-      </Card>
+        <div className="mt-6 border-t border-[var(--border-hairline)] pt-5 text-center text-[12px] leading-relaxed text-[var(--text-tertiary)]">
+          Authorised staff only &middot; Need account access? Contact Operations Admin.
+        </div>
+      </div>
     </div>
   );
 }

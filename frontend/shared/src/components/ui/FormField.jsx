@@ -53,34 +53,61 @@ export function Input({
   required = false,
   hint,
   error,
+  startAdornment = null,
+  endAdornment = null,
   className = "",
   ref,
   ...props
 }) {
   const generatedId = useId();
   const id = providedId || generatedId;
+  const hasAdornment = Boolean(startAdornment || endAdornment);
 
   return (
     <FieldWrapper id={id} label={label} required={required} hint={hint} error={error}>
-      {({ describedBy }) => (
-        <input
-          ref={ref}
-          id={id}
-          required={required}
-          aria-invalid={error ? "true" : undefined}
-          aria-describedby={describedBy}
-          className={[
-            BASE_CONTROL_CLASSES,
-            READONLY_CLASSES,
-            "min-h-[42px] px-3.5 py-2",
-            error ? ERROR_BORDER : NORMAL_BORDER,
-            className,
-          ]
-            .filter(Boolean)
-            .join(" ")}
-          {...props}
-        />
-      )}
+      {({ describedBy }) => {
+        const inputEl = (
+          <input
+            ref={ref}
+            id={id}
+            required={required}
+            aria-invalid={error ? "true" : undefined}
+            aria-describedby={describedBy}
+            className={[
+              BASE_CONTROL_CLASSES,
+              READONLY_CLASSES,
+              "min-h-[42px] py-2",
+              startAdornment ? "pl-9" : "pl-3.5",
+              endAdornment ? "pr-14" : "pr-3.5",
+              error ? ERROR_BORDER : NORMAL_BORDER,
+              className,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            {...props}
+          />
+        );
+
+        if (!hasAdornment) {
+          return inputEl;
+        }
+
+        return (
+          <div className="relative flex items-center">
+            {startAdornment && (
+              <span className="pointer-events-none absolute left-3 flex items-center text-[var(--text-tertiary)]">
+                {startAdornment}
+              </span>
+            )}
+            {inputEl}
+            {endAdornment && (
+              <span className="absolute right-2.5 flex items-center">
+                {endAdornment}
+              </span>
+            )}
+          </div>
+        );
+      }}
     </FieldWrapper>
   );
 }

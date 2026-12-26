@@ -8,3 +8,5 @@ coverage/
 !.env.example
 *.log
 /generated/prisma
+peniel-staff-ui-review/
+new-ui-design/

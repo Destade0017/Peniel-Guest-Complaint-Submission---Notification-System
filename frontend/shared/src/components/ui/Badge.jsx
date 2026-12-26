@@ -35,6 +35,14 @@ const TONE_CLASSES = {
     pill: "bg-[var(--brand-pine-tint)] text-[var(--brand-pine)] border-[var(--brand-pine-border)]",
     dot: "bg-[var(--brand-pine)]",
   },
+  internal: {
+    pill: "bg-[var(--staff-internal-bg,#fffbeb)] text-[var(--staff-internal-text,#92400e)] border-[var(--staff-internal-border,#fde68a)]",
+    dot: "bg-[var(--staff-internal-border-accent,#d97706)]",
+  },
+  external: {
+    pill: "bg-[var(--staff-external-bg,#eff6ff)] text-[var(--staff-external-text,#1e40af)] border-[var(--staff-external-border,#bfdbfe)]",
+    dot: "bg-[var(--staff-external-border-accent,#2563eb)]",
+  },
 };
 
 export default function Badge({

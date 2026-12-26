@@ -278,8 +278,8 @@ describe("Phase 2 — Staff Settings Page & /settings Route", () => {
     render(<App />);
 
     // Deep-linked /settings while signed out -> login -> lands back on /settings
-    await user.type(await screen.findByLabelText(/Email Address/i), MGMT_USER.email);
-    await user.type(screen.getByLabelText(/Password/i), "OldPassword!2026");
+    await user.type(await screen.findByLabelText(/Work Email/i), MGMT_USER.email);
+    await user.type(screen.getByLabelText(/^Password/i), "OldPassword!2026");
     await user.click(screen.getByRole("button", { name: "Sign In" }));
 
     expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();

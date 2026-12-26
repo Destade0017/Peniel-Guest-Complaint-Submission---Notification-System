@@ -1,3 +1,150 @@
 @import "tailwindcss";
 @source "../../shared/src";
 @import "../../shared/src/styles/tokens.css";
+
+/* ==========================================================================
+   Peniel Staff Portal — Approved Design System Foundation (Phase 1)
+   Authoritative visual reference: New ui designs/
+   Scoped strictly to frontend/staff/ so Guest Portal and Guest Care remain
+   on their existing Deep Peniel Pine (#1f3a32) & Warm Alabaster (#f9f8f4).
+   ========================================================================== */
+
+:root {
+  /* Primary Brand: Deep Navy */
+  --brand-pine: #162b49;
+  --brand-pine-hover: #0f1f36;
+  --brand-pine-active: #0a1628;
+  --brand-pine-tint: #eef2f7;
+  --brand-pine-border: #cbd5e1;
+
+  /* Secondary Brand: Muted Gold */
+  --brand-brass: #9a6e1c;
+  --brand-brass-ink: #7a5612;
+  --brand-brass-hover: #62440d;
+  --brand-brass-tint: #fbf6ec;
+  --brand-brass-border: #e6d5b2;
+
+  /* Explicit Staff Brand Aliases */
+  --staff-navy: #162b49;
+  --staff-navy-hover: #0f1f36;
+  --staff-navy-active: #0a1628;
+  --staff-navy-tint: #eef2f7;
+  --staff-navy-border: #cbd5e1;
+  --staff-gold: #9a6e1c;
+  --staff-gold-ink: #7a5612;
+  --staff-gold-tint: #fbf6ec;
+  --staff-gold-border: #e6d5b2;
+
+  /* Neutral Surfaces & Canvases */
+  --bg-staff-canvas: #f8f8f7;
+  --bg-canvas: #f8f8f7;
+  --bg-sidebar: #f8f8f7;
+  --bg-sidebar-hover: #f3f4f6;
+  --bg-sidebar-selected: #eef2f7;
+  --bg-subtle: #f9fafb;
+  --bg-muted-surface: #f3f4f6;
+  --bg-row-selected: #f0f6fc;
+  --bg-elevated: #ffffff;
+  --bg-skeleton: #e5e7eb;
+
+  /* Typography Inks (WCAG 2.2 AA verified >= 5.44:1 across Staff canvases) */
+  --text-primary: #14181f;
+  --text-secondary: #4b5563;
+  --text-tertiary: #5b6472;
+  --text-muted: var(--text-tertiary);
+  --text-disabled: #6b7280;
+  --text-on-brand: #ffffff;
+
+  /* Borders & Interactive Control States (WCAG 2.2 SC 1.4.11 >= 3.76:1) */
+  --border-hairline: #e5e7eb;
+  --border-strong: #d1d5db;
+  --border-control: #76808f;
+  --border-control-hover: #4b5563;
+  --border-focus: #162b49;
+
+  /* Semantic Status Palettes (matched to approved references, WCAG 2.2 AA) */
+  --semantic-success-text: #166534;
+  --semantic-success-bg: #f0fdf4;
+  --semantic-success-border: #bbf7d0;
+  --semantic-success-solid: #16a34a;
+
+  --semantic-warning-text: #92400e;
+  --semantic-warning-bg: #fffbeb;
+  --semantic-warning-border: #fde68a;
+  --semantic-warning-solid: #d97706;
+
+  --semantic-error-text: #b91c1c;
+  --semantic-error-bg: #fef2f2;
+  --semantic-error-border: #fecaca;
+  --semantic-error-solid: #dc2626;
+  --semantic-error-solid-hover: #b91c1c;
+  --semantic-error-soft-hover: #fee2e2;
+
+  --semantic-info-text: #1d4ed8;
+  --semantic-info-bg: #eff6ff;
+  --semantic-info-border: #bfdbfe;
+  --semantic-info-solid: #2563eb;
+
+  --semantic-pending-text: #1d4ed8;
+  --semantic-pending-bg: #eff6ff;
+  --semantic-pending-border: #bfdbfe;
+  --semantic-pending-solid: #2563eb;
+
+  --semantic-neutral-text: #374151;
+  --semantic-neutral-bg: #f3f4f6;
+  --semantic-neutral-border: #e5e7eb;
+  --semantic-neutral-solid: #6b7280;
+
+  /* Communication-Safety Tokens: Internal Staff-Only (Warm Amber) */
+  --staff-internal-bg: #fffbeb;
+  --staff-internal-border: #fde68a;
+  --staff-internal-border-accent: #d97706;
+  --staff-internal-text: #92400e;
+  --staff-internal-text-strong: #78350f;
+  --staff-internal-action: #92400e;
+  --staff-internal-action-hover: #78350f;
+
+  /* Communication-Safety Tokens: Guest-Visible External (Cool Blue) */
+  --staff-external-bg: #eff6ff;
+  --staff-external-border: #bfdbfe;
+  --staff-external-border-accent: #2563eb;
+  --staff-external-text: #1e40af;
+  --staff-external-action: #162b49;
+
+  /* Radii aligned with approved Staff references */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
+  --radius-pill: 9999px;
+
+  /* Restrained Flat Elevation (cool slate shadows, no glassmorphism) */
+  --shadow-xs: 0 1px 2px rgba(20, 24, 31, 0.04);
+  --shadow-md: 0 6px 16px -4px rgba(20, 24, 31, 0.08), 0 2px 4px -1px rgba(20, 24, 31, 0.04);
+  --shadow-lg: 0 16px 36px -8px rgba(20, 24, 31, 0.14), 0 4px 10px -2px rgba(20, 24, 31, 0.05);
+}
+
+/* Disable frosted glass inside Staff Portal (opaque elevated surfaces only) */
+.glass-surface {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Staff-only reusable structural accents matching approved references */
+.staff-card-gold-top {
+  border-top: 2px solid var(--staff-gold-ink);
+}
+
+.staff-internal-surface {
+  background-color: var(--staff-internal-bg);
+  border: 1px solid var(--staff-internal-border);
+  color: var(--staff-internal-text);
+}
+
+.staff-external-surface {
+  background-color: var(--staff-external-bg);
+  border: 1px solid var(--staff-external-border);
+  color: var(--staff-external-text);
+}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { executeStaffPasswordChange, fetchStaffMe, staffLogin } from "./api/staffAuth.js";
 import { StaffPortalHeader } from "./components/StaffPortalHeader.jsx";
+import { StaffBrandMark } from "./components/StaffBrandMark.jsx";
 import { StaffLoginPage } from "./pages/StaffLoginPage.jsx";
 import { StaffChangePasswordPage } from "./pages/StaffChangePasswordPage.jsx";
 import { StaffSettingsPage } from "./pages/StaffSettingsPage.jsx";
@@ -10,7 +11,7 @@ import { StaffFeedbackListPage } from "./pages/StaffFeedbackListPage.jsx";
 import { StaffFeedbackDetailPage } from "./pages/StaffFeedbackDetailPage.jsx";
 import { StaffAccountsPage } from "./pages/StaffAccountsPage.jsx";
 import { StaffNotificationsPage } from "./pages/StaffNotificationsPage.jsx";
-import { BrandLogo, Button, Card, CardContent, Skeleton } from "@shared/index.js";
+import { Button, Card, CardContent, Skeleton } from "@shared/index.js";
 
 const STAFF_TOKEN_KEY = "peniel_staff_token";
 
@@ -324,6 +325,20 @@ export default function StaffApp() {
               ? "account"
               : "complaints";
 
+  const shellVariant =
+    parsed.kind === "complaint-detail"
+      ? "rail-light"
+      : parsed.kind === "feedback-list" || parsed.kind === "feedback-detail"
+        ? "rail-dark"
+        : "sidebar";
+
+  const shellContentOffset =
+    shellVariant === "rail-light" || shellVariant === "rail-dark"
+      ? "lg:pl-14"
+      : "lg:pl-[220px]";
+
+  const isUnauthNotFound = !staffAuthLoading && !staffUser && parsed.kind === "not-found";
+
   useEffect(() => {
     if (isSafeStaffReturnPath(route.path)) {
       previousStaffPathRef.current = route.path;
@@ -336,6 +351,7 @@ export default function StaffApp() {
         <StaffPortalHeader
           user={staffUser}
           activeSection={activeStaffSection}
+          shellVariant={shellVariant}
           onNavigateComplaints={() => navigate("/")}
           onNavigateFeedback={() => navigate("/feedback")}
           onNavigateAccounts={() => navigate("/accounts")}
@@ -345,22 +361,28 @@ export default function StaffApp() {
         />
       )}
 
-      <div className={showStaffShell ? "lg:pl-60" : "flex min-h-screen flex-col justify-center px-4 sm:px-6"}>
+      <div
+        className={
+          showStaffShell
+            ? shellContentOffset
+            : "flex min-h-screen flex-col justify-center px-4 sm:px-6"
+        }
+      >
         <div
           className={`mx-auto w-full ${
-            showStaffShell ? "max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-8" : "max-w-lg py-10 sm:py-12"
+            showStaffShell
+              ? "max-w-6xl px-4 pt-6 pb-24 sm:px-6 sm:py-8 lg:px-8"
+              : "max-w-lg py-10 sm:py-12"
           }`}
         >
-        {!showStaffShell && (
+        {isUnauthNotFound && (
           <div className="mb-6 flex flex-col items-center text-center">
-            <BrandLogo size="lg" alt="Peniel Serviced Apartments" />
-            <h1 className="mt-2.5 text-[22px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[26px]">
-              {isMandatoryPasswordGate ? "Account Security" : "Staff Portal"}
+            <StaffBrandMark size="lg" alt="Peniel Serviced Apartments" />
+            <h1 className="mt-3 text-[22px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[26px]">
+              Staff Portal
             </h1>
             <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-              {isMandatoryPasswordGate
-                ? "Complete your password update to unlock operations access."
-                : "Operations & Guest Care Workspace"}
+              Hospitality Operations &amp; Guest Recovery
             </p>
           </div>
         )}

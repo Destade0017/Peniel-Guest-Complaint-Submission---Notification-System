@@ -17,6 +17,22 @@ function validateNewPassword(newPassword, currentPassword) {
   return "";
 }
 
+function PasswordVisibilityToggle({ visible, onToggle, disabled, fieldLabel, inputId }) {
+  return (
+    <button
+      type="button"
+      aria-controls={inputId}
+      aria-pressed={visible}
+      title={visible ? `Hide ${fieldLabel}` : `Show ${fieldLabel}`}
+      disabled={disabled}
+      onClick={onToggle}
+      className="rounded-[6px] px-2 py-1 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-muted-surface)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] cursor-pointer transition-colors duration-[var(--duration-fast)]"
+    >
+      {visible ? "Hide" : "Show"}
+    </button>
+  );
+}
+
 export function ChangePasswordForm({
   onSubmit,
   mandatory = false,
@@ -30,6 +46,9 @@ export function ChangePasswordForm({
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -66,6 +85,9 @@ export function ChangePasswordForm({
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
+    setShowCurrent(false);
+    setShowNew(false);
+    setShowConfirm(false);
   }
 
   function clearField(name) {
@@ -148,7 +170,7 @@ export function ChangePasswordForm({
           ref={currentRef}
           id={currentId}
           name="currentPassword"
-          type="password"
+          type={showCurrent ? "text" : "password"}
           label="Current Password"
           autoComplete="current-password"
           required
@@ -159,13 +181,22 @@ export function ChangePasswordForm({
             setCurrentPassword(e.target.value);
             clearField("currentPassword");
           }}
+          endAdornment={
+            <PasswordVisibilityToggle
+              visible={showCurrent}
+              disabled={submitting}
+              fieldLabel="current password"
+              inputId={currentId}
+              onToggle={() => setShowCurrent((prev) => !prev)}
+            />
+          }
         />
 
         <Input
           ref={newRef}
           id={newId}
           name="newPassword"
-          type="password"
+          type={showNew ? "text" : "password"}
           label="New Password"
           autoComplete="new-password"
           required
@@ -177,13 +208,22 @@ export function ChangePasswordForm({
             setNewPassword(e.target.value);
             clearField("newPassword");
           }}
+          endAdornment={
+            <PasswordVisibilityToggle
+              visible={showNew}
+              disabled={submitting}
+              fieldLabel="new password"
+              inputId={newId}
+              onToggle={() => setShowNew((prev) => !prev)}
+            />
+          }
         />
 
         <Input
           ref={confirmRef}
           id={confirmId}
           name="confirmPassword"
-          type="password"
+          type={showConfirm ? "text" : "password"}
           label="Confirm New Password"
           autoComplete="new-password"
           required
@@ -194,6 +234,15 @@ export function ChangePasswordForm({
             setConfirmPassword(e.target.value);
             clearField("confirmPassword");
           }}
+          endAdornment={
+            <PasswordVisibilityToggle
+              visible={showConfirm}
+              disabled={submitting}
+              fieldLabel="confirm new password"
+              inputId={confirmId}
+              onToggle={() => setShowConfirm((prev) => !prev)}
+            />
+          }
         />
 
         <div

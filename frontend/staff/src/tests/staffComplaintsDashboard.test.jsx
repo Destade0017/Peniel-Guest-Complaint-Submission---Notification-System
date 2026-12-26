@@ -400,7 +400,12 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     ).toBeInTheDocument();
 
     // Existing Feedback navigation works from complaint detail
-    await user.click(screen.getByRole("button", { name: "Feedback" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Staff portal navigation" })).getByRole(
+        "button",
+        { name: "Feedback" }
+      )
+    );
     await waitFor(() => {
       expect(window.location.pathname).toBe("/feedback");
     });
@@ -472,7 +477,7 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
 
     render(<App />);
 
-    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(await screen.findByText("Sign in to Staff Portal")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
     expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
   });
