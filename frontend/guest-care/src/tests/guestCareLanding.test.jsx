@@ -148,18 +148,16 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(panel).not.toBeNull();
     expect(within(panel).queryByText(/staff/i)).not.toBeInTheDocument();
     expect(within(panel).queryByRole("link", { name: "Submit a Complaint" })).not.toBeInTheDocument();
-    expect(within(panel).getByRole("link", { name: "Guest Care" })).toHaveAttribute(
-      "href",
-      "#care-actions"
-    );
-    expect(within(panel).getByRole("link", { name: "Track a Complaint" })).toHaveAttribute(
-      "href",
-      "https://peniel-guest-care.vercel.app/track"
-    );
-    expect(within(panel).getByRole("link", { name: "Share Feedback" })).toHaveAttribute(
-      "href",
-      "https://peniel-guest-care.vercel.app/feedback"
-    );
+    expect(within(panel).queryByRole("link", { name: "Track a Complaint" })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("link", { name: "Share Feedback" })).not.toBeInTheDocument();
+    const mobileLinks = within(panel).getAllByRole("link");
+    expect(mobileLinks).toHaveLength(3);
+    expect(mobileLinks[0]).toHaveAccessibleName("Guest Care");
+    expect(mobileLinks[0]).toHaveAttribute("href", "#care-actions");
+    expect(mobileLinks[1]).toHaveAccessibleName("Our Approach");
+    expect(mobileLinks[1]).toHaveAttribute("href", "#commitments");
+    expect(mobileLinks[2]).toHaveAccessibleName("Assistance");
+    expect(mobileLinks[2]).toHaveAttribute("href", "#assistance");
 
     // Press Escape -> closes and restores focus to toggle button
     await user.keyboard("{Escape}");

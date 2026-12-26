@@ -138,7 +138,7 @@ export function GuestCareHeader({ links }) {
             aria-label="Mobile navigation"
             className="mx-auto flex max-w-[1200px] flex-col px-4 py-4 sm:px-6"
           >
-            <div className="flex flex-col divide-y divide-[var(--border-hairline)] border-b border-[var(--border-hairline)]">
+            <div className="flex flex-col divide-y divide-[var(--border-hairline)]">
               {SECTION_LINKS.map((item) => (
                 <a
                   key={item.href}
@@ -150,23 +150,6 @@ export function GuestCareHeader({ links }) {
                   <ArrowIcon className="text-[var(--text-tertiary)]" />
                 </a>
               ))}
-            </div>
-
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <a
-                href={links.trackComplaintUrl}
-                className="group inline-flex min-h-11 items-center justify-between rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5 text-[14px] font-medium text-[var(--brand-pine)] transition-colors duration-[var(--duration-fast)] hover:border-[var(--border-strong)]"
-              >
-                <span>Track a Complaint</span>
-                <ArrowIcon />
-              </a>
-              <a
-                href={links.shareFeedbackUrl}
-                className="group inline-flex min-h-11 items-center justify-between rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5 text-[14px] font-medium text-[var(--brand-pine)] transition-colors duration-[var(--duration-fast)] hover:border-[var(--border-strong)]"
-              >
-                <span>Share Feedback</span>
-                <ArrowIcon />
-              </a>
             </div>
           </nav>
           </div>
