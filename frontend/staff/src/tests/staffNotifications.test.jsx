@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../StaffApp.jsx";
 import { StaffNotificationsPage } from "../pages/StaffNotificationsPage.jsx";
@@ -49,6 +49,7 @@ const SAMPLE_STATS = {
 
 const NOTIF_RETRYABLE_ID = "11111111-1111-4111-8111-111111111111";
 const NOTIF_BLOCKED_ID = "22222222-2222-4222-8222-222222222222";
+const NOTIF_ANON_BRACKET_ID = "33333333-3333-4333-8333-333333333333";
 
 const SAMPLE_ITEMS = [
   {
@@ -179,6 +180,33 @@ describe("Phase 9C-6 — Management Notification Operations UI", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("blocks direct /notifications/:id deep-link for FRONT_DESK and DEPARTMENT with zero notification API calls", async () => {
+    for (const unauthUser of [FRONT_DESK_USER, DEPT_USER]) {
+      window.localStorage.setItem("peniel_staff_token", `${unauthUser.role}-jwt`);
+      window.history.replaceState({}, "", `/notifications/${NOTIF_RETRYABLE_ID}`);
+
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+        const url = String(input);
+        if (url.includes("/api/v1/complaints/categories")) {
+          return Promise.resolve(mockJsonResponse({ data: [] }));
+        }
+        if (url.includes("/api/v1/auth/me")) {
+          return Promise.resolve(mockJsonResponse({ data: unauthUser }));
+        }
+        return Promise.resolve(mockJsonResponse({ data: {} }));
+      });
+
+      const { unmount } = render(<App />);
+      expect(await screen.findByText("Management access required")).toBeInTheDocument();
+      expect(
+        fetchSpy.mock.calls.some(([u]) => String(u).includes("/api/v1/staff/notifications"))
+      ).toBe(false);
+
+      unmount();
+      fetchSpy.mockRestore();
+    }
+  });
+
   it("renders statistics, directory with filters/pagination, loading/empty/error states, and navigates to /notifications/:id without exposing sensitive fields", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem("peniel_staff_token", "mgmt-jwt");
@@ -238,8 +266,9 @@ describe("Phase 9C-6 — Management Notification Operations UI", () => {
     expect(await screen.findAllByText("Guest Confirmation")).not.toHaveLength(0);
     expect(screen.getAllByText("Anonymised Guest")).not.toHaveLength(0);
 
-    // Filter to SENT -> empty state
-    await user.selectOptions(screen.getByLabelText("Filter by status"), "SENT");
+    // Filter to SENT via status pill -> empty state
+    const statusPills = screen.getByRole("group", { name: "Filter by status" });
+    await user.click(within(statusPills).getByRole("button", { name: "Sent" }));
     expect(await screen.findByText("No notifications found")).toBeInTheDocument();
     expect(
       fetchSpy.mock.calls.some(([u]) => String(u).includes("status=SENT"))
@@ -256,6 +285,8 @@ describe("Phase 9C-6 — Management Notification Operations UI", () => {
     expect(
       await screen.findByText("Email provider rate limit exceeded; delivery can be retried.")
     ).toBeInTheDocument();
+    // Last Attempt intentionally omitted when null
+    expect(screen.queryByText("Last Attempt")).not.toBeInTheDocument();
     // Sensitive payload / tracking token / URL / dedupeKey must NEVER render
     expect(screen.queryByText(/SECRET_TOKEN_123/)).not.toBeInTheDocument();
     expect(screen.queryByText(/secret-dedupe-key/)).not.toBeInTheDocument();
@@ -490,8 +521,399 @@ describe("Phase 9C-6 — Management Notification Operations UI", () => {
     expect(screen.getAllByText("Retryable")).not.toHaveLength(0);
     expect(screen.getAllByText("Not Retryable")).not.toHaveLength(0);
 
+    const statusPills = screen.getByRole("group", { name: "Filter by status" });
+    await user.click(within(statusPills).getByRole("button", { name: "Failed" }));
+
     const filterRegion = screen.getByRole("region", { name: "Filter notifications" });
-    await user.selectOptions(within(filterRegion).getByLabelText("Filter by status"), "FAILED");
     expect(await within(filterRegion).findByText("Status: Failed")).toBeInTheDocument();
+  });
+
+  it("normalizes both [ANONYMISED] and anonymised@redacted.invalid (case/whitespace insensitive) to Anonymised Guest and suppresses CC recipients", async () => {
+    const bracketItem = {
+      ...SAMPLE_ITEMS[1],
+      id: NOTIF_ANON_BRACKET_ID,
+      recipient: "  [AnOnYmIsEd]  ",
+      ccCount: 2,
+    };
+    const legacyItem = {
+      ...SAMPLE_ITEMS[1],
+      id: NOTIF_BLOCKED_ID,
+      recipient: "  ANONYMISED@REDACTED.INVALID ",
+      ccCount: 1,
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/staff/notifications/stats")) {
+        return Promise.resolve(mockJsonResponse({ data: SAMPLE_STATS }));
+      }
+      if (url.endsWith(`/${NOTIF_ANON_BRACKET_ID}`)) {
+        return Promise.resolve(
+          mockJsonResponse({
+            data: {
+              ...bracketItem,
+              ccRecipients: ["leaked-cc@example.com"],
+              errorSummary: "Cancelled due to anonymisation.",
+            },
+          })
+        );
+      }
+      if (url.endsWith(`/${NOTIF_BLOCKED_ID}`)) {
+        return Promise.resolve(
+          mockJsonResponse({
+            data: {
+              ...legacyItem,
+              ccRecipients: ["leaked-cc-2@example.com"],
+              errorSummary: "Cancelled due to anonymisation.",
+            },
+          })
+        );
+      }
+      return Promise.resolve(
+        mockJsonResponse({
+          data: {
+            items: [bracketItem, legacyItem],
+            pagination: { page: 1, pageSize: 20, total: 2, totalPages: 1 },
+          },
+        })
+      );
+    });
+
+    const { rerender } = render(
+      <StaffNotificationsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedNotificationId=""
+        onSelectNotification={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findAllByText("Anonymised Guest")).not.toHaveLength(0);
+    expect(screen.queryByText(/\[ANONYMISED\]/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/anonymised@redacted\.invalid/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/CC\)/)).not.toBeInTheDocument();
+
+    // Detail view for [ANONYMISED] suppresses ccRecipients
+    rerender(
+      <StaffNotificationsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedNotificationId={NOTIF_ANON_BRACKET_ID}
+        onSelectNotification={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    expect(await screen.findByText("Anonymised Guest")).toBeInTheDocument();
+    expect(screen.getByText("Suppressed for anonymised guest")).toBeInTheDocument();
+    expect(screen.queryByText(/leaked-cc@example\.com/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[ANONYMISED\]/i)).not.toBeInTheDocument();
+
+    // Detail view for anonymised@redacted.invalid suppresses ccRecipients
+    rerender(
+      <StaffNotificationsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedNotificationId={NOTIF_BLOCKED_ID}
+        onSelectNotification={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    expect(await screen.findByText("Anonymised Guest")).toBeInTheDocument();
+    expect(screen.getByText("Suppressed for anonymised guest")).toBeInTheDocument();
+    expect(screen.queryByText(/leaked-cc-2@example\.com/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/anonymised@redacted\.invalid/i)).not.toBeInTheDocument();
+  });
+
+  it("supports KPI click filtering, collapsible secondary filters, inline recipient validation, active chips, and Clear Filters", async () => {
+    const user = userEvent.setup();
+    const listUrls = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/staff/notifications/stats")) {
+        return Promise.resolve(mockJsonResponse({ data: SAMPLE_STATS }));
+      }
+      listUrls.push(url);
+      return Promise.resolve(
+        mockJsonResponse({
+          data: {
+            items: SAMPLE_ITEMS,
+            pagination: { page: 1, pageSize: 20, total: 2, totalPages: 1 },
+          },
+        })
+      );
+    });
+
+    render(
+      <StaffNotificationsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedNotificationId=""
+        onSelectNotification={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const statsRegion = await screen.findByLabelText("Notification delivery statistics");
+
+    // Clicking Failed KPI filters to FAILED
+    await user.click(within(statsRegion).getByRole("button", { name: /Failed/i }));
+    await waitFor(() => expect(listUrls[listUrls.length - 1]).toContain("status=FAILED"));
+
+    // Clicking active Failed KPI again resets to All
+    await user.click(within(statsRegion).getByRole("button", { name: /Failed/i }));
+    await waitFor(() => expect(listUrls[listUrls.length - 1]).not.toContain("status="));
+
+    // Clicking Pending KPI filters to PENDING; clicking Total resets to All
+    await user.click(within(statsRegion).getByRole("button", { name: /Pending/i }));
+    await waitFor(() => expect(listUrls[listUrls.length - 1]).toContain("status=PENDING"));
+    await user.click(within(statsRegion).getByRole("button", { name: /Total/i }));
+    await waitFor(() => expect(listUrls[listUrls.length - 1]).not.toContain("status="));
+
+    // Inline recipient validation blocks malformed email without calling API
+    const callsBeforeInvalid = listUrls.length;
+    const recipientInput = screen.getByLabelText("Recipient Email (Exact Match)");
+    await user.type(recipientInput, "not-an-email");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/valid exact email/i);
+    expect(listUrls.length).toBe(callsBeforeInvalid);
+
+    // Valid recipient trims/lowercases and sends exact-match query
+    await user.clear(recipientInput);
+    await user.type(recipientInput, "  Guest@Example.COM ");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() =>
+      expect(listUrls[listUrls.length - 1]).toContain("recipient=guest%40example.com")
+    );
+
+    // Open collapsible secondary filters
+    await user.click(screen.getByRole("button", { name: /^Filters/i }));
+    await user.selectOptions(
+      screen.getByLabelText("Filter by notification type"),
+      "GUEST_CONFIRMATION"
+    );
+    await user.type(screen.getByLabelText("From Date"), "2026-12-01");
+    await user.type(screen.getByLabelText("To Date"), "2026-12-16");
+    await user.selectOptions(screen.getByLabelText("Notifications per page"), "10");
+
+    await waitFor(() => {
+      const last = listUrls[listUrls.length - 1];
+      expect(last).toContain("type=GUEST_CONFIRMATION");
+      expect(last).toContain("createdFrom=2026-12-01");
+      expect(last).toContain("createdTo=2026-12-16");
+      expect(last).toContain("pageSize=10");
+    });
+
+    const filterRegion = screen.getByRole("region", { name: "Filter notifications" });
+    expect(within(filterRegion).getByText("Type: Guest Confirmation")).toBeInTheDocument();
+    expect(within(filterRegion).getByText("Rows: 10")).toBeInTheDocument();
+
+    // Clear Filters resets everything including pageSize back to 20
+    await user.click(screen.getByRole("button", { name: "Clear Filters" }));
+    await waitFor(() => {
+      const last = listUrls[listUrls.length - 1];
+      expect(last).toContain("pageSize=20");
+      expect(last).not.toContain("type=");
+      expect(last).not.toContain("recipient=");
+      expect(last).not.toContain("createdFrom=");
+    });
+  });
+
+  it("prevents previous-record flash and ignores stale detail responses when switching notification IDs", async () => {
+    let resolveA;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith(`/${NOTIF_RETRYABLE_ID}`)) {
+        return new Promise((resolve) => {
+          resolveA = resolve;
+        });
+      }
+      if (url.endsWith(`/${NOTIF_BLOCKED_ID}`)) {
+        return Promise.resolve(
+          mockJsonResponse({
+            data: {
+              ...SAMPLE_ITEMS[1],
+              ccRecipients: [],
+              errorSummary: "Detail B authoritative summary.",
+            },
+          })
+        );
+      }
+      return Promise.resolve(mockJsonResponse({ data: {} }));
+    });
+
+    const { rerender } = render(
+      <StaffNotificationsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedNotificationId={NOTIF_RETRYABLE_ID}
+        onSelectNotification={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(screen.getByLabelText("Loading notification details")).toBeInTheDocument();
+
+    // Switch to B while A is still pending
+    rerender(
+      <StaffNotificationsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedNotificationId={NOTIF_BLOCKED_ID}
+        onSelectNotification={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("Detail B authoritative summary.")).toBeInTheDocument();
+
+    // Late resolution of A must NOT overwrite B
+    await act(async () => {
+      resolveA(mockJsonResponse({ data: SAMPLE_DETAIL_RETRYABLE }));
+    });
+    expect(screen.getByText("Detail B authoritative summary.")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Email provider rate limit exceeded; delivery can be retried.")
+    ).not.toBeInTheDocument();
+
+    // Switching to another ID clears B immediately (zero flash of previous record)
+    let resolveC;
+    vi.spyOn(globalThis, "fetch").mockImplementationOnce(
+      () => new Promise((resolve) => { resolveC = resolve; })
+    );
+    rerender(
+      <StaffNotificationsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedNotificationId={NOTIF_ANON_BRACKET_ID}
+        onSelectNotification={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    expect(screen.getByLabelText("Loading notification details")).toBeInTheDocument();
+    expect(screen.queryByText("Detail B authoritative summary.")).not.toBeInTheDocument();
+    await act(async () => {
+      resolveC(mockJsonResponse({ data: { ...SAMPLE_ITEMS[1], id: NOTIF_ANON_BRACKET_ID } }));
+    });
+  });
+
+  it("discards stale out-of-order list responses when filters change rapidly", async () => {
+    const user = userEvent.setup();
+    let resolveFirstList;
+    let firstList = true;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/staff/notifications/stats")) {
+        return Promise.resolve(mockJsonResponse({ data: SAMPLE_STATS }));
+      }
+      if (firstList) {
+        firstList = false;
+        return new Promise((resolve) => {
+          resolveFirstList = resolve;
+        });
+      }
+      return Promise.resolve(
+        mockJsonResponse({
+          data: {
+            items: [SAMPLE_ITEMS[1]],
+            pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+          },
+        })
+      );
+    });
+
+    render(
+      <StaffNotificationsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedNotificationId=""
+        onSelectNotification={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    // Filter while first list request is still pending (must NOT be locked out)
+    const statusPills = screen.getByRole("group", { name: "Filter by status" });
+    await user.click(within(statusPills).getByRole("button", { name: "Failed" }));
+    expect(await screen.findAllByText("Guest Custom Message")).not.toHaveLength(0);
+
+    // Resolve stale first response -> must NOT overwrite second filter's results
+    await act(async () => {
+      resolveFirstList(
+        mockJsonResponse({
+          data: {
+            items: [SAMPLE_ITEMS[0]],
+            pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+          },
+        })
+      );
+    });
+
+    expect(screen.queryByText("Guest Confirmation")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Guest Custom Message")).not.toHaveLength(0);
+  });
+
+  it("invalidates pending stats, list, and detail requests safely on unmount", async () => {
+    let resolveStats;
+    let resolveList;
+    let resolveDetail;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/staff/notifications/stats")) {
+        return new Promise((resolve) => { resolveStats = resolve; });
+      }
+      if (url.endsWith(`/${NOTIF_RETRYABLE_ID}`)) {
+        return new Promise((resolve) => { resolveDetail = resolve; });
+      }
+      return new Promise((resolve) => { resolveList = resolve; });
+    });
+
+    const dirView = render(
+      <StaffNotificationsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedNotificationId=""
+        onSelectNotification={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    dirView.unmount();
+
+    const detailView = render(
+      <StaffNotificationsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedNotificationId={NOTIF_RETRYABLE_ID}
+        onSelectNotification={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    detailView.unmount();
+
+    await act(async () => {
+      resolveStats?.(mockJsonResponse({ data: SAMPLE_STATS }));
+      resolveList?.(
+        mockJsonResponse({
+          data: { items: SAMPLE_ITEMS, pagination: { page: 1, pageSize: 20, total: 2, totalPages: 1 } },
+        })
+      );
+      resolveDetail?.(mockJsonResponse({ data: SAMPLE_DETAIL_RETRYABLE }));
+    });
+
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 });
