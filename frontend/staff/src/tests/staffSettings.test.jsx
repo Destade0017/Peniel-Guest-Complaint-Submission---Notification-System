@@ -369,7 +369,7 @@ describe("Phase 2 — Staff Settings Page & /settings Route", () => {
         { name: "Complaints" }
       )
     );
-    await waitFor(() => expect(window.location.pathname).toBe("/"));
+    await waitFor(() => expect(window.location.pathname).toBe("/complaints"));
 
     await user.click(screen.getByRole("button", { name: "Open navigation menu" }));
     const drawer = screen.getByRole("dialog");

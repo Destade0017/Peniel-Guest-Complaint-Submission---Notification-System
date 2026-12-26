@@ -460,11 +460,11 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
       expect(typeof resolveReauthLogin).toBe("function");
     });
 
-    // Deliberately navigate to Complaints (/) while reauth is in flight
+    // Deliberately navigate to Complaints (/complaints) while reauth is in flight
     await user.click(screen.getByRole("button", { name: "Complaints" }));
 
     await waitFor(() => {
-      expect(window.location.pathname).toBe("/");
+      expect(window.location.pathname).toBe("/complaints");
     });
 
     // Resolve the in-flight login; it must NOT yank the user back to /feedback
@@ -474,7 +474,7 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
     await waitFor(() => {
       expect(window.localStorage.getItem("peniel_staff_token")).toBe("fresh-nav-jwt");
     });
-    expect(window.location.pathname).toBe("/");
+    expect(window.location.pathname).toBe("/complaints");
   });
 
   it.each([

@@ -403,25 +403,50 @@ describe("Phase 3 — Operations Overview, Complaints Queue & URL Routing", () =
       />
     );
 
-    await screen.findByText(/Page 1 of 3 \(45 total\)/i);
+    const desktopPagination = await screen.findByRole("navigation", {
+      name: "Complaints pagination",
+    });
+    expect(within(desktopPagination).getByText(/Page 1 of 3/i)).toBeInTheDocument();
+    expect(within(desktopPagination).getByText(/Showing 1–20 of 45 complaints/i)).toBeInTheDocument();
     expect(screen.queryByText(/Rows per page/i)).not.toBeInTheDocument();
     expect(String(fetchSpy.mock.calls[0][0])).toContain("pageSize=20");
 
-    const desktopPagination = screen.getByRole("navigation", { name: "Complaints pagination" });
     await user.click(within(desktopPagination).getByRole("button", { name: "Next" }));
-    await screen.findByText(/Page 2 of 3 \(45 total\)/i);
+    await waitFor(() => {
+      const pag = screen.getByRole("navigation", { name: "Complaints pagination" });
+      expect(within(pag).getByText(/Page 2 of 3/i)).toBeInTheDocument();
+    });
     expect(String(fetchSpy.mock.calls[1][0])).toContain("page=2");
 
-    await user.click(within(desktopPagination).getByRole("button", { name: "Previous" }));
-    await screen.findByText(/Page 1 of 3 \(45 total\)/i);
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Complaints pagination" })).getByRole(
+        "button",
+        { name: "Previous" }
+      )
+    );
+    await waitFor(() => {
+      const pag = screen.getByRole("navigation", { name: "Complaints pagination" });
+      expect(within(pag).getByText(/Page 1 of 3/i)).toBeInTheDocument();
+    });
     expect(String(fetchSpy.mock.calls[2][0])).toContain("page=1");
 
-    await user.click(within(desktopPagination).getByRole("button", { name: "Next" }));
-    await screen.findByText(/Page 2 of 3 \(45 total\)/i);
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Complaints pagination" })).getByRole(
+        "button",
+        { name: "Next" }
+      )
+    );
+    await waitFor(() => {
+      const pag = screen.getByRole("navigation", { name: "Complaints pagination" });
+      expect(within(pag).getByText(/Page 2 of 3/i)).toBeInTheDocument();
+    });
 
     const statusTabs = screen.getByRole("tablist", { name: "Filter complaints by status" });
     await user.click(within(statusTabs).getByRole("tab", { name: /In Progress/i }));
-    await screen.findByText(/Page 1 of 3 \(45 total\)/i);
+    await waitFor(() => {
+      const pag = screen.getByRole("navigation", { name: "Complaints pagination" });
+      expect(within(pag).getByText(/Page 1 of 3/i)).toBeInTheDocument();
+    });
     const statusCallUrl = String(fetchSpy.mock.calls[4][0]);
     expect(statusCallUrl).toContain("status=IN_PROGRESS");
     expect(statusCallUrl).toContain("page=1");
@@ -433,8 +458,16 @@ describe("Phase 3 — Operations Overview, Complaints Queue & URL Routing", () =
     expect(deptCallUrl).toContain("departmentKey=FACILITY");
     expect(deptCallUrl).toContain("page=1");
 
-    await user.click(within(desktopPagination).getByRole("button", { name: "Next" }));
-    await screen.findByText(/Page 2 of 3 \(45 total\)/i);
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Complaints pagination" })).getByRole(
+        "button",
+        { name: "Next" }
+      )
+    );
+    await waitFor(() => {
+      const pag = screen.getByRole("navigation", { name: "Complaints pagination" });
+      expect(within(pag).getByText(/Page 2 of 3/i)).toBeInTheDocument();
+    });
     const page2FilteredUrl = String(fetchSpy.mock.calls[6][0]);
     expect(page2FilteredUrl).toContain("status=IN_PROGRESS");
     expect(page2FilteredUrl).toContain("departmentKey=FACILITY");
