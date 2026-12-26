@@ -69,6 +69,29 @@ function formatBlock(block) {
   return BLOCK_LABELS[block] || block;
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function formatFeedbackActivityActor(actorLabel, actorRole) {
+  const label = typeof actorLabel === "string" ? actorLabel.trim() : "";
+  const role = typeof actorRole === "string" ? actorRole.trim() : "";
+
+  if (!label && !role) return "";
+  if (!role) return `By ${label}`;
+  if (!label) return `By Staff (${role})`;
+
+  const lowerLabel = label.toLowerCase();
+  const lowerRole = role.toLowerCase();
+  const roleSuffixPattern = new RegExp(`\\(\\s*${escapeRegExp(role)}\\s*\\)$`, "i");
+
+  if (lowerLabel === lowerRole || roleSuffixPattern.test(label)) {
+    return `By ${label}`;
+  }
+
+  return `By ${label} (${role})`;
+}
+
 function validateOptionalTransitionNote(rawNote) {
   const trimmed = rawNote.trim();
   if (!trimmed) return { valid: true, note: undefined, error: "" };
@@ -581,6 +604,7 @@ export function FeedbackDetailWorkspace({
             {activities.map((act) => {
               const isNote = act.action === "NOTE_ADDED";
               const label = FEEDBACK_ACTIVITY_LABELS[act.action] || act.action;
+              const actorText = formatFeedbackActivityActor(act.actorLabel, act.actorRole);
               return (
                 <li
                   key={act.id}
@@ -621,14 +645,13 @@ export function FeedbackDetailWorkspace({
                     )}
                   </div>
 
-                  {(act.actorLabel || act.actorRole) && (
+                  {actorText && (
                     <p
                       className={`mt-1.5 text-xs ${
                         isNote ? "text-[var(--staff-internal-text)]/90" : "text-[var(--text-secondary)]"
                       }`}
                     >
-                      By {act.actorLabel || "Staff"}
-                      {act.actorRole ? ` (${act.actorRole})` : ""}
+                      {actorText}
                     </p>
                   )}
 

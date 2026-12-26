@@ -177,7 +177,7 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     await screen.findByText("PNL-20261216-XYZ001");
     expect(screen.getByText("ngozi@example.com")).toBeInTheDocument();
     expect(
-      screen.getByText(/guest-visible tracking updates below, request Management attention, or use Messages for internal staff conversation and guest email/i)
+      screen.getByText(/guest-visible tracking updates below, request Management attention, or use Communications for internal staff conversation and guest email/i)
     ).toBeInTheDocument();
     expect(screen.queryByText(/record internal notes/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve Complaint" })).not.toBeInTheDocument();
@@ -1755,7 +1755,7 @@ describe("Phase S4H-6D — Visual Polish & Button Hierarchy Consistency", () => 
     const viewSection = await screen.findByRole("region", { name: "Front Desk View" });
     expect(viewSection).toHaveTextContent("Front Desk View");
     expect(viewSection).toHaveTextContent(
-      /Management oversees assignment, rejection, and closure decisions\. You can post guest-visible tracking updates below, request Management attention, or use Messages for internal staff conversation and guest email\./i
+      /Management oversees assignment, rejection, and closure decisions\. You can post guest-visible tracking updates below, request Management attention, or use Communications for internal staff conversation and guest email\./i
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve Complaint" })).not.toBeInTheDocument();

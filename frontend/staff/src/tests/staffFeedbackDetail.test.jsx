@@ -1008,4 +1008,72 @@ describe("Phase 6B — FeedbackDetailWorkspace Extraction & Race Hardening", () 
     expect(screen.queryByText(/Feedback has been reopened to New/i)).not.toBeInTheDocument();
     expect(onFeedbackUpdated).not.toHaveBeenCalled();
   });
+
+  it("avoids duplicating actor role suffixes in activity history while handling missing display names safely", async () => {
+    const feedback = makeFeedback({
+      id: "fb-actors",
+      activities: [
+        {
+          id: "act-dup-suffix",
+          actorLabel: "Peniel Management (MANAGEMENT)",
+          actorRole: "MANAGEMENT",
+          action: "NOTE_ADDED",
+          fromStatus: null,
+          toStatus: null,
+          note: "Logged for quarterly hospitality review.",
+          createdAt: "2026-12-16T10:00:00.000Z",
+        },
+        {
+          id: "act-no-suffix",
+          actorLabel: "Front Desk",
+          actorRole: "FRONT_DESK",
+          action: "STATUS_CHANGED",
+          fromStatus: "NEW",
+          toStatus: "REVIEWED",
+          note: null,
+          createdAt: "2026-12-16T10:05:00.000Z",
+        },
+        {
+          id: "act-missing-label",
+          actorLabel: null,
+          actorRole: "DEPARTMENT",
+          action: "NOTE_ADDED",
+          fromStatus: null,
+          toStatus: null,
+          note: "Checked room lighting.",
+          createdAt: "2026-12-16T10:10:00.000Z",
+        },
+        {
+          id: "act-no-role",
+          actorLabel: "Guest Portal",
+          actorRole: null,
+          action: "FEEDBACK_SUBMITTED",
+          fromStatus: null,
+          toStatus: "NEW",
+          note: null,
+          createdAt: "2026-12-16T09:30:00.000Z",
+        },
+      ],
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJson({ data: feedback }));
+
+    render(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-actors"
+        onLogout={vi.fn()}
+      />
+    );
+
+    const history = await screen.findByRole("region", { name: "Activity History" });
+    expect(within(history).getByText("By Peniel Management (MANAGEMENT)")).toBeInTheDocument();
+    expect(
+      within(history).queryByText("By Peniel Management (MANAGEMENT) (MANAGEMENT)")
+    ).not.toBeInTheDocument();
+    expect(within(history).getByText("By Front Desk (FRONT_DESK)")).toBeInTheDocument();
+    expect(within(history).getByText("By Staff (DEPARTMENT)")).toBeInTheDocument();
+    expect(within(history).getByText("By Guest Portal")).toBeInTheDocument();
+  });
 });

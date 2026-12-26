@@ -767,7 +767,7 @@ export function ComplaintWorkflowActions({
       <h2 className={headingClass}>Front Desk View</h2>
       <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
         Management oversees assignment, rejection, and closure decisions. You can post guest-visible
-        tracking updates below, request Management attention, or use Messages for internal staff
+        tracking updates below, request Management attention, or use Communications for internal staff
         conversation and guest email.
       </p>
     </section>
