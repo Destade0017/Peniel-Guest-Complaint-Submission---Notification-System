@@ -1,15 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, fetchStaffComplaints } from "../api/staffComplaints.js";
 import { StatusBadge } from "@shared/components/StatusBadge.jsx";
 import {
   Alert,
   Badge,
   Button,
-  Card,
-  CardContent,
   EmptyState,
+  Input,
   Select,
-  Skeleton,
   TableSkeleton,
 } from "@shared/components/ui/index.js";
 
@@ -19,6 +17,16 @@ export const COMPLAINT_STATUS_OPTIONS = Object.freeze([
   { value: "IN_PROGRESS", label: "In Progress" },
   { value: "RESOLUTION_SUBMITTED", label: "Resolution Submitted" },
   { value: "RESOLVED", label: "Resolved (Legacy)" },
+  { value: "CLOSED", label: "Closed" },
+  { value: "REJECTED", label: "Rejected" },
+]);
+
+const STATUS_TABS = Object.freeze([
+  { value: "", label: "All" },
+  { value: "SUBMITTED", label: "Submitted" },
+  { value: "ASSIGNED", label: "Assigned" },
+  { value: "IN_PROGRESS", label: "In Progress" },
+  { value: "RESOLUTION_SUBMITTED", label: "Resolution Submitted" },
   { value: "CLOSED", label: "Closed" },
   { value: "REJECTED", label: "Rejected" },
 ]);
@@ -42,6 +50,10 @@ const DEPARTMENT_LABELS = Object.freeze(
   Object.fromEntries(CANONICAL_DEPARTMENT_OPTIONS.map((d) => [d.value, d.label]))
 );
 
+const COMPACT_DEPARTMENT_LABELS = Object.freeze({
+  PPCM: "PPCM",
+});
+
 const BLOCK_LABELS = Object.freeze({
   ELIM: "Elim",
   BETHANY: "Bethany",
@@ -51,6 +63,11 @@ const BLOCK_LABELS = Object.freeze({
 export function formatDepartmentLabel(departmentKey) {
   if (!departmentKey) return "Unassigned";
   return DEPARTMENT_LABELS[departmentKey] || departmentKey;
+}
+
+function formatCompactDepartmentLabel(departmentKey) {
+  if (!departmentKey) return "Unassigned";
+  return COMPACT_DEPARTMENT_LABELS[departmentKey] || formatDepartmentLabel(departmentKey);
 }
 
 function formatBlockLabel(block) {
@@ -63,65 +80,74 @@ function formatDate(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
   return d.toLocaleDateString(undefined, {
-    year: "numeric",
     month: "short",
     day: "numeric",
   });
 }
 
-function formatRoomAndBlock(roomNumber, block) {
+function formatSuiteAndBlock(roomNumber, block) {
   const parts = [];
   if (roomNumber) parts.push(`Room ${roomNumber}`);
   const blockLabel = formatBlockLabel(block);
-  if (blockLabel) parts.push(`${blockLabel} Block`);
+  if (blockLabel) parts.push(blockLabel);
   return parts.join(" · ");
 }
 
-const OPEN_COMPLAINT_STATUSES = new Set([
-  "SUBMITTED",
-  "ASSIGNED",
-  "IN_PROGRESS",
-  "RESOLUTION_SUBMITTED",
-]);
-
-function SummaryStatCard({ label, value, caption, tone = "neutral" }) {
-  const toneClasses =
-    tone === "error"
-      ? "border-[var(--semantic-error-border)] bg-[var(--semantic-error-bg)]/55"
-      : tone === "warning"
-        ? "border-[var(--brand-brass-border)] bg-[var(--brand-brass-tint)]/60"
-        : tone === "pine"
-          ? "border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)]/55"
-          : "border-[var(--border-hairline)] bg-[var(--bg-elevated)]";
-
-  const valueColor =
-    tone === "error"
-      ? "text-[var(--semantic-error-text)]"
-      : tone === "warning"
-        ? "text-[var(--brand-brass-ink)]"
-        : tone === "pine"
-          ? "text-[var(--brand-pine)]"
-          : "text-[var(--text-primary)]";
-
+function SearchIcon() {
   return (
-    <div
-      className={`min-w-0 rounded-xl border px-4 py-3.5 shadow-[var(--shadow-xs)] transition-colors ${toneClasses}`}
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      className="h-4 w-4"
     >
-      <p className="truncate text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
-        {label}
-      </p>
-      <p className={`mt-1.5 font-mono text-2xl font-semibold tracking-tight tabular-nums ${valueColor}`}>
-        {value}
-      </p>
-      <p className="mt-1 truncate text-xs text-[var(--text-secondary)]">{caption}</p>
-    </div>
+      <circle cx="9" cy="9" r="5.25" />
+      <path strokeLinecap="round" d="m13 13 3.25 3.25" />
+    </svg>
+  );
+}
+
+function RefreshIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.65}
+      className="h-3.5 w-3.5 shrink-0"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M16.25 10a6.25 6.25 0 1 1-1.83-4.42l1.83 1.83M16.25 4.25v3.16h-3.16"
+      />
+    </svg>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      className="h-3 w-3 shrink-0"
+    >
+      <rect x="4.5" y="9" width="11" height="7.5" rx="1.5" />
+      <path strokeLinecap="round" d="M7 9V6.75a3 3 0 0 1 6 0V9" />
+    </svg>
   );
 }
 
 export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout }) {
   const canFilterByDepartment =
     user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK";
-  const canSeeGuestContact = canFilterByDepartment;
+  const canSeeOperationalFlags = canFilterByDepartment;
 
   const [complaints, setComplaints] = useState([]);
   const [pagination, setPagination] = useState({
@@ -132,6 +158,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
   });
   const [statusFilter, setStatusFilter] = useState("");
   const [deptFilter, setDeptFilter] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -140,7 +167,9 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
   const loadingRef = useRef(false);
   const activeRequestIdRef = useRef(0);
 
-  const hasActiveFilters = Boolean(statusFilter || (canFilterByDepartment && deptFilter));
+  const hasServerFilters = Boolean(statusFilter || (canFilterByDepartment && deptFilter));
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const hasAnyFilters = Boolean(hasServerFilters || normalizedSearch);
 
   useEffect(() => {
     let cancelled = false;
@@ -181,8 +210,26 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
     };
   }, [token, canFilterByDepartment, statusFilter, deptFilter, page, reloadNonce, onLogout]);
 
+  const visibleComplaints = useMemo(() => {
+    if (!normalizedSearch) return complaints;
+    return complaints.filter((c) => {
+      const fields = [
+        c.reference,
+        c.subject,
+        c.anonymisedAt ? "anonymised guest" : c.guestName,
+        c.roomNumber,
+        formatBlockLabel(c.block),
+        formatDepartmentLabel(c.departmentKey),
+      ];
+      return fields.some(
+        (field) => typeof field === "string" && field.toLowerCase().includes(normalizedSearch)
+      );
+    });
+  }, [complaints, normalizedSearch]);
+
   function handleStatusChange(nextValue) {
     if (loadingRef.current) return;
+    if (nextValue === statusFilter) return;
     setStatusFilter(nextValue);
     setPage(1);
   }
@@ -193,7 +240,9 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
     setPage(1);
   }
 
-  function handleClearFilters() {
+  function handleClearAll() {
+    setSearchQuery("");
+    if (!hasServerFilters) return;
     if (loadingRef.current) return;
     setStatusFilter("");
     setDeptFilter("");
@@ -211,231 +260,211 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
     setPage(nextPage);
   }
 
-  const pageSubtitle =
-    user?.role === "MANAGEMENT"
-      ? "Review, assign, and oversee all guest complaints across Peniel departments."
-      : user?.role === "FRONT_DESK"
-        ? "Track all guest complaints and coordinate timely guest communication."
-        : `Complaints currently assigned to ${formatDepartmentLabel(user?.departmentKey)}.`;
-
-  const isMultiPage = pagination.totalPages > 1;
-  const openCount = complaints.filter((c) => OPEN_COMPLAINT_STATUSES.has(c.status)).length;
-  const awaitingUpdateCount = canSeeGuestContact
-    ? complaints.filter((c) => Boolean(c.awaitingGuestCommunication)).length
-    : 0;
-  const escalatedCount = canSeeGuestContact
-    ? complaints.filter((c) => Boolean(c.escalationRequestedAt && !c.escalationAcknowledgedAt))
-        .length
-    : 0;
-  const inProgressCount = complaints.filter((c) => c.status === "IN_PROGRESS").length;
-  const resolutionReviewCount = complaints.filter(
-    (c) => c.status === "RESOLUTION_SUBMITTED"
-  ).length;
-
-  const totalScopeCaption = hasActiveFilters
-    ? "Matching active filters"
-    : user?.role === "MANAGEMENT"
-      ? "Across all departments"
-      : user?.role === "FRONT_DESK"
-        ? "Property-wide queue"
-        : `Assigned to ${formatDepartmentLabel(user?.departmentKey)}`;
-
-  const summaryCards = canSeeGuestContact
-    ? [
-        {
-          label: hasActiveFilters ? "Matching Queue" : "Total Complaints",
-          value: pagination.total,
-          caption: totalScopeCaption,
-          tone: "neutral",
-        },
-        {
-          label: "Active Queue",
-          value: openCount,
-          caption: isMultiPage ? "Open on this page" : "Open & awaiting closure",
-          tone: openCount > 0 ? "pine" : "neutral",
-        },
-        {
-          label: "Awaiting Update",
-          value: awaitingUpdateCount,
-          caption: isMultiPage ? "Guest follow-up (this page)" : "Pending guest follow-up",
-          tone: awaitingUpdateCount > 0 ? "warning" : "neutral",
-        },
-        {
-          label: "Escalated",
-          value: escalatedCount,
-          caption: isMultiPage ? "Unacknowledged (this page)" : "Requires attention",
-          tone: escalatedCount > 0 ? "error" : "neutral",
-        },
-      ]
-    : [
-        {
-          label: hasActiveFilters ? "Matching Queue" : "Assigned Total",
-          value: pagination.total,
-          caption: totalScopeCaption,
-          tone: "neutral",
-        },
-        {
-          label: "Active Queue",
-          value: openCount,
-          caption: isMultiPage ? "Open on this page" : "Open in department",
-          tone: openCount > 0 ? "pine" : "neutral",
-        },
-        {
-          label: "In Progress",
-          value: inProgressCount,
-          caption: isMultiPage ? "Active work (this page)" : "Currently being worked",
-          tone: "neutral",
-        },
-        {
-          label: "Resolution Review",
-          value: resolutionReviewCount,
-          caption: isMultiPage ? "Pending approval (this page)" : "Awaiting management review",
-          tone: resolutionReviewCount > 0 ? "warning" : "neutral",
-        },
-      ];
-
   const selectedStatusLabel =
-    COMPLAINT_STATUS_OPTIONS.find((opt) => opt.value === statusFilter)?.label || statusFilter;
+    STATUS_TABS.find((tab) => tab.value === statusFilter)?.label ||
+    COMPLAINT_STATUS_OPTIONS.find((opt) => opt.value === statusFilter)?.label ||
+    statusFilter;
   const selectedDeptLabel = deptFilter ? formatDepartmentLabel(deptFilter) : "";
 
+  const rangeStart =
+    pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.pageSize + 1;
+  const rangeEnd = Math.min(pagination.total, pagination.page * pagination.pageSize);
+
   return (
-    <section aria-labelledby="complaints-dashboard-heading" className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-[var(--brand-brass-ink)] uppercase">
-            Operational Overview
-          </p>
+    <section aria-labelledby="complaints-dashboard-heading" className="space-y-4">
+      {/* Page Header (D3 desktop / D7 mobile) */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
           <h1
             id="complaints-dashboard-heading"
-            className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[28px]"
+            className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[24px]"
           >
-            Guest Complaints
+            Complaints
           </h1>
-          <p className="mt-1 text-[14px] text-[var(--text-secondary)]">{pageSubtitle}</p>
+          {!loading && !error && (
+            <>
+              <span className="hidden text-[13.5px] font-medium text-[var(--text-tertiary)] tabular-nums md:inline">
+                {pagination.total} total
+              </span>
+              <span className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-muted-surface)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--text-secondary)] tabular-nums md:hidden">
+                {pagination.total} total
+              </span>
+            </>
+          )}
         </div>
 
-        {!loading && !error && (
-          <div className="flex items-center gap-2 self-start sm:self-end">
-            <span className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-xs)] tabular-nums">
-              {pagination.total} {pagination.total === 1 ? "complaint" : "complaints"}
-            </span>
-          </div>
-        )}
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={loading}
+          onClick={handleRetry}
+          className="shrink-0"
+        >
+          <RefreshIcon />
+          <span>Refresh</span>
+        </Button>
       </div>
 
-      {/* Role-aware operational workload summary (strictly derived from authorized backend payload) */}
-      {!error && (
-        <div
-          role="region"
-          aria-label="Complaints overview summary"
-          className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:gap-4 lg:grid-cols-4"
-        >
-          {loading
-            ? Array.from({ length: 4 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)]"
-                  aria-hidden="true"
-                >
-                  <Skeleton className="h-3 w-24" />
-                  <Skeleton className="mt-2.5 h-7 w-12" />
-                  <Skeleton className="mt-2 h-3 w-32" />
-                </div>
-              ))
-            : summaryCards.map((card) => (
-                <SummaryStatCard
-                  key={card.label}
-                  label={card.label}
-                  value={card.value}
-                  caption={card.caption}
-                  tone={card.tone}
-                />
-              ))}
-        </div>
-      )}
-
-      <Card className="rounded-xl" role="region" aria-label="Filter complaints">
-        <CardContent className="pt-5">
-          <div
-            className={`grid grid-cols-1 gap-3 lg:items-end ${
-              canFilterByDepartment
-                ? "sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]"
-                : "sm:grid-cols-[1fr_auto] sm:items-end"
-            }`}
-          >
-            <Select
-              id="complaints-status-filter"
-              label="Status"
-              aria-label="Filter by status"
-              value={statusFilter}
+      {/* Desktop & Tablet Underline Status Tabs (D3) */}
+      <div
+        role="tablist"
+        aria-label="Filter complaints by status"
+        className="hidden border-b border-[var(--border-hairline)] md:flex md:items-center md:gap-5 md:overflow-x-auto"
+      >
+        {STATUS_TABS.map((tab) => {
+          const isActive = statusFilter === tab.value;
+          return (
+            <button
+              key={tab.value || "ALL"}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
               disabled={loading}
-              onChange={(e) => handleStatusChange(e.target.value)}
+              onClick={() => handleStatusChange(tab.value)}
+              className={[
+                "relative -mb-px shrink-0 whitespace-nowrap border-b-2 px-0.5 pb-2.5 pt-1 text-[13px] transition-[color,border-color] duration-[var(--duration-fast)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2",
+                isActive
+                  ? "border-[var(--staff-navy)] font-semibold text-[var(--staff-navy)]"
+                  : "border-transparent font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
+              ].join(" ")}
             >
-              <option value="">All Statuses</option>
-              {COMPLAINT_STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </Select>
+              <span>{tab.label}</span>
+              {isActive && !loading && !error && (
+                <span className="ml-1.5 text-[12px] font-medium text-[var(--text-tertiary)] tabular-nums">
+                  ({pagination.total})
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
-            {canFilterByDepartment && (
+      {/* Search & Department Filter Toolbar (D3 / D7) */}
+      <div role="region" aria-label="Filter complaints" className="space-y-3">
+        <div
+          className={`flex flex-col gap-2.5 sm:flex-row sm:items-center ${
+            canFilterByDepartment ? "" : ""
+          }`}
+        >
+          <div className="min-w-0 flex-1">
+            <Input
+              id="complaints-page-search"
+              type="search"
+              aria-label="Filter loaded complaints"
+              placeholder="Filter this page by ref, issue, guest, or room..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              startAdornment={<SearchIcon />}
+              endAdornment={
+                searchQuery ? (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setSearchQuery("")}
+                    className="rounded-[6px] px-1.5 py-0.5 text-[12px] font-medium text-[var(--text-tertiary)] hover:bg-[var(--bg-muted-surface)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                ) : null
+              }
+              className="min-h-[40px] rounded-[8px] text-[13.5px] sm:text-[13.5px]"
+            />
+          </div>
+
+          {canFilterByDepartment && (
+            <div className="w-full shrink-0 sm:w-56">
               <Select
                 id="complaints-department-filter"
-                label="Department"
                 aria-label="Filter by department"
                 value={deptFilter}
                 disabled={loading}
                 onChange={(e) => handleDepartmentChange(e.target.value)}
+                className="min-h-[40px] rounded-[8px] text-[13.5px] sm:text-[13.5px]"
               >
-                <option value="">All Departments</option>
+                <option value="">Department: All</option>
                 {CANONICAL_DEPARTMENT_OPTIONS.map((dept) => (
                   <option key={dept.value} value={dept.value}>
                     {dept.label}
                   </option>
                 ))}
               </Select>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-              {hasActiveFilters && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={loading}
-                  onClick={handleClearFilters}
-                >
-                  Clear Filters
-                </Button>
-              )}
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={loading}
-                onClick={handleRetry}
-              >
-                Refresh
-              </Button>
-            </div>
-          </div>
-
-          {hasActiveFilters && (
-            <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3 text-xs text-[var(--text-secondary)]">
-              <span className="font-medium text-[var(--text-tertiary)]">Active filters:</span>
-              {statusFilter && (
-                <span className="inline-flex items-center rounded-md border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)] px-2 py-0.5 font-medium text-[var(--brand-pine)]">
-                  Status: {selectedStatusLabel}
-                </span>
-              )}
-              {canFilterByDepartment && deptFilter && (
-                <span className="inline-flex items-center rounded-md border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)] px-2 py-0.5 font-medium text-[var(--brand-pine)]">
-                  Department: {selectedDeptLabel}
-                </span>
-              )}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+
+        {/* Mobile Horizontal Status Filter Pills (D7) */}
+        <div
+          role="group"
+          aria-label="Mobile status filters"
+          className="flex items-center gap-2 overflow-x-auto pb-1 md:hidden"
+        >
+          {STATUS_TABS.map((tab) => {
+            const isActive = statusFilter === tab.value;
+            return (
+              <button
+                key={tab.value || "ALL"}
+                type="button"
+                aria-pressed={isActive}
+                disabled={loading}
+                onClick={() => handleStatusChange(tab.value)}
+                className={[
+                  "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors duration-[var(--duration-fast)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60",
+                  isActive
+                    ? "border-[var(--staff-navy)] bg-[var(--staff-navy)] text-white"
+                    : "border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted-surface)]",
+                ].join(" ")}
+              >
+                {tab.label}
+                {isActive && !loading && !error ? ` (${pagination.total})` : ""}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Active Filter Chips & Honest Page-Scope Notice */}
+        {(hasAnyFilters || normalizedSearch) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+            <div className="flex flex-wrap items-center gap-2">
+              {statusFilter && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleStatusChange("")}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted-surface)] cursor-pointer disabled:opacity-60"
+                >
+                  <span>Status: {selectedStatusLabel}</span>
+                  <span aria-hidden="true" className="text-[var(--text-tertiary)]">&times;</span>
+                </button>
+              )}
+              {canFilterByDepartment && deptFilter && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleDepartmentChange("")}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted-surface)] cursor-pointer disabled:opacity-60"
+                >
+                  <span>Department: {selectedDeptLabel}</span>
+                  <span aria-hidden="true" className="text-[var(--text-tertiary)]">&times;</span>
+                </button>
+              )}
+              {normalizedSearch && (
+                <span className="inline-flex items-center rounded-full border border-[var(--staff-navy-border)] bg-[var(--staff-navy-tint)] px-2.5 py-1 font-medium text-[var(--staff-navy)] tabular-nums">
+                  Filtering loaded page ({visibleComplaints.length} of {complaints.length} shown)
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={loading && hasServerFilters}
+              onClick={handleClearAll}
+              className="text-[12px] font-medium text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-60"
+            >
+              Clear all
+            </button>
+          </div>
+        )}
+      </div>
 
       {error && (
         <Alert
@@ -452,138 +481,150 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
       )}
 
       {loading ? (
-        <TableSkeleton rows={5} columns={5} />
+        <TableSkeleton rows={6} columns={5} />
       ) : complaints.length === 0 ? (
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
+        <div className="rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
           <EmptyState
             title="No complaints found"
             description={
-              hasActiveFilters
+              hasServerFilters
                 ? "No complaints match the currently selected status or department filters."
                 : user?.role === "DEPARTMENT"
                   ? "There are currently no complaints assigned to your department."
                   : "Submitted guest complaints will appear here."
             }
             action={
-              hasActiveFilters ? (
-                <Button variant="secondary" size="sm" onClick={handleClearFilters}>
-                  Clear Filters
+              hasServerFilters ? (
+                <Button variant="secondary" size="sm" onClick={handleClearAll}>
+                  Clear all
                 </Button>
               ) : undefined
             }
           />
         </div>
+      ) : visibleComplaints.length === 0 ? (
+        <div className="rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
+          <EmptyState
+            title="No matching complaints on this page"
+            description="Page search filters only the currently loaded page. Clear search or use status/department filters and pagination to inspect other records."
+            action={
+              <Button variant="secondary" size="sm" onClick={() => setSearchQuery("")}>
+                Clear search
+              </Button>
+            }
+          />
+        </div>
       ) : (
-        <div className="space-y-4">
-          {/* Desktop / Tablet structured table */}
-          <div className="hidden md:block overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
+        <>
+          {/* Desktop & Tablet Flat Queue Table (D3) */}
+          <div className="hidden overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] md:block">
             <table className="w-full border-collapse text-left">
               <caption className="sr-only">Guest complaints queue</caption>
               <thead>
-                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
-                  <th scope="col" className="px-5 py-3.5">
-                    Reference &amp; Subject
+                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                  <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                    Reference &amp; Issue
                   </th>
-                  <th scope="col" className="px-4 py-3.5">
-                    Guest
+                  <th scope="col" className="px-3 py-3 whitespace-nowrap">
+                    Guest &amp; Suite
                   </th>
-                  <th scope="col" className="px-4 py-3.5">
+                  <th scope="col" className="px-3 py-3 whitespace-nowrap">
                     Department
                   </th>
-                  <th scope="col" className="px-4 py-3.5">
+                  <th scope="col" className="px-3 py-3 whitespace-nowrap">
                     Status
                   </th>
-                  <th scope="col" className="px-5 py-3.5 text-right">
-                    Submitted
+                  <th scope="col" className="px-4 py-3 text-right whitespace-nowrap">
+                    Updated
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border-hairline)] text-[14px]">
-                {complaints.map((c) => {
-                  const locationText = formatRoomAndBlock(c.roomNumber, c.block);
+              <tbody className="divide-y divide-[var(--border-hairline)] text-[13px]">
+                {visibleComplaints.map((c) => {
+                  const suiteText = formatSuiteAndBlock(c.roomNumber, c.block);
                   const isEscalated = Boolean(
-                    canSeeGuestContact && c.escalationRequestedAt && !c.escalationAcknowledgedAt
+                    canSeeOperationalFlags &&
+                      c.escalationRequestedAt &&
+                      !c.escalationAcknowledgedAt
                   );
                   const needsGuestUpdate = Boolean(
-                    canSeeGuestContact && c.awaitingGuestCommunication
+                    canSeeOperationalFlags && c.awaitingGuestCommunication
                   );
-                  const rowAccent = isEscalated
-                    ? "border-l-[3px] border-l-[var(--semantic-error-solid)]"
-                    : needsGuestUpdate
-                      ? "border-l-[3px] border-l-[var(--brand-brass)]"
-                      : "border-l-[3px] border-l-transparent";
+                  const fullDeptLabel = formatDepartmentLabel(c.departmentKey);
+                  const compactDeptLabel = formatCompactDepartmentLabel(c.departmentKey);
 
                   return (
                     <tr
                       key={c.id}
-                      className={`group transition-colors duration-150 hover:bg-[var(--bg-subtle)]/60 ${rowAccent}`}
+                      tabIndex={0}
+                      role="link"
+                      onClick={() => onSelectComplaint?.(c.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onSelectComplaint?.(c.id);
+                        }
+                      }}
+                      className="group cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--staff-navy)]"
                     >
-                      <td className="px-5 py-4 align-top">
-                        <button
-                          type="button"
-                          onClick={() => onSelectComplaint(c.id)}
-                          className="block w-full rounded-md text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2"
-                        >
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
-                              {c.reference}
-                            </span>
-                            {isEscalated && (
-                              <Badge tone="error" dot={false}>
-                                Escalated
-                              </Badge>
-                            )}
-                            {needsGuestUpdate && (
-                              <Badge tone="amber" dot={false}>
-                                Awaiting Update
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="mt-1 font-medium text-[var(--text-primary)] group-hover:text-[var(--brand-pine)] transition-colors">
-                            {c.subject}
-                          </p>
-                          {c.categoryLabel && (
-                            <p className="mt-0.5 text-xs text-[var(--text-tertiary)]">
-                              {c.categoryLabel}
-                            </p>
+                      <td className="max-w-[260px] px-4 py-3.5 align-top">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono text-[12.5px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                            {c.reference}
+                          </span>
+                          {isEscalated && (
+                            <Badge tone="error" dot={false}>
+                              Escalated
+                            </Badge>
                           )}
-                        </button>
-                      </td>
-
-                      <td className="px-4 py-4 align-top">
-                        <p className="font-medium text-[var(--text-primary)]">
-                          {c.anonymisedAt ? "Anonymised Guest" : c.guestName || "Guest"}
+                          {needsGuestUpdate && (
+                            <Badge tone="amber" dot={false}>
+                              Awaiting Update
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="mt-0.5 truncate text-[12.5px] text-[var(--text-secondary)] group-hover:text-[var(--staff-navy)] transition-colors">
+                          {c.subject}
                         </p>
-                        {locationText && (
-                          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                            {locationText}
+                      </td>
+
+                      <td className="max-w-[165px] px-3 py-3.5 align-top">
+                        {c.anonymisedAt ? (
+                          <span className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-muted-surface)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
+                            <LockIcon />
+                            <span>Anonymised Guest</span>
+                          </span>
+                        ) : (
+                          <p className="truncate font-medium text-[var(--text-primary)]">
+                            {c.guestName || "Guest"}
                           </p>
                         )}
-                        {canSeeGuestContact && !c.anonymisedAt && (c.email || c.phone) && (
-                          <p className="mt-1 break-words text-xs text-[var(--text-tertiary)]">
-                            {[c.email, c.phone].filter(Boolean).join(" · ")}
+                        {suiteText && (
+                          <p className="mt-0.5 truncate text-[12px] text-[var(--text-tertiary)]">
+                            {suiteText}
                           </p>
                         )}
                       </td>
 
-                      <td className="px-4 py-4 align-top">
-                        <span className="inline-flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/80 px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
-                          {formatDepartmentLabel(c.departmentKey)}
-                        </span>
+                      <td
+                        className="px-3 py-3.5 align-top whitespace-nowrap text-[12.5px] text-[var(--text-secondary)]"
+                        title={fullDeptLabel}
+                      >
+                        {compactDeptLabel}
                       </td>
 
-                      <td className="px-4 py-4 align-top">
+                      <td className="px-3 py-3.5 align-top whitespace-nowrap">
                         <StatusBadge status={c.status} />
                       </td>
 
-                      <td className="px-5 py-4 align-top text-right whitespace-nowrap text-xs text-[var(--text-secondary)] tabular-nums">
-                        <span className="inline-flex items-center justify-end gap-1.5">
-                          <span>{formatDate(c.createdAt)}</span>
+                      <td className="px-4 py-3.5 align-top text-right whitespace-nowrap text-[12px] text-[var(--text-tertiary)] tabular-nums">
+                        <span className="inline-flex items-center justify-end gap-1">
+                          <span>{formatDate(c.updatedAt || c.createdAt)}</span>
                           <svg
                             viewBox="0 0 20 20"
                             fill="currentColor"
                             aria-hidden="true"
-                            className="h-3.5 w-3.5 text-[var(--text-tertiary)] opacity-50 transition-all group-hover:translate-x-0.5 group-hover:text-[var(--brand-pine)] group-hover:opacity-100"
+                            className="h-3.5 w-3.5 text-[var(--text-tertiary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--staff-navy)] group-hover:opacity-100"
                           >
                             <path
                               fillRule="evenodd"
@@ -598,65 +639,79 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                 })}
               </tbody>
             </table>
+
+            {/* Integrated Pagination Footer (D3) */}
+            <nav
+              aria-label="Complaints pagination"
+              className="flex items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-4 py-3"
+            >
+              <p className="text-[12px] font-medium text-[var(--text-secondary)] tabular-nums">
+                Showing {rangeStart}&ndash;{rangeEnd} of {pagination.total} complaints &middot; Page{" "}
+                {pagination.page} of {pagination.totalPages}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={loading || pagination.page <= 1}
+                  onClick={() => handlePageChange(pagination.page - 1)}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={loading || pagination.page >= pagination.totalPages}
+                  onClick={() => handlePageChange(pagination.page + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </nav>
           </div>
 
-          {/* Mobile stacked cards */}
-          <div className="space-y-3 md:hidden">
-            {complaints.map((c) => {
-              const locationText = formatRoomAndBlock(c.roomNumber, c.block);
+          {/* Mobile Stacked Cards (D7) */}
+          <div className="space-y-2.5 md:hidden">
+            {visibleComplaints.map((c) => {
               const isEscalated = Boolean(
-                canSeeGuestContact && c.escalationRequestedAt && !c.escalationAcknowledgedAt
+                canSeeOperationalFlags &&
+                  c.escalationRequestedAt &&
+                  !c.escalationAcknowledgedAt
               );
               const needsGuestUpdate = Boolean(
-                canSeeGuestContact && c.awaitingGuestCommunication
+                canSeeOperationalFlags && c.awaitingGuestCommunication
               );
-              const cardAccent = isEscalated
-                ? "border-l-[3px] border-l-[var(--semantic-error-solid)]"
-                : needsGuestUpdate
-                  ? "border-l-[3px] border-l-[var(--brand-brass)]"
-                  : "";
 
               return (
                 <button
                   key={c.id}
                   type="button"
-                  onClick={() => onSelectComplaint(c.id)}
-                  className={`block w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-4 text-left shadow-[var(--shadow-xs)] transition-colors hover:bg-[var(--bg-subtle)]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2 cursor-pointer ${cardAccent}`}
+                  onClick={() => onSelectComplaint?.(c.id)}
+                  className="block w-full rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3.5 text-left transition-colors hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--staff-navy)] cursor-pointer"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
-                      {c.reference}
-                    </span>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 truncate text-[12px]">
+                      <span className="font-mono font-semibold text-[var(--text-primary)]">
+                        {c.reference}
+                      </span>
+                      {c.roomNumber && (
+                        <span className="text-[var(--text-tertiary)]">
+                          {" "}
+                          &middot; Room {c.roomNumber}
+                        </span>
+                      )}
+                    </div>
                     <StatusBadge status={c.status} />
                   </div>
 
-                  <p className="mt-2 text-[15px] font-medium leading-snug text-[var(--text-primary)]">
+                  <p className="mt-2 text-[13.5px] font-semibold leading-snug text-[var(--text-primary)]">
                     {c.subject}
                   </p>
 
-                  {c.categoryLabel && (
-                    <p className="mt-0.5 text-xs text-[var(--text-tertiary)]">
-                      {c.categoryLabel}
-                    </p>
-                  )}
-
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-                    <span className="font-medium text-[var(--text-primary)]">
-                      {c.anonymisedAt ? "Anonymised Guest" : c.guestName || "Guest"}
-                    </span>
-                    {locationText && <span>· {locationText}</span>}
-                  </div>
-
-                  {canSeeGuestContact && !c.anonymisedAt && (c.email || c.phone) && (
-                    <p className="mt-1 break-words text-xs text-[var(--text-tertiary)]">
-                      {[c.email, c.phone].filter(Boolean).join(" · ")}
-                    </p>
-                  )}
-
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-xs text-[var(--text-tertiary)]">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/80 px-2 py-0.5 font-medium text-[var(--text-secondary)]">
-                        {formatDepartmentLabel(c.departmentKey)}
+                  <div className="mt-2.5 flex items-center justify-between gap-2 text-[12px]">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <span className="truncate text-[var(--text-secondary)]">
+                        {formatCompactDepartmentLabel(c.departmentKey)}
                       </span>
                       {isEscalated && (
                         <Badge tone="error" dot={false}>
@@ -669,55 +724,44 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                         </Badge>
                       )}
                     </div>
-                    <span className="inline-flex items-center gap-1 tabular-nums">
-                      <span>{formatDate(c.createdAt)}</span>
-                      <svg
-                        viewBox="0 0 20 20"
-                        fill="currentColor"
-                        aria-hidden="true"
-                        className="h-3.5 w-3.5 text-[var(--text-tertiary)]"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M7.22 4.22a.75.75 0 0 1 1.06 0l5.25 5.25a.75.75 0 0 1 0 1.06l-5.25 5.25a.75.75 0 1 1-1.06-1.06L11.94 10 7.22 5.28a.75.75 0 0 1 0-1.06Z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
+                    <span className="shrink-0 text-[var(--text-tertiary)] tabular-nums">
+                      {formatDate(c.updatedAt || c.createdAt)}
                     </span>
                   </div>
                 </button>
               );
             })}
-          </div>
 
-          {/* Server-driven pagination */}
-          <nav
-            aria-label="Complaints pagination"
-            className="flex flex-col gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 shadow-[var(--shadow-xs)] sm:flex-row sm:items-center sm:justify-between"
-          >
-            <p className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
-              Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
-            </p>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={loading || pagination.page <= 1}
-                onClick={() => handlePageChange(pagination.page - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={loading || pagination.page >= pagination.totalPages}
-                onClick={() => handlePageChange(pagination.page + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </nav>
-        </div>
+            <nav
+              aria-label="Mobile complaints pagination"
+              className="flex flex-col gap-2.5 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3"
+            >
+              <p className="text-[12px] font-medium text-[var(--text-secondary)] tabular-nums">
+                Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={loading || pagination.page <= 1}
+                  onClick={() => handlePageChange(pagination.page - 1)}
+                  className="flex-1"
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={loading || pagination.page >= pagination.totalPages}
+                  onClick={() => handlePageChange(pagination.page + 1)}
+                  className="flex-1"
+                >
+                  Next
+                </Button>
+              </div>
+            </nav>
+          </div>
+        </>
       )}
     </section>
   );
