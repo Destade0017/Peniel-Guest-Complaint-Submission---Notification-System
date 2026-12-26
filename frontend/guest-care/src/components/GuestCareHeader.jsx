@@ -41,7 +41,7 @@ export function GuestCareHeader({ links }) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-guest-canvas)] shadow-[var(--shadow-xs)]">
-      <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 lg:h-16 lg:px-8">
+      <div className="relative z-20 mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-4 bg-[var(--bg-guest-canvas)] px-4 sm:px-6 lg:h-16 lg:px-8">
         <a
           href="#top"
           onClick={handleCloseMenu}
@@ -123,10 +123,17 @@ export function GuestCareHeader({ links }) {
       </div>
 
       {menuOpen && (
-        <div
-          id="mobile-guest-care-nav"
-          className="guest-care-fade animate-peniel-fade border-t border-[var(--border-hairline)] bg-[var(--bg-guest-canvas)] lg:hidden"
-        >
+        <>
+          <div
+            data-testid="mobile-nav-backdrop"
+            aria-hidden="true"
+            onClick={handleCloseMenu}
+            className="guest-care-fade animate-peniel-fade fixed inset-x-0 top-14 bottom-0 z-10 bg-[rgba(17,33,28,0.42)] lg:hidden"
+          />
+          <div
+            id="mobile-guest-care-nav"
+            className="guest-care-fade animate-peniel-fade relative z-20 max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-[var(--border-hairline)] bg-[var(--bg-guest-canvas)] shadow-[var(--shadow-md)] lg:hidden"
+          >
           <nav
             aria-label="Mobile navigation"
             className="mx-auto flex max-w-[1200px] flex-col px-4 py-4 sm:px-6"
@@ -171,7 +178,8 @@ export function GuestCareHeader({ links }) {
               </div>
             </div>
           </nav>
-        </div>
+          </div>
+        </>
       )}
     </header>
   );

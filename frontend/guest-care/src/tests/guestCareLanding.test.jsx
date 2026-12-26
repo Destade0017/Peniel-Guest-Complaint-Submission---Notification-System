@@ -157,6 +157,19 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(document.getElementById("mobile-guest-care-nav")).toBeNull();
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveFocus();
+
+    // Re-open -> backdrop tap dismisses, constrains dynamic viewport height, and restores focus
+    await user.click(toggle);
+    const reopenedPanel = document.getElementById("mobile-guest-care-nav");
+    expect(reopenedPanel).not.toBeNull();
+    expect(reopenedPanel.className).toContain("max-h-[calc(100dvh-3.5rem)]");
+    expect(reopenedPanel.className).toContain("overflow-y-auto");
+    const backdrop = screen.getByTestId("mobile-nav-backdrop");
+    expect(backdrop).toBeInTheDocument();
+    await user.click(backdrop);
+    expect(document.getElementById("mobile-guest-care-nav")).toBeNull();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveFocus();
   });
 
   it("declares prefers-reduced-motion support and uses solid alabaster header without glass-nav", () => {
