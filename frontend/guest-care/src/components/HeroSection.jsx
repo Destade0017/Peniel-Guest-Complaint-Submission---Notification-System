@@ -32,7 +32,7 @@ export function HeroSection({ links }) {
             aria-hidden="true"
             className="hidden h-px w-6 shrink-0 bg-[var(--brand-brass-border)] min-[360px]:block sm:w-8"
           />
-          <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--brand-brass-border)] min-[360px]:text-[11px] min-[360px]:tracking-[0.12em] sm:tracking-[0.18em]">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--brand-brass-border)] min-[360px]:tracking-[0.055em] min-[375px]:text-[11px] min-[375px]:tracking-[0.09em] min-[412px]:tracking-[0.12em] sm:tracking-[0.18em]">
             Peniel Serviced Apartments · Guest Care
           </p>
         </div>
