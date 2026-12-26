@@ -614,4 +614,145 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     expect(within(bottomNav).getAllByRole("button")).toHaveLength(4);
     expect(within(bottomNav).queryByRole("button", { name: "Alerts" })).not.toBeInTheDocument();
   });
+
+  it("aligns sticky header inner max-width with contentMaxWidthClass while preserving rail-dark dimensions", () => {
+    const noop = () => {};
+
+    const { rerender } = render(
+      <StaffPortalHeader
+        user={MGMT_USER}
+        activeSection="feedback"
+        shellVariant="rail-dark"
+        onNavigateComplaints={noop}
+        onNavigateFeedback={noop}
+        onNavigateAccounts={noop}
+        onNavigateNotifications={noop}
+        onNavigateSettings={noop}
+        onLogout={noop}
+      />
+    );
+
+    const aside = screen.getByRole("complementary", { name: "Staff workspace sidebar" });
+    const headerInner = document.querySelector("header > div");
+    expect(aside).toHaveAttribute("data-shell-variant", "rail-dark");
+    expect(aside.className).toContain("lg:w-14");
+    expect(headerInner).toHaveClass("max-w-6xl");
+
+    rerender(
+      <StaffPortalHeader
+        user={MGMT_USER}
+        activeSection="feedback"
+        shellVariant="rail-dark"
+        contentMaxWidthClass="max-w-[1360px]"
+        onNavigateComplaints={noop}
+        onNavigateFeedback={noop}
+        onNavigateAccounts={noop}
+        onNavigateNotifications={noop}
+        onNavigateSettings={noop}
+        onLogout={noop}
+      />
+    );
+
+    expect(aside).toHaveAttribute("data-shell-variant", "rail-dark");
+    expect(aside.className).toContain("lg:w-14");
+    expect(headerInner).toHaveClass("max-w-[1360px]");
+    expect(headerInner).not.toHaveClass("max-w-6xl");
+  });
+
+  it("keeps header inner width synchronized with main content wrapper across /, /complaints, /feedback, and /feedback/:id", async () => {
+    const user = userEvent.setup();
+    const feedbackId = "fb-align-1";
+    window.localStorage.setItem("peniel_staff_token", "valid-jwt");
+    window.history.replaceState({}, "", "/");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) {
+        return mockJsonResponse({ data: MGMT_USER });
+      }
+      if (url.includes("/api/v1/complaints/categories") || url.includes("/api/v1/categories")) {
+        return mockJsonResponse({ data: [] });
+      }
+      if (url.includes("/api/v1/staff/complaints")) {
+        return mockJsonResponse({
+          data: [],
+          pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
+        });
+      }
+      if (url.includes(`/api/v1/staff/feedback/${feedbackId}`)) {
+        return mockJsonResponse({
+          data: {
+            id: feedbackId,
+            reference: "FB-ALIGN-001",
+            type: "COMPLIMENT",
+            category: "STAFF",
+            rating: 5,
+            message: "Responsive reception desk.",
+            status: "NEW",
+            isAnonymous: false,
+            guestName: "Sample Guest",
+            guestEmail: "sample@example.invalid",
+            roomNumber: "101",
+            block: "ELIM",
+            createdAt: "2026-12-26T08:00:00.000Z",
+            updatedAt: "2026-12-26T08:00:00.000Z",
+            activityHistory: [],
+          },
+        });
+      }
+      if (url.includes("/api/v1/staff/feedback")) {
+        return mockJsonResponse({
+          data: {
+            items: [],
+            pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
+          },
+        });
+      }
+      return mockJsonResponse({ data: {} });
+    });
+
+    const { unmount } = render(<App />);
+
+    // Dashboard (/)
+    const nav = await screen.findByRole("navigation", { name: "Staff portal navigation" });
+    expect(screen.getByRole("complementary", { name: "Staff workspace sidebar" })).toHaveAttribute(
+      "data-shell-variant",
+      "sidebar"
+    );
+    expect(document.querySelector("header > div")).toHaveClass("max-w-6xl");
+    expect(document.querySelector("main").parentElement).toHaveClass("max-w-6xl");
+
+    // Complaints (/complaints)
+    await user.click(within(nav).getByRole("button", { name: "Complaints" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/complaints"));
+    expect(screen.getByRole("complementary", { name: "Staff workspace sidebar" })).toHaveAttribute(
+      "data-shell-variant",
+      "sidebar"
+    );
+    expect(document.querySelector("header > div")).toHaveClass("max-w-6xl");
+    expect(document.querySelector("main").parentElement).toHaveClass("max-w-6xl");
+
+    // Feedback List (/feedback)
+    await user.click(within(nav).getByRole("button", { name: "Feedback" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/feedback"));
+    expect(screen.getByRole("complementary", { name: "Staff workspace sidebar" })).toHaveAttribute(
+      "data-shell-variant",
+      "rail-dark"
+    );
+    expect(document.querySelector("header > div")).toHaveClass("max-w-[1360px]");
+    expect(document.querySelector("main").parentElement).toHaveClass("max-w-[1360px]");
+
+    unmount();
+
+    // Feedback Detail (/feedback/:id)
+    window.history.replaceState({}, "", `/feedback/${feedbackId}`);
+    render(<App />);
+    await screen.findByRole("navigation", { name: "Staff portal navigation" });
+    expect(screen.getByRole("complementary", { name: "Staff workspace sidebar" })).toHaveAttribute(
+      "data-shell-variant",
+      "rail-dark"
+    );
+    expect(document.querySelector("header > div")).toHaveClass("max-w-6xl");
+    expect(document.querySelector("main").parentElement).toHaveClass("max-w-6xl");
+  });
 });

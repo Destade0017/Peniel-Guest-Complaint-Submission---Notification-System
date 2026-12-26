@@ -104,6 +104,7 @@ export function StaffPortalHeader({
   user,
   activeSection = "complaints",
   shellVariant = "sidebar",
+  contentMaxWidthClass = "max-w-6xl",
   onNavigateDashboard,
   onNavigateComplaints,
   onNavigateFeedback,
@@ -566,7 +567,7 @@ export function StaffPortalHeader({
           isCompactRail ? "lg:pl-14" : "lg:pl-[220px]",
         ].join(" ")}
       >
-        <div className="mx-auto flex h-full w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <div className={`mx-auto flex h-full w-full ${contentMaxWidthClass} items-center justify-between gap-3 px-4 sm:px-6 lg:px-8`}>
           {/* Mobile & Tablet (<1024px): Accessible Drawer Trigger + Brand */}
           <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
             <button

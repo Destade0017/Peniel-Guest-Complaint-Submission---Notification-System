@@ -344,6 +344,9 @@ export default function StaffApp() {
       ? "lg:pl-14"
       : "lg:pl-[220px]";
 
+  const shellContentMaxWidth =
+    parsed.kind === "feedback-list" ? "max-w-[1360px]" : "max-w-6xl";
+
   const isUnauthNotFound = !staffAuthLoading && !staffUser && parsed.kind === "not-found";
 
   useEffect(() => {
@@ -359,6 +362,7 @@ export default function StaffApp() {
           user={staffUser}
           activeSection={activeStaffSection}
           shellVariant={shellVariant}
+          contentMaxWidthClass={shellContentMaxWidth}
           onNavigateDashboard={() => navigate("/")}
           onNavigateComplaints={() => navigate("/complaints")}
           onNavigateFeedback={() => navigate("/feedback")}
@@ -379,7 +383,7 @@ export default function StaffApp() {
         <div
           className={`mx-auto w-full ${
             showStaffShell
-              ? `${parsed.kind === "feedback-list" ? "max-w-[1360px]" : "max-w-6xl"} px-4 pt-6 pb-24 sm:px-6 sm:py-8 lg:px-8`
+              ? `${shellContentMaxWidth} px-4 pt-6 pb-24 sm:px-6 sm:py-8 lg:px-8`
               : "max-w-lg py-10 sm:py-12"
           }`}
         >
