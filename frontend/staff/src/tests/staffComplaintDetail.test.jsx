@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StaffComplaintDetailPage } from "../pages/StaffComplaintDetailPage.jsx";
+import { buildTimelineEvents } from "../components/complaints/ComplaintTimelinePanel.jsx";
 
 const MGMT_USER = {
   id: "u-mgmt",
@@ -125,11 +126,18 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(screen.getByText("Duplicate submission of existing ticket.")).toBeInTheDocument();
     expect(screen.getByText("Escalated")).toBeInTheDocument();
     expect(screen.getByText("Awaiting Guest Update")).toBeInTheDocument();
-    // Switch to Audit Trail tab to inspect Status & Assignment History
+    // Inspect chronological Activity History tabs for Management
     const user = userEvent.setup();
-    await user.click(screen.getByRole("tab", { name: /Audit Trail/i }));
-    expect(screen.getByText("Status History")).toBeInTheDocument();
-    expect(screen.getByText("Assignment History")).toBeInTheDocument();
+    const timelineTabs = screen.getByRole("tablist", { name: "Activity history views" });
+    expect(within(timelineTabs).getByRole("tab", { name: /^All\b/i })).toBeInTheDocument();
+    expect(within(timelineTabs).getByRole("tab", { name: /^Workflow\b/i })).toBeInTheDocument();
+    expect(within(timelineTabs).getByRole("tab", { name: /^Escalations\b/i })).toBeInTheDocument();
+    expect(within(timelineTabs).getByRole("tab", { name: /^Comms\b/i })).toBeInTheDocument();
+    await user.click(within(timelineTabs).getByRole("tab", { name: /^Workflow\b/i }));
+    expect(screen.getByText(/assigned to Facility/i)).toBeInTheDocument();
+    expect(screen.getByText("Initial routing")).toBeInTheDocument();
+    await user.click(within(timelineTabs).getByRole("tab", { name: /^Escalations\b/i }));
+    expect(screen.getByText("Formal escalation requested")).toBeInTheDocument();
   });
 
   it("renders Front Desk view with guest contacts and guest-visible update option, without Management or Department workflow actions", async () => {
@@ -239,6 +247,9 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(screen.queryByText("Escalated")).not.toBeInTheDocument();
     expect(screen.queryByText("Awaiting Guest Update")).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /Audit Trail/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /^Workflow\b/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /^Escalations\b/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /^Comms\b/i })).not.toBeInTheDocument();
     expect(screen.queryByText("Status History")).not.toBeInTheDocument();
     expect(screen.queryByText("Assignment History")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Post Guest Update" })).not.toBeInTheDocument();
@@ -1329,11 +1340,13 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     vi.restoreAllMocks();
   });
 
-  it("renders Updates, Resolutions, and Audit Trail tabs with counts and switches views cleanly for Management", async () => {
+  it("renders All, Workflow, Escalations, and Comms tabs with counts and switches views cleanly for Management", async () => {
     const user = userEvent.setup();
     const complaint = buildComplaint({
       status: "IN_PROGRESS",
       departmentKey: "FACILITY",
+      escalationRequestedAt: "2026-12-16T10:30:00.000Z",
+      escalationReason: "VIP suite comfort issue.",
       updates: [
         {
           id: "u-1",
@@ -1376,6 +1389,17 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
           endedAt: null,
         },
       ],
+      communications: [
+        {
+          id: "c-1",
+          sentByRole: "FRONT_DESK",
+          sentByLabel: "Front Desk",
+          toEmail: "ngozi@example.com",
+          subject: "Technician appointment confirmation",
+          bodyText: "Confirming visit.",
+          createdAt: "2026-12-16T09:45:00.000Z",
+        },
+      ],
     });
 
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: complaint }));
@@ -1391,37 +1415,48 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     );
 
     const tablist = await screen.findByRole("tablist", { name: "Activity history views" });
-    const updatesTab = within(tablist).getByRole("tab", { name: /Updates.*\(2\)/i });
-    const resolutionsTab = within(tablist).getByRole("tab", { name: /Resolutions.*\(1\)/i });
-    const auditTab = within(tablist).getByRole("tab", { name: /Audit Trail.*\(2\)/i });
+    const allTab = within(tablist).getByRole("tab", { name: /^All.*\(7\)/i });
+    const workflowTab = within(tablist).getByRole("tab", { name: /^Workflow.*\(5\)/i });
+    const escalationsTab = within(tablist).getByRole("tab", { name: /^Escalations.*\(1\)/i });
+    const commsTab = within(tablist).getByRole("tab", { name: /^Comms.*\(1\)/i });
 
-    // Updates tab is selected by default
-    expect(updatesTab).toHaveAttribute("aria-selected", "true");
-    expect(resolutionsTab).toHaveAttribute("aria-selected", "false");
-    expect(auditTab).toHaveAttribute("aria-selected", "false");
+    // All tab is selected by default
+    expect(allTab).toHaveAttribute("aria-selected", "true");
+    expect(workflowTab).toHaveAttribute("aria-selected", "false");
+    expect(escalationsTab).toHaveAttribute("aria-selected", "false");
+    expect(commsTab).toHaveAttribute("aria-selected", "false");
     expect(screen.getByText("Technician dispatched to room.")).toBeInTheDocument();
     expect(screen.getByText("Legacy internal note remains read-only.")).toBeInTheDocument();
-    expect(screen.queryByText("Replaced valve and tested pressure.")).not.toBeInTheDocument();
-    expect(screen.queryByText("Status History")).not.toBeInTheDocument();
-
-    // Switch to Resolutions
-    await user.click(resolutionsTab);
-    expect(resolutionsTab).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Replaced valve and tested pressure.")).toBeInTheDocument();
-    expect(screen.getByText("Please confirm hot water temperature.")).toBeInTheDocument();
+    expect(screen.getByText("Formal escalation requested")).toBeInTheDocument();
+    expect(screen.getByText(/Technician appointment confirmation/i)).toBeInTheDocument();
+
+    // Switch to Workflow
+    await user.click(workflowTab);
+    expect(workflowTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Initial routing")).toBeInTheDocument();
+    expect(screen.getByText("Replaced valve and tested pressure.")).toBeInTheDocument();
+    expect(screen.queryByText("Formal escalation requested")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Technician appointment confirmation/i)).not.toBeInTheDocument();
+
+    // Switch to Escalations
+    await user.click(escalationsTab);
+    expect(escalationsTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Formal escalation requested")).toBeInTheDocument();
+    expect(screen.queryByText("Initial routing")).not.toBeInTheDocument();
     expect(screen.queryByText("Technician dispatched to room.")).not.toBeInTheDocument();
 
-    // Switch to Audit Trail
-    await user.click(auditTab);
-    expect(auditTab).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("Status History")).toBeInTheDocument();
-    expect(screen.getByText("Assignment History")).toBeInTheDocument();
-    expect(screen.getByText("Initial routing")).toBeInTheDocument();
+    // Switch to Comms
+    await user.click(commsTab);
+    expect(commsTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Subject: Technician appointment confirmation")).toBeInTheDocument();
+    expect(screen.queryByText("Initial routing")).not.toBeInTheDocument();
 
-    // Switch back to Updates — no data lost
-    await user.click(updatesTab);
+    // Switch back to All — no data lost
+    await user.click(allTab);
     expect(screen.getByText("Technician dispatched to room.")).toBeInTheDocument();
     expect(screen.getByText("Legacy internal note remains read-only.")).toBeInTheDocument();
+    expect(screen.getByText("Initial routing")).toBeInTheDocument();
   });
 
   it("supports keyboard navigation across Activity History tabs and accessible tabpanel linking", async () => {
@@ -1441,46 +1476,58 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     );
 
     const tablist = await screen.findByRole("tablist", { name: "Activity history views" });
-    const updatesTab = within(tablist).getByRole("tab", { name: /Updates/i });
-    const resolutionsTab = within(tablist).getByRole("tab", { name: /Resolutions/i });
-    const auditTab = within(tablist).getByRole("tab", { name: /Audit Trail/i });
+    const allTab = within(tablist).getByRole("tab", { name: /^All\b/i });
+    const workflowTab = within(tablist).getByRole("tab", { name: /^Workflow\b/i });
+    const commsTab = within(tablist).getByRole("tab", { name: /^Comms\b/i });
 
-    expect(updatesTab).toHaveAttribute("tabindex", "0");
-    expect(resolutionsTab).toHaveAttribute("tabindex", "-1");
-    expect(auditTab).toHaveAttribute("tabindex", "-1");
+    expect(allTab).toHaveAttribute("tabindex", "0");
+    expect(workflowTab).toHaveAttribute("tabindex", "-1");
+    expect(commsTab).toHaveAttribute("tabindex", "-1");
 
-    updatesTab.focus();
+    allTab.focus();
     await user.keyboard("{ArrowRight}");
-    expect(resolutionsTab).toHaveFocus();
-    expect(resolutionsTab).toHaveAttribute("aria-selected", "true");
-    const activePanelId = resolutionsTab.getAttribute("aria-controls");
+    expect(workflowTab).toHaveFocus();
+    expect(workflowTab).toHaveAttribute("aria-selected", "true");
+    const activePanelId = workflowTab.getAttribute("aria-controls");
     expect(document.getElementById(activePanelId)).toHaveAttribute(
       "aria-labelledby",
-      resolutionsTab.id
+      workflowTab.id
     );
 
     await user.keyboard("{End}");
-    expect(auditTab).toHaveFocus();
-    expect(auditTab).toHaveAttribute("aria-selected", "true");
+    expect(commsTab).toHaveFocus();
+    expect(commsTab).toHaveAttribute("aria-selected", "true");
 
     await user.keyboard("{ArrowRight}");
-    expect(updatesTab).toHaveFocus();
-    expect(updatesTab).toHaveAttribute("aria-selected", "true");
+    expect(allTab).toHaveFocus();
+    expect(allTab).toHaveAttribute("aria-selected", "true");
 
     await user.keyboard("{ArrowLeft}");
-    expect(auditTab).toHaveFocus();
-    expect(auditTab).toHaveAttribute("aria-selected", "true");
+    expect(commsTab).toHaveFocus();
+    expect(commsTab).toHaveAttribute("aria-selected", "true");
 
     await user.keyboard("{Home}");
-    expect(updatesTab).toHaveFocus();
-    expect(updatesTab).toHaveAttribute("aria-selected", "true");
+    expect(allTab).toHaveFocus();
+    expect(allTab).toHaveAttribute("aria-selected", "true");
   });
 
-  it("shows only Updates and Resolutions tabs to DEPARTMENT even if unexpected audit data is present", async () => {
+  it("shows only All, Updates, and Resolutions tabs to DEPARTMENT even if unexpected audit data is present", async () => {
     const user = userEvent.setup();
     const contaminated = buildComplaint({
       status: "IN_PROGRESS",
       departmentKey: "FACILITY",
+      escalationRequestedAt: "2026-12-16T09:15:00.000Z",
+      escalationReason: "Secret escalation text",
+      communications: [
+        {
+          id: "c-secret",
+          sentByRole: "FRONT_DESK",
+          sentByLabel: "Front Desk",
+          toEmail: "secret.guest@example.com",
+          subject: "Secret guest email subject",
+          createdAt: "2026-12-16T09:20:00.000Z",
+        },
+      ],
       updates: [
         {
           id: "u-dept-hist",
@@ -1529,29 +1576,44 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     );
 
     const tablist = await screen.findByRole("tablist", { name: "Activity history views" });
-    expect(within(tablist).getAllByRole("tab")).toHaveLength(2);
-    expect(within(tablist).getByRole("tab", { name: /Updates.*\(1\)/i })).toBeInTheDocument();
-    expect(within(tablist).getByRole("tab", { name: /Resolutions.*\(1\)/i })).toBeInTheDocument();
+    expect(within(tablist).getAllByRole("tab")).toHaveLength(3);
+    expect(within(tablist).getByRole("tab", { name: /^All.*\(2\)/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole("tab", { name: /^Updates.*\(1\)/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole("tab", { name: /^Resolutions.*\(1\)/i })).toBeInTheDocument();
+    expect(within(tablist).queryByRole("tab", { name: /^Workflow\b/i })).not.toBeInTheDocument();
+    expect(within(tablist).queryByRole("tab", { name: /^Escalations\b/i })).not.toBeInTheDocument();
+    expect(within(tablist).queryByRole("tab", { name: /^Comms\b/i })).not.toBeInTheDocument();
     expect(within(tablist).queryByRole("tab", { name: /Audit Trail/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Post Guest Update" })).not.toBeInTheDocument();
     expect(screen.getByText("Historical pipe inspection note.")).toBeInTheDocument();
     expect(screen.getByText("Historical Internal Note")).toBeInTheDocument();
-    expect(screen.queryByText("Should never be exposed to department")).not.toBeInTheDocument();
-
-    await user.click(within(tablist).getByRole("tab", { name: /Resolutions/i }));
     expect(screen.getByText("Checked valve assembly.")).toBeInTheDocument();
+    expect(screen.queryByText("Should never be exposed to department")).not.toBeInTheDocument();
+    expect(screen.queryByText("Secret escalation text")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Secret guest email subject/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/secret\.guest@example\.com/i)).not.toBeInTheDocument();
+
+    await user.click(within(tablist).getByRole("tab", { name: /^Updates\b/i }));
+    expect(screen.getByText("Historical pipe inspection note.")).toBeInTheDocument();
+    expect(screen.queryByText("Checked valve assembly.")).not.toBeInTheDocument();
+
+    await user.click(within(tablist).getByRole("tab", { name: /^Resolutions\b/i }));
+    expect(screen.getByText("Checked valve assembly.")).toBeInTheDocument();
+    expect(screen.queryByText("Historical pipe inspection note.")).not.toBeInTheDocument();
   });
 
-  it("displays clear empty states across Updates, Resolutions, and Audit Trail", async () => {
+  it("displays clear empty states across All, Workflow, Escalations, and Comms", async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       mockJsonResponse({
         data: buildComplaint({
           status: "SUBMITTED",
+          createdAt: null,
           updates: [],
           resolutions: [],
           statusHistory: [],
           assignments: [],
+          communications: [],
         }),
       })
     );
@@ -1566,20 +1628,19 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
       />
     );
 
-    expect(
-      await screen.findByText("No tracking updates or historical notes recorded yet.")
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No activity recorded yet.")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: /Resolutions.*\(0\)/i }));
-    expect(screen.getByText("No resolution proposals submitted yet.")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /^Workflow.*\(0\)/i }));
+    expect(screen.getByText("No workflow events recorded yet.")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: /Audit Trail.*\(0\)/i }));
-    expect(
-      screen.getByText("No status transitions or department assignments recorded yet.")
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /^Escalations.*\(0\)/i }));
+    expect(screen.getByText("No formal escalation events recorded yet.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /^Comms.*\(0\)/i }));
+    expect(screen.getByText("No guest emails sent yet.")).toBeInTheDocument();
   });
 
-  it("keeps Guest Update composer collapsed by default, validates length, preserves draft on 400, and switches to Updates after success", async () => {
+  it("keeps Guest Update composer collapsed by default, validates length, preserves draft on 400, and switches to All after success", async () => {
     const user = userEvent.setup();
     const initial = buildComplaint({ status: "IN_PROGRESS", departmentKey: "FACILITY" });
     const updated = buildComplaint({
@@ -1627,8 +1688,8 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByLabelText(/Guest-Visible Tracking Update/i)).not.toBeInTheDocument();
 
-    // Switch to Resolutions before opening composer
-    await user.click(screen.getByRole("tab", { name: /Resolutions/i }));
+    // Switch to Escalations before opening composer
+    await user.click(screen.getByRole("tab", { name: /^Escalations\b/i }));
     await user.click(toggleBtn);
     expect(toggleBtn).toHaveTextContent("Cancel");
     expect(toggleBtn).toHaveAttribute("aria-expanded", "true");
@@ -1650,12 +1711,12 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     expect(await screen.findByText("Update text rejected by server.")).toBeInTheDocument();
     expect(textarea).toHaveValue("Spare part installed and hot water restored.");
 
-    // Successful submit closes composer and switches back to Updates tab
+    // Successful submit closes composer and switches back to All tab
     await user.click(screen.getByRole("button", { name: "Post Guest-Visible Update" }));
     expect(
       await screen.findByText("Spare part installed and hot water restored.")
     ).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Updates.*\(1\)/i })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: /^All.*\(2\)/i })).toHaveAttribute(
       "aria-selected",
       "true"
     );
@@ -2259,5 +2320,327 @@ describe("Phase 4A — Resolution Summary Label Accuracy", () => {
       screen.queryByRole("heading", { name: "Approved Resolution Summary" })
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Proposed Resolution" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Phase 5C — Chronological Activity Timeline & Role-Scoped Filters", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("maps genuine events newest-first, deduplicates transaction pairs, avoids fabricated dates, and breaks identical timestamps deterministically", () => {
+    const complaint = buildComplaint({
+      createdAt: "2026-12-16T08:00:00.000Z",
+      escalationRequestedAt: "2026-12-16T10:30:00.000Z",
+      escalationReason: "Guest requested urgent duty manager review.",
+      escalationAcknowledgedAt: "2026-12-16T10:45:00.000Z",
+      updates: [
+        {
+          id: "u-guest",
+          authorRole: "FRONT_DESK",
+          authorLabel: "Front Desk",
+          visibility: "GUEST_VISIBLE",
+          kind: "PROGRESS",
+          message: "Inspection scheduled for 10am.",
+          createdAt: "2026-12-16T09:00:00.000Z",
+        },
+        {
+          id: "u-attn",
+          authorRole: "FRONT_DESK",
+          authorLabel: "Front Desk",
+          visibility: "INTERNAL",
+          kind: "NOTE",
+          message: "[Management Attention Request] Should stay excluded.",
+          createdAt: "2026-12-16T09:15:00.000Z",
+        },
+        {
+          id: "u-nodate",
+          authorRole: "DEPARTMENT",
+          authorLabel: "Facility Department",
+          visibility: "INTERNAL",
+          kind: "NOTE",
+          message: "Legacy note missing timestamp.",
+          createdAt: null,
+        },
+      ],
+      assignments: [
+        {
+          id: "a-1",
+          fromDepartmentKey: null,
+          toDepartmentKey: "FACILITY",
+          assignedByLabel: "Management Desk",
+          reason: "Initial routing",
+          assignedAt: "2026-12-16T08:15:00.000Z",
+          endedAt: "2026-12-16T12:00:00.000Z",
+        },
+      ],
+      resolutions: [
+        {
+          id: "res-1",
+          summary: "Replaced heater valve.",
+          submittedByLabel: "Facility Department",
+          submittedAt: "2026-12-16T10:00:00.000Z",
+          status: "RETURNED",
+          reviewedByLabel: "Management Desk",
+          reviewNote: "Missing photo evidence.",
+          reviewedAt: null, // No review timestamp -> MUST NOT fabricate a separate review event
+        },
+        {
+          id: "res-2",
+          summary: "Re-tested and verified hot water.",
+          submittedByLabel: "Facility Department",
+          submittedAt: "2026-12-16T11:00:00.000Z",
+          status: "APPROVED",
+          reviewedByLabel: "Management Desk",
+          reviewNote: "Verified complete.",
+          reviewedAt: "2026-12-16T12:00:00.000Z",
+        },
+      ],
+      statusHistory: [
+        {
+          id: "sh-submit",
+          fromStatus: null,
+          toStatus: "SUBMITTED",
+          changedByRole: "GUEST",
+          changedByLabel: "Guest",
+          createdAt: "2026-12-16T08:00:00.000Z",
+        },
+        {
+          id: "sh-assign",
+          fromStatus: "SUBMITTED",
+          toStatus: "ASSIGNED",
+          changedByRole: "MANAGEMENT",
+          changedByLabel: "Management Desk",
+          createdAt: "2026-12-16T08:15:01.000Z", // paired within 5s with a-1
+        },
+        {
+          id: "sh-res-submit",
+          fromStatus: "IN_PROGRESS",
+          toStatus: "RESOLUTION_SUBMITTED",
+          changedByRole: "DEPARTMENT",
+          changedByLabel: "Facility Department",
+          createdAt: "2026-12-16T11:00:01.000Z", // paired within 5s with res-2 submit
+        },
+        {
+          id: "sh-res-approve",
+          fromStatus: "RESOLUTION_SUBMITTED",
+          toStatus: "CLOSED",
+          changedByRole: "MANAGEMENT",
+          changedByLabel: "Management Desk",
+          createdAt: "2026-12-16T12:00:01.000Z", // paired within 5s with res-2 review
+        },
+        {
+          id: "sh-same-ts",
+          fromStatus: "ASSIGNED",
+          toStatus: "IN_PROGRESS",
+          changedByRole: "DEPARTMENT",
+          changedByLabel: "Facility Department",
+          createdAt: "2026-12-16T09:00:00.000Z", // identical timestamp to u-guest
+        },
+      ],
+      communications: [
+        {
+          id: "c-1",
+          sentByRole: "FRONT_DESK",
+          sentByLabel: "Front Desk",
+          toEmail: "hidden@example.com",
+          subject: "Visit confirmation",
+          createdAt: "2026-12-16T09:30:00.000Z",
+        },
+      ],
+      messages: [
+        {
+          id: "msg-secret-1",
+          body: "Internal conversation message must never enter timeline",
+          createdAt: "2026-12-16T12:30:00.000Z",
+        },
+      ],
+    });
+
+    const mgmtEvents = buildTimelineEvents(complaint, "MANAGEMENT");
+    const ids = mgmtEvents.map((e) => e.id);
+
+    // Paired status transitions, attention requests, ended assignment events, and ComplaintMessage are excluded
+    expect(ids).not.toContain("complaint-submitted-cmp-1");
+    expect(ids).not.toContain("status-sh-assign");
+    expect(ids).not.toContain("status-sh-res-submit");
+    expect(ids).not.toContain("status-sh-res-approve");
+    expect(ids).not.toContain("update-u-attn");
+    expect(ids.some((id) => id.includes("msg-secret"))).toBe(false);
+    expect(ids).not.toContain("resolution-review-res-1"); // missing reviewedAt
+    expect(ids).toContain("resolution-review-res-2"); // valid reviewedAt
+
+    // Exact expected newest-first ordering (with identical 09:00:00 timestamp broken deterministically)
+    expect(ids).toEqual([
+      "resolution-review-res-2",
+      "resolution-submit-res-2",
+      "escalation-acknowledged-cmp-1-2026-12-16T10:45:00.000Z",
+      "escalation-requested-cmp-1-2026-12-16T10:30:00.000Z",
+      "resolution-submit-res-1",
+      "comm-c-1",
+      "update-u-guest", // priority 45 > status priority 30 at 09:00:00
+      "status-sh-same-ts",
+      "assignment-a-1",
+      "status-sh-submit",
+      "update-u-nodate", // null timestamp placed last without fabricating a date
+    ]);
+
+    // Missing reviewedAt retains reviewNote inside resolution-submit-res-1
+    const res1Event = mgmtEvents.find((e) => e.id === "resolution-submit-res-1");
+    expect(res1Event.reviewNote).toBe("Missing photo evidence.");
+    expect(res1Event.hasSeparateReview).toBe(false);
+
+    // Paired statusTransition attached to assignment and approved resolution review
+    const assignEvent = mgmtEvents.find((e) => e.id === "assignment-a-1");
+    expect(assignEvent.statusTransition).toEqual({
+      fromStatus: "SUBMITTED",
+      toStatus: "ASSIGNED",
+    });
+    const review2Event = mgmtEvents.find((e) => e.id === "resolution-review-res-2");
+    expect(review2Event.statusTransition).toEqual({
+      fromStatus: "RESOLUTION_SUBMITTED",
+      toStatus: "CLOSED",
+    });
+
+    // Guest email event never stores toEmail
+    const commEvent = mgmtEvents.find((e) => e.id === "comm-c-1");
+    expect(commEvent).not.toHaveProperty("toEmail");
+    expect(commEvent.subject).toBe("Visit confirmation");
+
+    // Repeated calls produce identical ordering
+    expect(buildTimelineEvents(complaint, "MANAGEMENT").map((e) => e.id)).toEqual(ids);
+  });
+
+  it("uses complaint.createdAt as fallback submission event when statusHistory has no SUBMITTED row", () => {
+    const events = buildTimelineEvents(
+      buildComplaint({
+        createdAt: "2026-12-16T07:30:00.000Z",
+        statusHistory: [],
+      }),
+      "MANAGEMENT"
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0].type).toBe("complaint-submitted");
+    expect(events[0].timestamp).toBe("2026-12-16T07:30:00.000Z");
+
+    // Invalid createdAt does not fabricate a date or submission event
+    const invalidEvents = buildTimelineEvents(
+      buildComplaint({
+        createdAt: "not-a-valid-date",
+        statusHistory: [],
+      }),
+      "MANAGEMENT"
+    );
+    expect(invalidEvents).toHaveLength(0);
+  });
+
+  it("renders Comms entries in Cool Blue without amber styling, without toEmail, and without Internal Conversation messages", async () => {
+    const user = userEvent.setup();
+    const complaint = buildComplaint({
+      status: "IN_PROGRESS",
+      departmentKey: "FACILITY",
+      communications: [
+        {
+          id: "c-blue",
+          sentByRole: "FRONT_DESK",
+          sentByLabel: "Front Desk",
+          toEmail: "private.recipient@example.com",
+          subject: "Scheduled AC inspection",
+          bodyText: "Technician arrives at 14:00.",
+          createdAt: "2026-12-16T10:15:00.000Z",
+        },
+      ],
+      updates: [
+        {
+          id: "u-nodate",
+          authorRole: "MANAGEMENT",
+          authorLabel: "Management Desk",
+          visibility: "GUEST_VISIBLE",
+          kind: "NOTE",
+          message: "Historical record without timestamp.",
+          createdAt: null,
+        },
+      ],
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: complaint }));
+
+    render(
+      <StaffComplaintDetailPage
+        token="fd-jwt"
+        user={FRONT_DESK_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const timelineSection = await screen.findByRole("region", { name: "Activity History" });
+    // Null timestamp renders em dash, never today's date
+    expect(within(timelineSection).getByText("—")).toBeInTheDocument();
+
+    // Switch to Comms tab
+    await user.click(within(timelineSection).getByRole("tab", { name: /^Comms.*\(1\)/i }));
+    const commBadge = within(timelineSection).getByText("Guest Email");
+    expect(commBadge.className).toContain("--staff-external-");
+    expect(commBadge.className).not.toContain("--staff-internal-");
+    expect(commBadge.className).not.toContain("amber");
+    expect(commBadge.className).not.toContain("brass");
+
+    const commItem = commBadge.closest("li");
+    expect(commItem.innerHTML).toContain("--staff-external-border-accent");
+    expect(commItem.innerHTML).not.toContain("--staff-internal-");
+    expect(commItem.innerHTML).not.toContain("amber");
+    expect(within(commItem).getByText("Subject: Scheduled AC inspection")).toBeInTheDocument();
+    // Never renders recipient email address inside timeline
+    expect(within(timelineSection).queryByText(/private\.recipient@example\.com/i)).not.toBeInTheDocument();
+    expect(within(timelineSection).queryByText(/Technician arrives at 14:00/i)).not.toBeInTheDocument();
+  });
+
+  it("renders Escalations separately from Front Desk Management Attention Requests", async () => {
+    const user = userEvent.setup();
+    const complaint = buildComplaint({
+      status: "IN_PROGRESS",
+      departmentKey: "FACILITY",
+      escalationRequestedAt: "2026-12-16T11:00:00.000Z",
+      escalationReason: "Formal duty manager escalation.",
+      escalationAcknowledgedAt: "2026-12-16T11:20:00.000Z",
+      updates: [
+        {
+          id: "u-attn-only",
+          authorRole: "FRONT_DESK",
+          authorLabel: "Front Desk",
+          visibility: "INTERNAL",
+          kind: "NOTE",
+          message: "[Management Attention Request] Guest called front desk twice.",
+          createdAt: "2026-12-16T10:50:00.000Z",
+        },
+      ],
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: complaint }));
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const timelineSection = await screen.findByRole("region", { name: "Activity History" });
+    await user.click(within(timelineSection).getByRole("tab", { name: /^Escalations.*\(2\)/i }));
+    expect(within(timelineSection).getByText("Formal escalation acknowledged")).toBeInTheDocument();
+    expect(within(timelineSection).getByText("Formal escalation requested")).toBeInTheDocument();
+    expect(within(timelineSection).getByText("Formal duty manager escalation.")).toBeInTheDocument();
+    expect(
+      within(timelineSection).queryByText(/Guest called front desk twice/i)
+    ).not.toBeInTheDocument();
   });
 });
