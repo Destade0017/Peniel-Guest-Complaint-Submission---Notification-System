@@ -135,6 +135,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   const mutationGenRef = useRef(0);
   const busyActionRef = useRef("");
   const activeFetchIdRef = useRef(0);
+  const mobileWorkflowRef = useRef(null);
 
   const loadComplaint = useCallback(async () => {
     const targetComplaintId = complaintId;
@@ -536,6 +537,54 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     />
   );
 
+  const renderCommunicationsNode = ({
+    visible = true,
+    autoActivateOnVisible = false,
+    standalone = false,
+  } = {}) => (
+    <ComplaintMessagesWorkspace
+      key={`messages-${complaint.id}`}
+      token={token}
+      complaint={complaint}
+      userRole={user?.role}
+      busyAction={busyAction}
+      commFieldErrors={commFieldErrors}
+      visible={visible}
+      autoActivateOnVisible={autoActivateOnVisible}
+      standalone={standalone}
+      onLogout={onLogout}
+      onSendGuestCommunication={
+        user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK"
+          ? (payload) =>
+              runMutation(
+                "send-guest-comm",
+                () => sendStaffGuestCommunication(token, activeComplaintId, payload),
+                {
+                  successMessage: (result) =>
+                    result?.duplicate
+                      ? "Guest communication was already queued for this request."
+                      : "Guest communication queued for email delivery.",
+                  target: "guest-comm",
+                  refetchAfter: true,
+                }
+              )
+          : undefined
+      }
+      onDismissAwaitingCommunication={
+        user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK"
+          ? () =>
+              runMutation(
+                "dismiss-awaiting",
+                () => dismissStaffAwaitingCommunication(token, activeComplaintId),
+                {
+                  successMessage: "Awaiting guest communication reminder dismissed.",
+                }
+              )
+          : undefined
+      }
+    />
+  );
+
   const alertsNode = (actionSuccess || refreshWarning || actionError) && (
     <div className="space-y-2.5 border-b border-[var(--border-hairline)] px-4 py-3 sm:px-6">
       {actionSuccess && (
@@ -581,7 +630,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   );
 
   return (
-    <div className={hasMobileStickyBar ? "pb-36 sm:pb-24" : "pb-24"}>
+    <div className={hasMobileStickyBar ? "pb-32 sm:pb-12" : "pb-20 sm:pb-10"}>
       <div className="overflow-x-clip rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
         <ComplaintDetailHeader
           complaint={complaint}
@@ -600,9 +649,10 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             data-testid="complaint-detail-layout"
             className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_310px] xl:grid-cols-[minmax(0,1fr)_350px] lg:divide-x lg:divide-[var(--border-hairline)]"
           >
-            {/* Left / Main Narrative & Timeline */}
+            {/* Left / Main Narrative, Inline Communications & Activity History */}
             <div className="min-w-0 space-y-6 p-5 sm:p-6 lg:p-7">
               <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
+              {renderCommunicationsNode({ visible: true, autoActivateOnVisible: false })}
               {timelineNode}
             </div>
 
@@ -622,10 +672,12 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           </div>
         )}
 
-        {/* ─── TABLET (D6): Single-column canvas + Slide-over Case Details Drawer ─── */}
+        {/* ─── TABLET (D6): Single-column canvas + Inline Communications + Slide-over Case Details Drawer ─── */}
         {viewportMode === "tablet" && (
           <div data-testid="complaint-detail-layout" className="space-y-6 p-5 sm:p-6">
             <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
+
+            {renderCommunicationsNode({ visible: true, autoActivateOnVisible: false })}
 
             <div className="border-t border-[var(--border-hairline)] pt-5">
               {workflowActionsNode}
@@ -649,7 +701,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           </div>
         )}
 
-        {/* ─── MOBILE (D7): Compact header, 3-segment tabs, sticky action bar ─── */}
+        {/* ─── MOBILE (D7): Compact header, Details | Messages | Activity tabs, sticky action bar ─── */}
         {viewportMode === "mobile" && (
           <div data-testid="complaint-detail-layout">
             <div className="border-b border-[var(--border-hairline)] px-4 pb-3 pt-3.5 space-y-2.5">
@@ -670,7 +722,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
               >
                 {[
                   { id: "details", label: "Details" },
-                  { id: "actions", label: "Actions" },
+                  { id: "messages", label: "Messages" },
                   { id: "activity", label: "Activity" },
                 ].map((tab) => {
                   const selected = mobileTab === tab.id;
@@ -704,19 +756,22 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
                     hideHeading
                   />
                 </div>
+                <div ref={mobileWorkflowRef} className="px-4 py-4">
+                  {workflowActionsNode}
+                </div>
                 <ComplaintCaseInspector complaint={complaint} userRole={user?.role} />
                 {escalationNode && <div className="px-4 py-4">{escalationNode}</div>}
                 {trackingControlsNode && <div className="px-4 py-4">{trackingControlsNode}</div>}
               </div>
             )}
 
-            {mobileTab === "actions" && (
-              <div className="divide-y divide-[var(--border-hairline)]">
-                <div className="px-4 py-4">{workflowActionsNode}</div>
-                {escalationNode && <div className="px-4 py-4">{escalationNode}</div>}
-                {trackingControlsNode && <div className="px-4 py-4">{trackingControlsNode}</div>}
-              </div>
-            )}
+            <div hidden={mobileTab !== "messages"} className="px-4 py-4">
+              {renderCommunicationsNode({
+                visible: mobileTab === "messages",
+                autoActivateOnVisible: true,
+                standalone: true,
+              })}
+            </div>
 
             {mobileTab === "activity" && (
               <div className="px-4 pb-5">{timelineNode}</div>
@@ -743,7 +798,13 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
                   successMessage: "Work started. Complaint is now In Progress.",
                 });
               } else {
-                setMobileTab("actions");
+                setMobileTab("details");
+                window.setTimeout(() => {
+                  mobileWorkflowRef.current?.scrollIntoView?.({
+                    behavior: "smooth",
+                    block: "center",
+                  });
+                }, 0);
               }
             }}
           >
@@ -751,50 +812,6 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           </Button>
         </div>
       )}
-
-      <ComplaintMessagesWorkspace
-        key={`messages-${complaint.id}`}
-        token={token}
-        complaint={complaint}
-        userRole={user?.role}
-        busyAction={busyAction}
-        commFieldErrors={commFieldErrors}
-        bottomOffsetClass={
-          hasMobileStickyBar
-            ? "bottom-[8.25rem] right-4 sm:bottom-5 sm:right-5"
-            : "bottom-20 right-4 sm:bottom-5 sm:right-5"
-        }
-        onLogout={onLogout}
-        onSendGuestCommunication={
-          user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK"
-            ? (payload) =>
-                runMutation(
-                  "send-guest-comm",
-                  () => sendStaffGuestCommunication(token, activeComplaintId, payload),
-                  {
-                    successMessage: (result) =>
-                      result?.duplicate
-                        ? "Guest communication was already queued for this request."
-                        : "Guest communication queued for email delivery.",
-                    target: "guest-comm",
-                    refetchAfter: true,
-                  }
-                )
-            : undefined
-        }
-        onDismissAwaitingCommunication={
-          user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK"
-            ? () =>
-                runMutation(
-                  "dismiss-awaiting",
-                  () => dismissStaffAwaitingCommunication(token, activeComplaintId),
-                  {
-                    successMessage: "Awaiting guest communication reminder dismissed.",
-                  }
-                )
-            : undefined
-        }
-      />
     </div>
   );
 }

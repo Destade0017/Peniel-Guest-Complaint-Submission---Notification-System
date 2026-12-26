@@ -1,35 +1,39 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { hasActiveOverlay, useDialogLifecycle } from "@shared/components/ui/index.js";
+import { useEffect, useId, useRef, useState } from "react";
+import { Button } from "@shared/components/ui/index.js";
 import { useComplaintMessages } from "../../hooks/useComplaintMessages.js";
 import { ComplaintGuestCommunicationPanel } from "./ComplaintGuestCommunicationPanel.jsx";
 import { InternalConversationPane } from "./InternalConversationPane.jsx";
 
-function useIsMobileViewport() {
-  const getMatches = () => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-      return false;
-    }
-    return window.matchMedia("(max-width: 767px)").matches;
-  };
+function LockIcon({ className = "h-3.5 w-3.5 shrink-0" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      className={className}
+    >
+      <rect x="4.5" y="9" width="11" height="7.5" rx="1.75" />
+      <path strokeLinecap="round" d="M7 9V6.75a3 3 0 0 1 6 0V9" />
+    </svg>
+  );
+}
 
-  const [isMobile, setIsMobile] = useState(getMatches);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-      return undefined;
-    }
-    const mq = window.matchMedia("(max-width: 767px)");
-    const handleChange = (event) => setIsMobile(event.matches);
-    setIsMobile(mq.matches);
-    if (typeof mq.addEventListener === "function") {
-      mq.addEventListener("change", handleChange);
-      return () => mq.removeEventListener("change", handleChange);
-    }
-    mq.addListener?.(handleChange);
-    return () => mq.removeListener?.(handleChange);
-  }, []);
-
-  return isMobile;
+function MailIcon({ className = "h-3.5 w-3.5 shrink-0" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      className={className}
+    >
+      <rect x="2.75" y="4.5" width="14.5" height="11" rx="2" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="m3.5 5.75 6.5 4.75 6.5-4.75" />
+    </svg>
+  );
 }
 
 function ComplaintMessagesWorkspaceInner({
@@ -38,7 +42,9 @@ function ComplaintMessagesWorkspaceInner({
   userRole,
   busyAction,
   commFieldErrors = {},
-  bottomOffsetClass = "bottom-20 right-4 sm:bottom-5 sm:right-5",
+  visible = true,
+  autoActivateOnVisible = false,
+  standalone = false,
   onSendGuestCommunication,
   onDismissAwaitingCommunication,
   onLogout,
@@ -47,18 +53,17 @@ function ComplaintMessagesWorkspaceInner({
   const hasAwaitingFollowUp = Boolean(
     canAccessGuestEmail && complaint?.awaitingGuestCommunication
   );
+  const communicationsCount =
+    canAccessGuestEmail && Array.isArray(complaint?.communications)
+      ? complaint.communications.length
+      : 0;
 
-  const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("internal");
-  const isMobile = useIsMobileViewport();
+  const [internalActivated, setInternalActivated] = useState(false);
 
-  const launcherRef = useRef(null);
-  const closeBtnRef = useRef(null);
-  const nonModalPanelRef = useRef(null);
   const internalTabRef = useRef(null);
   const guestEmailTabRef = useRef(null);
-  const wasOpenRef = useRef(false);
-  // Preserves Guest Email draft & content-bound idempotency snapshot across close/reopen on the same complaint
+  // Preserves Guest Email draft & content-bound idempotency snapshot across tab switches on the same complaint
   const guestEmailDraftRef = useRef({
     complaintId: complaint?.id || null,
     subject: "",
@@ -66,252 +71,172 @@ function ComplaintMessagesWorkspaceInner({
     pendingRequest: null,
   });
 
-  const titleId = useId();
-  const internalTabId = useId();
-  const internalPanelId = useId();
-  const guestEmailTabId = useId();
-  const guestEmailPanelId = useId();
+  const baseId = useId();
+  const internalTabId = `${baseId}-tab-internal`;
+  const internalPanelId = `${baseId}-panel-internal`;
+  const guestEmailTabId = `${baseId}-tab-guest-email`;
+  const guestEmailPanelId = `${baseId}-panel-guest-email`;
 
   const effectiveTab = canAccessGuestEmail ? activeTab : "internal";
+
+  useEffect(() => {
+    if (autoActivateOnVisible && visible && effectiveTab === "internal") {
+      setInternalActivated(true);
+    }
+  }, [autoActivateOnVisible, visible, effectiveTab]);
 
   const internalMessages = useComplaintMessages({
     token,
     complaintId: complaint?.id,
-    active: open && effectiveTab === "internal",
+    active: Boolean(visible && effectiveTab === "internal" && internalActivated),
     onLogout,
   });
 
-  const handleClose = useCallback(() => {
-    setOpen(false);
-  }, []);
+  function handleSelectInternal() {
+    setActiveTab("internal");
+    setInternalActivated(true);
+  }
 
-  const handleToggle = useCallback(() => {
-    setOpen((prev) => !prev);
-  }, []);
-
-  // Mobile (< 768px) uses the shared modal overlay stack (scroll lock, focus trap, Escape, restore)
-  const mobileDialogRef = useDialogLifecycle(open && isMobile, handleClose);
-
-  // Desktop & Tablet (>= 768px) remain non-modal: Escape closes workspace ONLY when no modal overlay is above it
-  useEffect(() => {
-    if (!open || isMobile) return undefined;
-
-    function handleKeyDown(event) {
-      if (event.key !== "Escape") return;
-      if (event.defaultPrevented || hasActiveOverlay()) return;
-      event.preventDefault();
-      handleClose();
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, isMobile, handleClose]);
-
-  // Focus management for non-modal desktop/tablet panel (mobile focus is handled by useDialogLifecycle)
-  useEffect(() => {
-    if (!isMobile) {
-      if (open && !wasOpenRef.current) {
-        closeBtnRef.current?.focus();
-      } else if (!open && wasOpenRef.current) {
-        const launcher = launcherRef.current;
-        if (launcher && launcher.isConnected && typeof launcher.focus === "function") {
-          launcher.focus();
-        }
-      }
-    }
-    wasOpenRef.current = open;
-  }, [open, isMobile]);
-
-  // Assign both refs safely so mobile uses useDialogLifecycle ref while desktop uses nonModalPanelRef
-  const setPanelRef = useCallback(
-    (node) => {
-      nonModalPanelRef.current = node;
-      mobileDialogRef.current = node;
-    },
-    [mobileDialogRef]
-  );
+  function handleSelectGuestEmail() {
+    setActiveTab("guest-email");
+  }
 
   function handleTabKeyDown(event) {
     if (!canAccessGuestEmail) return;
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.preventDefault();
-      const next = effectiveTab === "internal" ? "guest-email" : "internal";
-      setActiveTab(next);
-      if (next === "internal") {
-        internalTabRef.current?.focus();
-      } else {
+      if (effectiveTab === "internal") {
+        handleSelectGuestEmail();
         guestEmailTabRef.current?.focus();
+      } else {
+        handleSelectInternal();
+        internalTabRef.current?.focus();
       }
     }
   }
 
   return (
-    <>
-      {/* Fixed bottom-right Messages launcher */}
-      <button
-        ref={launcherRef}
-        type="button"
-        onClick={handleToggle}
-        aria-expanded={open}
-        aria-controls={open ? titleId : undefined}
-        className={`fixed ${bottomOffsetClass} z-40 inline-flex min-h-11 items-center gap-2 rounded-full border border-transparent bg-[var(--brand-pine)] px-4 py-2.5 text-[14px] font-medium text-[var(--text-on-brand)] shadow-[var(--shadow-md)] transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:bg-[var(--brand-pine-hover)] active:scale-[0.98] motion-reduce:transition-none cursor-pointer`}
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.7}
-          className="h-4.5 w-4.5 shrink-0"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M3.75 5.25A2.25 2.25 0 0 1 6 3h8a2.25 2.25 0 0 1 2.25 2.25v6A2.25 2.25 0 0 1 14 13.5H8.5l-3.75 3v-3H6a2.25 2.25 0 0 1-2.25-2.25v-6Z"
-          />
-        </svg>
-        <span>Messages</span>
-        {hasAwaitingFollowUp && (
-          <>
-            <span
-              aria-hidden="true"
-              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--brand-brass-border)] ring-2 ring-[var(--brand-pine)]"
-            />
-            <span className="sr-only"> (guest follow-up needed)</span>
-          </>
-        )}
-      </button>
+    <section
+      aria-label="Communications"
+      className={
+        standalone
+          ? "space-y-3"
+          : "space-y-3 border-t border-[var(--border-hairline)] pt-5"
+      }
+    >
+      {/* Inline Section Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+          Communications
+        </h2>
+        <span className="hidden text-[11.5px] text-[var(--text-tertiary)] sm:inline">
+          Safety boundary active
+        </span>
+      </div>
 
-      {/* Mobile backdrop scrim (< 768px only) */}
-      {open && isMobile && (
+      {/* Role-aware Channel Switcher (MANAGEMENT & FRONT_DESK) */}
+      {canAccessGuestEmail ? (
         <div
-          aria-hidden="true"
-          className="fixed inset-0 z-40 bg-[rgba(27,33,30,0.42)] animate-peniel-fade"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              handleClose();
-            }
-          }}
-        />
+          role="tablist"
+          aria-label="Message sections"
+          onKeyDown={handleTabKeyDown}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <button
+            ref={internalTabRef}
+            id={internalTabId}
+            type="button"
+            role="tab"
+            aria-selected={effectiveTab === "internal"}
+            aria-controls={internalPanelId}
+            tabIndex={effectiveTab === "internal" ? 0 : -1}
+            onClick={handleSelectInternal}
+            className={[
+              "inline-flex min-h-9 items-center gap-1.5 rounded-[9px] border px-3 py-1.5 text-[12.5px] transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2",
+              effectiveTab === "internal"
+                ? "border-[var(--staff-internal-border-accent)] bg-[var(--staff-internal-bg)] font-semibold text-[var(--staff-internal-text)]"
+                : "border-[var(--border-hairline)] bg-[var(--bg-elevated)] font-medium text-[var(--text-secondary)] hover:border-[var(--staff-internal-border)] hover:bg-[var(--staff-internal-bg)]/50 hover:text-[var(--staff-internal-text)]",
+            ].join(" ")}
+          >
+            <LockIcon />
+            <span>Internal Conversation</span>
+            <span className="hidden text-[11px] font-normal opacity-80 sm:inline">
+              &middot; Staff Only
+            </span>
+          </button>
+
+          <button
+            ref={guestEmailTabRef}
+            id={guestEmailTabId}
+            type="button"
+            role="tab"
+            aria-selected={effectiveTab === "guest-email"}
+            aria-controls={guestEmailPanelId}
+            tabIndex={effectiveTab === "guest-email" ? 0 : -1}
+            onClick={handleSelectGuestEmail}
+            className={[
+              "inline-flex min-h-9 items-center gap-1.5 rounded-[9px] border px-3 py-1.5 text-[12.5px] transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2",
+              effectiveTab === "guest-email"
+                ? "border-[var(--staff-external-border-accent)] bg-[var(--staff-external-bg)] font-semibold text-[var(--staff-external-text)]"
+                : "border-[var(--border-hairline)] bg-[var(--bg-elevated)] font-medium text-[var(--text-secondary)] hover:border-[var(--staff-external-border)] hover:bg-[var(--staff-external-bg)]/50 hover:text-[var(--staff-external-text)]",
+            ].join(" ")}
+          >
+            <MailIcon />
+            <span>Guest Email</span>
+            <span className="hidden text-[11px] font-normal opacity-80 sm:inline">
+              &middot; External
+            </span>
+            <span className="text-[11px] font-normal opacity-80 tabular-nums">
+              ({communicationsCount})
+            </span>
+            {hasAwaitingFollowUp && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full bg-[var(--staff-external-border-accent)]"
+                />
+                <span className="sr-only"> (guest follow-up needed)</span>
+              </>
+            )}
+          </button>
+        </div>
+      ) : (
+        <div className="inline-flex items-center gap-1.5 rounded-[9px] border border-[var(--staff-internal-border)] bg-[var(--staff-internal-bg)] px-3 py-1.5 text-[12px] font-semibold text-[var(--staff-internal-text)]">
+          <LockIcon />
+          <span>Internal Conversation &middot; Staff Only</span>
+        </div>
       )}
 
-      {/* Floating communication workspace — unmounted when closed to avoid duplicate/hidden DOM; Guest Email draft & idempotency preserved via guestEmailDraftRef */}
-      {open && (
+      {/* Internal Conversation Panel (lazy-loaded on explicit activation; polling gated by visible + active tab) */}
       <div
-        ref={setPanelRef}
-        id={titleId}
-        role="dialog"
-        aria-modal={isMobile ? "true" : undefined}
-        aria-labelledby={`${titleId}-heading`}
-        tabIndex={-1}
-        className={[
-          "z-40 flex flex-col overflow-hidden border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-lg)] focus:outline-none",
-          "animate-peniel-fade",
-          isMobile
-            ? "fixed inset-x-0 bottom-0 max-h-[min(88dvh,calc(100dvh-2rem))] rounded-t-[20px] pb-[env(safe-area-inset-bottom)]"
-            : "fixed bottom-20 right-4 h-[min(600px,calc(100dvh-6.5rem))] w-[min(420px,calc(100vw-2rem))] rounded-[16px] lg:right-5 lg:w-[400px]",
-        ].join(" ")}
+        id={internalPanelId}
+        role={canAccessGuestEmail ? "tabpanel" : undefined}
+        aria-labelledby={canAccessGuestEmail ? internalTabId : undefined}
+        hidden={effectiveTab !== "internal"}
       >
-        {/* Header */}
-        <div className="shrink-0 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 pt-3.5 pb-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2
-                  id={`${titleId}-heading`}
-                  className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]"
-                >
-                  Messages
-                </h2>
-                {complaint?.reference && (
-                  <span className="inline-flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]">
-                    {complaint.reference}
-                  </span>
-                )}
-              </div>
-              {!canAccessGuestEmail && (
-                <p className="mt-0.5 text-[12px] text-[var(--text-tertiary)]">
-                  Internal Conversation
-                </p>
-              )}
+        {!internalActivated ? (
+          <div className="rounded-[12px] border border-[var(--staff-internal-border)] border-l-[3px] border-l-[var(--staff-internal-border-accent)] bg-[var(--staff-internal-bg)] px-4 py-4 space-y-3">
+            <div className="space-y-1">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--staff-internal-text)]">
+                <LockIcon />
+                <span>INTERNAL CONVERSATION · STAFF ONLY</span>
+              </p>
+              <p className="text-[13px] leading-relaxed text-[var(--staff-internal-text-strong)]/90">
+                Visible only to authorised Peniel staff. Load the conversation to view messages,
+                send internal updates, and receive live refreshes while this channel is active.
+              </p>
             </div>
-
-            <button
-              ref={closeBtnRef}
+            <Button
               type="button"
-              onClick={handleClose}
-              aria-label="Close messages"
-              className="inline-flex min-h-11 min-w-11 shrink-0 -mr-1.5 -mt-1.5 items-center justify-center rounded-lg text-[var(--text-tertiary)] transition-colors duration-[var(--duration-fast)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] motion-reduce:transition-none cursor-pointer"
+              variant="internal"
+              size="sm"
+              onClick={() => setInternalActivated(true)}
             >
-              <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-                <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
-              </svg>
-            </button>
+              Load Internal Conversation
+            </Button>
           </div>
-
-          {canAccessGuestEmail && (
-            <div
-              role="tablist"
-              aria-label="Message sections"
-              onKeyDown={handleTabKeyDown}
-              className="mt-3 grid grid-cols-2 gap-1 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1"
-            >
-              <button
-                ref={internalTabRef}
-                id={internalTabId}
-                type="button"
-                role="tab"
-                aria-selected={effectiveTab === "internal"}
-                aria-controls={internalPanelId}
-                tabIndex={effectiveTab === "internal" ? 0 : -1}
-                onClick={() => setActiveTab("internal")}
-                className={[
-                  "inline-flex min-h-11 items-center justify-center rounded-[8px] px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out)] motion-reduce:transition-none cursor-pointer",
-                  effectiveTab === "internal"
-                    ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-                ].join(" ")}
-              >
-                Internal Conversation
-              </button>
-              <button
-                ref={guestEmailTabRef}
-                id={guestEmailTabId}
-                type="button"
-                role="tab"
-                aria-selected={effectiveTab === "guest-email"}
-                aria-controls={guestEmailPanelId}
-                tabIndex={effectiveTab === "guest-email" ? 0 : -1}
-                onClick={() => setActiveTab("guest-email")}
-                className={[
-                  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out)] motion-reduce:transition-none cursor-pointer",
-                  effectiveTab === "guest-email"
-                    ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-                ].join(" ")}
-              >
-                <span>Guest Email</span>
-                {hasAwaitingFollowUp && (
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 shrink-0 rounded-full bg-[var(--brand-brass)]"
-                  />
-                )}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Body */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-elevated)]">
-          {/* Internal Conversation — independently scrollable history with pinned composer */}
-          <div
-            id={internalPanelId}
-            role={canAccessGuestEmail ? "tabpanel" : undefined}
-            aria-labelledby={canAccessGuestEmail ? internalTabId : undefined}
-            hidden={effectiveTab !== "internal"}
-            className={effectiveTab === "internal" ? "flex min-h-0 flex-1 flex-col" : ""}
-          >
+        ) : (
+          <div className="flex max-h-[460px] min-h-[280px] flex-col overflow-hidden rounded-[12px] border border-[var(--staff-internal-border)] bg-[var(--bg-elevated)]">
             <InternalConversationPane
               key={`internal-pane-${complaint?.id || "none"}`}
               complaintId={complaint?.id}
@@ -335,33 +260,32 @@ function ComplaintMessagesWorkspaceInner({
               onRetryInitial={internalMessages.retryInitial}
             />
           </div>
-
-          {/* Guest Email — mounted strictly for MANAGEMENT and FRONT_DESK only; kept mounted across tab switches to preserve drafts & idempotency */}
-          {canAccessGuestEmail && (
-            <div
-              id={guestEmailPanelId}
-              role="tabpanel"
-              aria-labelledby={guestEmailTabId}
-              hidden={effectiveTab !== "guest-email"}
-              className="flex-1 overflow-y-auto overscroll-contain px-4 py-4"
-            >
-              <ComplaintGuestCommunicationPanel
-                key={`guest-comm-panel-${complaint?.id || "none"}`}
-                embedded
-                draftStoreRef={guestEmailDraftRef}
-                complaint={complaint}
-                userRole={userRole}
-                busyAction={busyAction}
-                commFieldErrors={commFieldErrors}
-                onSendGuestCommunication={onSendGuestCommunication}
-                onDismissAwaitingCommunication={onDismissAwaitingCommunication}
-              />
-            </div>
-          )}
-        </div>
+        )}
       </div>
+
+      {/* Guest Email Panel — mounted strictly for MANAGEMENT and FRONT_DESK only */}
+      {canAccessGuestEmail && (
+        <div
+          id={guestEmailPanelId}
+          role="tabpanel"
+          aria-labelledby={guestEmailTabId}
+          hidden={effectiveTab !== "guest-email"}
+          className="rounded-[12px] border border-[var(--staff-external-border)] bg-[var(--bg-elevated)] p-4"
+        >
+          <ComplaintGuestCommunicationPanel
+            key={`guest-comm-panel-${complaint?.id || "none"}`}
+            embedded
+            draftStoreRef={guestEmailDraftRef}
+            complaint={complaint}
+            userRole={userRole}
+            busyAction={busyAction}
+            commFieldErrors={commFieldErrors}
+            onSendGuestCommunication={onSendGuestCommunication}
+            onDismissAwaitingCommunication={onDismissAwaitingCommunication}
+          />
+        </div>
       )}
-    </>
+    </section>
   );
 }
 
