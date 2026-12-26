@@ -379,7 +379,7 @@ export default function StaffApp() {
         <div
           className={`mx-auto w-full ${
             showStaffShell
-              ? "max-w-6xl px-4 pt-6 pb-24 sm:px-6 sm:py-8 lg:px-8"
+              ? `${parsed.kind === "feedback-list" ? "max-w-[1360px]" : "max-w-6xl"} px-4 pt-6 pb-24 sm:px-6 sm:py-8 lg:px-8`
               : "max-w-lg py-10 sm:py-12"
           }`}
         >

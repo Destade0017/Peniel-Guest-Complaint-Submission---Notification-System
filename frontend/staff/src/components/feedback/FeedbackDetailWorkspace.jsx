@@ -676,7 +676,7 @@ export function FeedbackDetailWorkspace({
             <Textarea
               id="feedback-transition-note"
               label="Optional Transition Note"
-              rows={2}
+              rows={3}
               maxLength={1500}
               value={transitionNote}
               disabled={mutating}
@@ -899,9 +899,15 @@ export function FeedbackDetailWorkspace({
                 renderRatingStars(feedback.rating)}
             </div>
 
-            <h1 className="text-[19px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[22px] break-words">
-              {FEEDBACK_KIND_LABELS[feedback.kind] || feedback.kind} &mdash; {feedback.topic}
-            </h1>
+            {embedded ? (
+              <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[21px] break-words">
+                {FEEDBACK_KIND_LABELS[feedback.kind] || feedback.kind} &mdash; {feedback.topic}
+              </h2>
+            ) : (
+              <h1 className="text-[19px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[22px] break-words">
+                {FEEDBACK_KIND_LABELS[feedback.kind] || feedback.kind} &mdash; {feedback.topic}
+              </h1>
+            )}
 
             {feedback.createdAt && (
               <p className="text-xs text-[var(--text-tertiary)] tabular-nums">
