@@ -9,6 +9,22 @@ const ROLE_LABELS = Object.freeze({
   DEPARTMENT: "Department",
 });
 
+function LockIcon({ className = "h-3.5 w-3.5 shrink-0" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      className={className}
+    >
+      <rect x="4.5" y="9" width="11" height="7.5" rx="1.75" />
+      <path strokeLinecap="round" d="M7 9V6.75a3 3 0 0 1 6 0V9" />
+    </svg>
+  );
+}
+
 function formatRoleAttribution(message) {
   if (message.authorRole === "DEPARTMENT" && message.authorDepartmentKey) {
     return formatDepartmentLabel(message.authorDepartmentKey);
@@ -160,18 +176,23 @@ function InternalConversationPaneInner({
   const showCharCounter = charCount >= MESSAGE_MAX_LENGTH - 200;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      {/* Subtle privacy banner */}
-      <div className="shrink-0 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-4 py-1.5">
-        <p className="text-[11px] font-medium text-[var(--text-tertiary)]">
-          Staff only · Never shown to guest
+    <div className="flex h-full min-h-0 flex-col bg-[var(--staff-internal-bg)]/25">
+      {/* Unmistakable Warm Amber staff-only safety banner */}
+      <div className="shrink-0 border-b border-[var(--staff-internal-border)] border-l-[3px] border-l-[var(--staff-internal-border-accent)] bg-[var(--staff-internal-bg)] px-4 py-2.5">
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--staff-internal-text)]">
+          <LockIcon />
+          <span>INTERNAL CONVERSATION · STAFF ONLY</span>
+        </p>
+        <p className="mt-0.5 text-[11.5px] leading-snug text-[var(--staff-internal-text-strong)]/90">
+          Visible only to authorised Peniel staff. Never emailed to guest or shown on public
+          tracking.
         </p>
       </div>
 
       {/* Scrollable message history */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-3"
+        className="flex-1 overflow-y-auto overscroll-contain bg-[var(--staff-internal-bg)]/30 px-4 py-4 space-y-3"
         aria-label="Internal conversation messages"
         aria-live="polite"
         aria-relevant="additions"
@@ -261,7 +282,7 @@ function InternalConversationPaneInner({
                     <li key={msg.id} className="space-y-2.5">
                       {showDateDivider && (
                         <div className="flex items-center justify-center py-1">
-                          <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-tertiary)]">
+                          <span className="rounded-full border border-[var(--staff-internal-border)] bg-[var(--staff-internal-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--staff-internal-text)]">
                             {formatDateHeading(msg.createdAt)}
                           </span>
                         </div>
@@ -269,11 +290,11 @@ function InternalConversationPaneInner({
 
                       <div className={`flex flex-col ${isOwn ? "items-end" : "items-start"}`}>
                         <div
-                          className={`mb-1 flex flex-wrap items-center gap-1.5 px-1 text-[11px] text-[var(--text-tertiary)] ${
+                          className={`mb-1 flex flex-wrap items-center gap-1.5 px-1 text-[11px] text-[var(--staff-internal-text)]/85 ${
                             isOwn ? "justify-end" : "justify-start"
                           }`}
                         >
-                          <span className="font-medium text-[var(--text-secondary)]">
+                          <span className="font-semibold text-[var(--staff-internal-text)]">
                             {isOwn ? "You" : msg.authorLabel || formatRoleAttribution(msg)}
                           </span>
                           <span aria-hidden="true">·</span>
@@ -282,16 +303,16 @@ function InternalConversationPaneInner({
 
                         <div
                           className={[
-                            "max-w-[85%] rounded-2xl px-3.5 py-2 text-[14px] leading-relaxed whitespace-pre-wrap break-words",
+                            "max-w-[85%] rounded-[14px] px-3.5 py-2 text-[14px] leading-relaxed whitespace-pre-wrap break-words",
                             isOwn
-                              ? "rounded-br-sm bg-[var(--brand-pine)] text-[var(--text-on-brand)]"
-                              : "rounded-bl-sm border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)]",
+                              ? "rounded-br-sm border border-transparent bg-[var(--staff-internal-action)] text-[var(--text-on-brand)] shadow-[var(--shadow-xs)]"
+                              : "rounded-bl-sm border border-[var(--staff-internal-border)] border-l-[3px] border-l-[var(--staff-internal-border-accent)] bg-[var(--staff-internal-bg)] text-[var(--text-primary)]",
                           ].join(" ")}
                         >
                           {msg.body}
                         </div>
 
-                        <span className="mt-1 px-1 text-[11px] text-[var(--text-tertiary)] tabular-nums">
+                        <span className="mt-1 px-1 text-[11px] text-[var(--staff-internal-text)]/75 tabular-nums">
                           {formatMessageTime(msg.createdAt)}
                         </span>
                       </div>
@@ -306,11 +327,11 @@ function InternalConversationPaneInner({
 
       {/* Bottom sticky composer or read-only bar (omitted completely on access loss or initial load error) */}
       {!accessLost && (hasLoadedInitial || loadingInitial) && (
-      <div className="shrink-0 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3">
+      <div className="shrink-0 border-t border-[var(--staff-internal-border)] bg-[var(--staff-internal-bg)]/85 px-4 py-3">
         {hasLoadedInitial && !permissions.canPost ? (
           <p
             role="status"
-            className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-center text-[12px] text-[var(--text-secondary)]"
+            className="rounded-lg border border-[var(--staff-internal-border)] bg-[var(--staff-internal-bg)] px-3 py-2 text-center text-[12px] font-medium text-[var(--staff-internal-text)]"
           >
             {getReadOnlyMessage(permissions.readOnlyReason)}
           </p>
@@ -344,17 +365,17 @@ function InternalConversationPaneInner({
                   aria-invalid={Boolean(fieldError) || undefined}
                   aria-describedby={fieldError ? "internal-message-error" : undefined}
                   className={[
-                    "block w-full resize-none rounded-[12px] border bg-[var(--bg-elevated)] px-3 py-2 text-[14px] leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors duration-[var(--duration-fast)] focus:outline-none focus-visible:border-[var(--border-focus)] focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]/20 disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-disabled)]",
+                    "block w-full resize-none rounded-[12px] border bg-[var(--bg-elevated)] px-3 py-2 text-[14px] leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors duration-[var(--duration-fast)] focus:outline-none focus-visible:border-[var(--staff-internal-border-accent)] focus-visible:ring-2 focus-visible:ring-[var(--staff-internal-border-accent)]/25 disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-disabled)]",
                     fieldError
                       ? "border-[var(--semantic-error-solid)]"
-                      : "border-[var(--border-control)] hover:border-[var(--border-control-hover)]",
+                      : "border-[var(--staff-internal-border)] hover:border-[var(--staff-internal-border-accent)]",
                   ].join(" ")}
                 />
               </div>
 
               <Button
                 type="submit"
-                variant="primary"
+                variant="internal"
                 loading={sending}
                 disabled={sending || trimmedLength === 0}
                 aria-label="Send message"
@@ -364,28 +385,28 @@ function InternalConversationPaneInner({
               </Button>
             </div>
 
-            {(fieldError || showCharCounter) && (
-              <div className="flex items-center justify-between gap-2 px-0.5 text-[11px]">
-                {fieldError ? (
-                  <p id="internal-message-error" role="alert" className="text-[var(--semantic-error-text)]">
-                    {fieldError}
-                  </p>
-                ) : (
-                  <span />
-                )}
-                {showCharCounter && (
-                  <span
-                    className={`tabular-nums ${
-                      charCount > MESSAGE_MAX_LENGTH
-                        ? "text-[var(--semantic-error-text)] font-medium"
-                        : "text-[var(--text-tertiary)]"
-                    }`}
-                  >
-                    {charCount}/{MESSAGE_MAX_LENGTH}
-                  </span>
-                )}
-              </div>
-            )}
+            <div className="flex items-center justify-between gap-2 px-0.5 text-[11px]">
+              {fieldError ? (
+                <p id="internal-message-error" role="alert" className="text-[var(--semantic-error-text)]">
+                  {fieldError}
+                </p>
+              ) : (
+                <span className="font-medium text-[var(--staff-internal-text)]">
+                  Internal only · Never visible to guest
+                </span>
+              )}
+              {showCharCounter && (
+                <span
+                  className={`tabular-nums ${
+                    charCount > MESSAGE_MAX_LENGTH
+                      ? "text-[var(--semantic-error-text)] font-medium"
+                      : "text-[var(--staff-internal-text)]/80"
+                  }`}
+                >
+                  {charCount}/{MESSAGE_MAX_LENGTH}
+                </span>
+              )}
+            </div>
           </form>
         )}
       </div>
