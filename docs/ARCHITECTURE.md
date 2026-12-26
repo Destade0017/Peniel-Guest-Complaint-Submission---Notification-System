@@ -14,7 +14,7 @@ Supersedes ARCHITECTURE v1, which described a TypeScript file layout that was ne
 | Auth | bcryptjs password hashes, JWT (HS256) |
 | Email | Resend via a transactional outbox table and an in-process worker |
 | Tests | Vitest + Supertest (server, real PostgreSQL test DB); Vitest + Testing Library (client) |
-| Hosting | Vercel (SPA), Render always-on web service (API + worker), managed PostgreSQL |
+| Hosting | Vercel (three independent frontend projects: Guest Care, Guest Portal, Staff Portal), Render always-on web service (API + worker), managed PostgreSQL |
 
 **[C]** No Redis, BullMQ, microservices, separate apps or new infrastructure without a demonstrated requirement.
 
@@ -22,9 +22,11 @@ Supersedes ARCHITECTURE v1, which described a TypeScript file layout that was ne
 
 ```mermaid
 flowchart TB
-  subgraph SPA["React SPA (Vercel)"]
-    GP["Guest Portal: complaint, feedback, tracking"]
-    SP["Staff Portal: /staff/* (authenticated)"]
+  subgraph FE["Independent Vercel Frontend Projects"]
+    GC["Guest Care (frontend/guest-care)<br/>support.penielapartments.com (planned)<br/>Static gateway · zero API calls"]
+    GP["Guest Portal (frontend/guest)<br/>guest.penielapartments.com<br/>Complaint, feedback, tracking"]
+    SP["Staff Portal (frontend/staff)<br/>staff.penielapartments.com<br/>Authenticated workspace"]
+    SH["Shared resources (frontend/shared)<br/>Design tokens & UI primitives<br/>(build-time import only)"]
   end
   subgraph API["Express API + worker (Render, single service)"]
     PUB["Public routes (rate-limited, no auth)"]
@@ -34,6 +36,11 @@ flowchart TB
     AUD["Audit service (append-only)"]
     OUT["Notification outbox + worker"]
   end
+  GC -. "links to workflows" .-> GP
+  GC -. "footer-only Staff Login link" .-> SP
+  SH -. "imported at build time" .-> GC
+  SH -. "imported at build time" .-> GP
+  SH -. "imported at build time" .-> SP
   GP --> PUB
   SP --> STF
   SP --> ADM
@@ -46,9 +53,12 @@ flowchart TB
   DOM --> DB[("PostgreSQL")]
 ```
 
-- **[C]** One backend and one database serve both portals.
-- **[E]** One SPA bundle. **[R]** Separate guest and staff layouts; lazy-load `/staff/*`; no staff link in the guest navigation.
-- **[C, TECH-2]** Inspect the existing frontend routing implementation before changing it; retain it if it cleanly supports the public Guest Portal and authenticated Staff Portal. Adopt `react-router-dom` **only** if a documented technical need justifies the change (no dependency change authorised yet).
+- **Guest Care (`frontend/guest-care/`):** Public-facing static hospitality landing page with no backend API calls (`connect-src 'none'`) and no guest authentication. Links directly to the Guest Portal's complaint submission, tracking, and feedback workflows (with discreet footer-only Staff Login). It is a static entry point only and does not replace or modify backend complaint-management functionality. Planned independent Vercel deployment to `support.penielapartments.com` *(built and audited locally; not yet deployed or domain-connected)*.
+- **Guest Portal (`frontend/guest/`):** Existing functional guest complaint submission, secure tracking, and feedback application. Remains the destination for all guest workflows and the backend `CLIENT_ORIGIN`. Deployed independently to `guest.penielapartments.com`.
+- **Staff Portal (`frontend/staff/`):** Existing authenticated staff application for Management, Front Desk, and Departments. Remains completely separate from public Guest Care and Guest Portal. Deployed independently to `staff.penielapartments.com`.
+- **Shared resources (`frontend/shared/`):** Approved shared design tokens (`tokens.css`), UI primitives, `BrandLogo`, and HTTP client imported at build time by the independent frontend applications. **Must not be treated as a fourth deployable application** and must not hold portal-specific business logic or auth state.
+- **[C]** One backend and one database serve both functional portals (`frontend/guest/` and `frontend/staff/`); `frontend/guest-care/` makes no backend calls. Legacy `client/` is retained as a read-only migration baseline.
+- **[C, TECH-2]** Custom History API routing is used in the portals; adopt `react-router-dom` **only** if a documented technical need justifies the change (no dependency change authorised yet).
 
 ## 3. Backend layering **[E]** (extend, do not rewrite)
 
@@ -97,7 +107,7 @@ flowchart TB
 | Tracking tokens | 256-bit, SHA-256 at rest | [C] active while open, expire 30 days after closure/rejection (**Q-17**); [C] revoke/regenerate by Management only (**PERM-4**, Phase S4H-2); [C] replace manual lookup with secure email recovery (**Q-6**); [C] protect against log/referrer leakage + CSP; [R] token in body not URL path |
 | Rate limiting | In-memory per IP on submit, login, tracking | [R] also feedback submit and guest-email send; [C] per-account login lockout (**AUTH-1**) |
 | Logging | JSON logs with request id; no stack traces to clients | [C] protect tracking tokens from log leakage; never log secrets, tokens, or unnecessary guest PII |
-| CORS/headers | Single `CLIENT_ORIGIN`; Helmet; basic Vercel headers | [C] apply appropriate CSP protections on the SPA (**Q-12**) |
+| CORS/headers | Dual-origin CORS (`CLIENT_ORIGIN` + `STAFF_CLIENT_ORIGIN`); Helmet; per-app Vercel CSP headers | [C] strict CSP enforced on `frontend/guest/vercel.json`, `frontend/staff/vercel.json`, and zero-API `connect-src 'none'` CSP on `frontend/guest-care/vercel.json` (**Q-12**); `support.penielapartments.com` is **not** added to backend CORS |
 | Audit protection | `ON DELETE RESTRICT` implemented in Phase 2A | [C] Management-only read (**PERM-5**); application-level + PostgreSQL-level safeguards against ordinary update/delete (tested; does not stop privileged DBAs) |
 | Configuration | Env validated at startup | [R] in production, refuse to start if any active department uses placeholder (`example.com`) recipients |
 
@@ -120,7 +130,9 @@ Authorization for each endpoint follows `PERMISSIONS.md`.
 
 ## 8. Deployment **[E]**
 
-- `render.yaml`: starter (always-on) plan, `npm ci && npx prisma generate`, pre-deploy `prisma migrate deploy`, health check `/api/v1/health`.
-- `client/vercel.json`: SPA rewrite plus basic security headers.
-- **[R]** `render.yaml` env list updated for the approved department set (after Q-1/Q-3).
-- **[C]** Production readiness requires staging verification (real email delivery, migrations on a production-like copy), not only local tests.
+- **Backend (`render.yaml`):** Starter (always-on) plan, `npm ci && npx prisma generate`, pre-deploy `prisma migrate deploy`, health check `/api/v1/health`. `CLIENT_ORIGIN` must remain `https://guest.penielapartments.com` (never changed to `support.penielapartments.com`) so emailed tracking links (`buildTrackingUrl()`) and Guest Portal CORS remain intact; `STAFF_CLIENT_ORIGIN` targets `https://staff.penielapartments.com`.
+- **Three independent Vercel frontend projects** (`frontend/shared/` is imported at build time and is not deployed separately; Vercel builds require **Include source files outside of the Root Directory in the Build Step = ON**):
+  - **Guest Portal:** `frontend/guest/` (`frontend/guest/vercel.json`) → `https://guest.penielapartments.com`.
+  - **Staff Portal:** `frontend/staff/` (`frontend/staff/vercel.json`) → `https://staff.penielapartments.com`.
+  - **Guest Care Landing Page *(planned deployment — not yet live or domain-connected)*:** `frontend/guest-care/` (`frontend/guest-care/vercel.json`), Vercel project `peniel-guest-care`, Framework `Vite`, Root Directory `frontend/guest-care`, Install `npm ci`, Build `npm run build`, Output `dist`, Node `22.x`, production env vars `VITE_GUEST_PORTAL_URL=https://guest.penielapartments.com` and `VITE_STAFF_PORTAL_URL=https://staff.penielapartments.com`. Target domain `https://support.penielapartments.com` must be attached using only the exact DNS records provided by Vercel at connection time.
+- **[C]** Production readiness requires staging/live verification (real email delivery, migrations on a production-like copy, HTTPS/DNS/CSP checks), not only local tests.

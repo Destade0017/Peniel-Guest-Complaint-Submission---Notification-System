@@ -52,7 +52,7 @@ Excluded:
 | Email | Resend official Node.js SDK | Transactional email API with idempotency and structured errors |
 | Testing | Vitest + Supertest | Unit and HTTP/DB integration tests |
 | Frontend tests | Vitest + React Testing Library | Verify form behaviour, validation, and confirmation states |
-| Hosting | Vercel (frontend) + Render (API + worker) + managed PostgreSQL (Neon or Render) | Straightforward deployment separation |
+| Hosting | Vercel (three independent frontend projects) + Render (API + worker) + managed PostgreSQL (Neon or Render) | Separate static gateway, guest portal, staff portal, and API deployment |
 
 ## Repository structure
 
@@ -61,19 +61,28 @@ peniel-guest-complaints/
 ├── README.md
 ├── AGENTS.md
 ├── .gitignore
-├── .env.example
-├── docs/
-│   ├── PRD.md
-│   ├── SCOPE.md
-│   ├── ARCHITECTURE.md
-│   ├── DATA_AND_API.md
-│   ├── SECURITY_AND_QUALITY.md
-│   └── IMPLEMENTATION_PLAN.md
-├── client/
-└── server/
+├── package.json
+├── render.yaml
+├── docs/                      # Authoritative v2.2 specifications & superseded v1 history
+├── frontend/
+│   ├── guest-care/            # Standalone public Guest Care landing page (static, zero API calls)
+│   ├── guest/                 # Functional Guest Portal (complaint submission, tracking, feedback)
+│   ├── staff/                 # Authenticated Staff Portal (Management, Front Desk, Departments)
+│   └── shared/                # Shared design tokens, UI primitives, BrandLogo & HTTP client (not deployable)
+├── client/                    # Legacy read-only migration baseline
+└── server/                    # Express 5 API, Prisma 7 ORM & in-process notification worker
 ```
 
-The exact folder structure may be refined during project setup, but keep frontend and backend responsibilities separate.
+### Frontend applications & domains
+
+| Directory | Purpose | Production Domain | Status |
+|---|---|---|---|
+| `frontend/guest-care/` | Public-facing Guest Care landing page. Static, zero-backend-API entry gateway that links guests to existing complaint submission, tracking, and feedback workflows (with discreet footer-only Staff Login). | `https://support.penielapartments.com` | Built and audited locally (Phase 5A); **not yet deployed or domain-connected** |
+| `frontend/guest/` | Existing functional Guest Portal handling complaint submission, secure tracking, and feedback submission against the backend API. | `https://guest.penielapartments.com` | Independent Vercel project |
+| `frontend/staff/` | Existing authenticated Staff Portal for Management, Front Desk, and Departments. Completely separate from public Guest Care and Guest Portal. | `https://staff.penielapartments.com` | Independent Vercel project |
+| `frontend/shared/` | Shared design tokens (`tokens.css`), UI primitives, `BrandLogo`, and HTTP client imported at build time by the independent apps. **Not** a fourth deployable application. | — | Build-time shared package |
+
+`frontend/guest-care/` does **not** replace `frontend/guest/`. All complaint submission, tracking, and feedback workflows remain on the Guest Portal (`https://guest.penielapartments.com`).
 
 ## Local setup
 
@@ -101,29 +110,62 @@ cd server
 DATABASE_URL="postgresql://USER@localhost:5435/peniel_complaints_test?schema=public" npm test
 ```
 
-### 2. Frontend (`client/`)
+### 2. Frontend applications (`frontend/`)
+
+Copy the relevant `.env.example` file for each app you run locally:
+- `frontend/guest-care/.env.example` — sets `VITE_GUEST_PORTAL_URL=http://localhost:5173` and `VITE_STAFF_PORTAL_URL=http://localhost:5175` (port `5174`).
+- `frontend/guest/.env.example` — sets `VITE_API_BASE_URL=http://localhost:5004` (port `5173`).
+- `frontend/staff/.env.example` — sets `VITE_API_BASE_URL=http://localhost:5004` (port `5175`).
+
+Run from the repository root using the root `package.json` scripts:
 
 ```bash
-cd client
-cp .env.example .env   # Set VITE_API_BASE_URL (default http://localhost:5004)
-npm install
-npm run dev
+# Development
+npm run dev:server       # Backend API + worker
+npm run dev:guest-care   # Public Guest Care landing page (http://localhost:5174)
+npm run dev:guest        # Functional Guest Portal (http://localhost:5173)
+npm run dev:staff        # Authenticated Staff Portal (http://localhost:5175)
+npm run dev:portals      # Guest Portal + Staff Portal together
+npm run dev              # Backend + Guest Portal + Staff Portal together
+
+# Tests
+npm run test:guest-care
+npm run test:guest
+npm run test:staff
+npm run test:portals     # Guest Portal + Staff Portal tests
+npm run test:server
+
+# Production builds
+npm run build:guest-care
+npm run build:guest
+npm run build:staff
+npm run build:portals    # Guest Portal + Staff Portal builds
 ```
 
-Run frontend tests and production build:
-
-```bash
-cd client
-npm test
-npm run build
-```
+Legacy `client/` is retained only as a read-only migration baseline.
 
 ## Deployment
 
 - **Database:** Provision managed PostgreSQL (Neon or Render PostgreSQL) and copy the connection string into `DATABASE_URL`.
 - **Staff Accounts:** Provision the 8 shared staff accounts (`management@peniel.example` and `<department>@peniel.example` for `maintenance`, `housekeeping`, `reservations`, `finance`, `operations`, `security`, `facilities`) using `npm run prisma:seed` inside `server/`. In `NODE_ENV=production`, all 8 `SEED_PASSWORD_*` variables are required and must meet the password policy (min 12 chars, upper/lower/number/special). Because these are shared departmental accounts, changing a password via `POST /api/v1/auth/change-password` updates access for everyone using that account.
 - **Backend (Render):** Use the included `render.yaml` blueprint (root directory: `server`, build: `npm ci && npx prisma generate`, pre-deploy: `npx prisma migrate deploy`, start: `npm start`, health check: `/api/v1/health`). Use an **always-on** instance plan so the in-process notification worker stays active for retries. Configure `NODE_ENV=production`, `CLIENT_ORIGIN`, `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `MANAGEMENT_CC_EMAILS`, and real `DEPT_*_EMAIL` / `DEPT_*_HEAD_EMAIL` addresses in Render environment secrets.
-- **Frontend (Vercel):** Deploy `client/` (using `client/vercel.json`) with `VITE_API_BASE_URL` pointing to the deployed Render API URL.
+- **Frontend (three independent Vercel projects):** Deploy each frontend application separately so builds, security headers, and domains stay isolated. `frontend/shared/` is **not** deployed as a standalone project; each app imports it at build time.
+  - **Guest Portal (`frontend/guest/`):** Uses `frontend/guest/vercel.json`, connected to `https://guest.penielapartments.com` with `VITE_API_BASE_URL` pointing to the deployed Render API URL.
+  - **Staff Portal (`frontend/staff/`):** Uses `frontend/staff/vercel.json`, connected to `https://staff.penielapartments.com` with `VITE_API_BASE_URL` pointing to the deployed Render API URL.
+  - **Guest Care Landing Page (`frontend/guest-care/` — planned deployment, not yet live or domain-connected):** Uses `frontend/guest-care/vercel.json` (zero-API CSP with `connect-src 'none'`). Verified Vercel settings (Phase 5A):
+    - Project name: `peniel-guest-care`
+    - Framework Preset: `Vite`
+    - Root Directory: `frontend/guest-care`
+    - **Include source files outside of the Root Directory in the Build Step:** **ON** *(required so `frontend/shared/src/` token and `BrandLogo` imports resolve during builds)*
+    - Install Command: `npm ci`
+    - Build Command: `npm run build`
+    - Output Directory: `dist`
+    - Node.js Version: `22.x`
+    - Required production environment variables:
+      - `VITE_GUEST_PORTAL_URL=https://guest.penielapartments.com`
+      - `VITE_STAFF_PORTAL_URL=https://staff.penielapartments.com`
+    - **Domain & DNS:** Attach `support.penielapartments.com` only to the `peniel-guest-care` Vercel project, and create DNS records using only the exact values provided by Vercel during domain setup.
+    - **Backend preservation:** Keep Render `CLIENT_ORIGIN` set to `https://guest.penielapartments.com` (never `support.penielapartments.com`) so emailed complaint-tracking links and Guest Portal CORS continue working.
 - **Email (Resend):** Verify Peniel's production sender domain in Resend and run one end-to-end smoke test to Peniel-approved internal addresses before launch.
 
 ## Environment variables
