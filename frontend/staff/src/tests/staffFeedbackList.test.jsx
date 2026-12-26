@@ -481,6 +481,157 @@ describe("Phase 6C — StaffFeedbackListPage (D5 Master-Detail Workspace)", () =
     expect(screen.queryByRole("button", { name: /PFB-A/ })).not.toBeInTheDocument();
   });
 
+  it("synchronizes archive and reopen mutations with filtered list, selection, URL, and summary counts", async () => {
+    let newItems = [{ ...SAMPLE_ITEMS[0], id: "fb-arch-1", reference: "PFB-ARCH-1", status: "NEW", version: 1 }];
+    let archivedItems = [];
+
+    const byId = () => {
+      const map = new Map();
+      [...newItems, ...archivedItems].forEach((item) => map.set(item.id, item));
+      return map;
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      const parsed = new URL(url, "http://localhost");
+      const method = (init?.method || "GET").toUpperCase();
+
+      if (method === "POST" && parsed.pathname === "/api/v1/staff/feedback/fb-arch-1/archive") {
+        const archived = { ...newItems[0], status: "ARCHIVED", version: 2 };
+        newItems = [];
+        archivedItems = [archived];
+        return mockJsonResponse({ data: archived });
+      }
+
+      if (method === "POST" && parsed.pathname === "/api/v1/staff/feedback/fb-arch-1/reopen") {
+        const reopened = { ...archivedItems[0], status: "NEW", version: 3 };
+        archivedItems = [];
+        newItems = [reopened];
+        return mockJsonResponse({ data: reopened });
+      }
+
+      if (parsed.pathname.startsWith("/api/v1/staff/feedback/")) {
+        const id = decodeURIComponent(parsed.pathname.replace("/api/v1/staff/feedback/", ""));
+        const found = byId().get(id);
+        if (!found) return mockJsonResponse({ message: "Not found" }, 404);
+        return mockJsonResponse({ data: found });
+      }
+
+      const pageSize = Number(parsed.searchParams.get("pageSize") || 20);
+      const status = parsed.searchParams.get("status") || "";
+      if (pageSize === 1 && status) {
+        const total = status === "NEW" ? newItems.length : 0;
+        return mockJsonResponse({
+          data: { items: [], pagination: { page: 1, pageSize: 1, total, totalPages: total > 0 ? 1 : 0 } },
+        });
+      }
+
+      const list =
+        status === "NEW"
+          ? newItems
+          : status === "ARCHIVED"
+          ? archivedItems
+          : [...newItems, ...archivedItems];
+      return mockJsonResponse({
+        data: {
+          items: list,
+          pagination: { page: 1, pageSize, total: list.length, totalPages: list.length > 0 ? 1 : 0 },
+        },
+      });
+    });
+
+    const user = userEvent.setup();
+    render(
+      <StaffFeedbackListPage
+        token="jwt-token"
+        user={MGMT_USER}
+        onSelectFeedback={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const statusPills = screen.getByRole("group", { name: "Filter by status" });
+    await screen.findAllByText("PFB-ARCH-1");
+    await user.click(within(statusPills).getByRole("button", { name: "New" }));
+
+    // Archive the sole NEW record -> leaves New filter, empty state shown, URL cleared, summary decremented
+    await user.click(await screen.findByRole("button", { name: "Archive Feedback" }));
+    await user.click(screen.getByRole("button", { name: "Confirm Archive" }));
+
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(await screen.findByText("Select a feedback entry")).toBeInTheDocument();
+    await waitFor(() => {
+      const summaryGroup = screen.getByRole("group", { name: "Feedback status summary" });
+      expect(within(summaryGroup).getByText("New").closest("button")).toHaveTextContent("0");
+    });
+
+    // Switch to Archived pill -> reopen record -> leaves Archived filter, New summary increments to 1
+    await user.click(within(statusPills).getByRole("button", { name: "Archived" }));
+    await user.click(await screen.findByRole("button", { name: "Reopen to New" }));
+    await user.click(screen.getByRole("button", { name: "Confirm Reopen" }));
+
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(await screen.findByText("Select a feedback entry")).toBeInTheDocument();
+    await waitFor(() => {
+      const summaryGroup = screen.getByRole("group", { name: "Feedback status summary" });
+      expect(within(summaryGroup).getByText("New").closest("button")).toHaveTextContent("1");
+    });
+  });
+
+  it("ignores stale selected-record detail responses without flashing previous record", async () => {
+    let resolveFb1;
+    vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+      const parsed = new URL(url, "http://localhost");
+      if (parsed.pathname === "/api/v1/staff/feedback/fb-1") {
+        return new Promise((resolve) => {
+          resolveFb1 = resolve;
+        });
+      }
+      if (parsed.pathname === "/api/v1/staff/feedback/fb-2") {
+        return Promise.resolve(mockJsonResponse({ data: SAMPLE_ITEMS[1] }));
+      }
+      if (parsed.searchParams.get("pageSize") === "1") {
+        return Promise.resolve(
+          mockJsonResponse({ data: { items: [], pagination: { page: 1, pageSize: 1, total: 1, totalPages: 1 } } })
+        );
+      }
+      return Promise.resolve(
+        mockJsonResponse({
+          data: {
+            items: SAMPLE_ITEMS,
+            pagination: { page: 1, pageSize: 20, total: SAMPLE_ITEMS.length, totalPages: 1 },
+          },
+        })
+      );
+    });
+
+    const user = userEvent.setup();
+    render(
+      <StaffFeedbackListPage
+        token="jwt-token"
+        user={MGMT_USER}
+        onSelectFeedback={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    // Wait for list to render while fb-1 detail fetch is still pending
+    await screen.findByText("PFB-20261216-BBB222");
+    expect(screen.getByText(/Loading feedback details/i)).toBeInTheDocument();
+
+    // Switch to fb-2 before fb-1 resolves -> fb-2 renders cleanly
+    await user.click(screen.getByText("PFB-20261216-BBB222"));
+    expect(await screen.findByText("Suggestion — Security")).toBeInTheDocument();
+    expect(screen.queryByText("Compliment — Food")).not.toBeInTheDocument();
+
+    // Now resolve the stale fb-1 detail response -> must NOT overwrite or flash fb-1
+    await act(async () => {
+      resolveFb1(mockJsonResponse({ data: SAMPLE_ITEMS[0] }));
+    });
+
+    expect(screen.getByText("Suggestion — Security")).toBeInTheDocument();
+    expect(screen.queryByText("Compliment — Food")).not.toBeInTheDocument();
+  });
+
   it("ignores stale list responses resolving out of order and syncs popstate Back/Forward selection", async () => {
     let resolveFirstList;
     let firstListUsed = false;
@@ -727,5 +878,36 @@ describe("Task 5E-2 — Staff Portal Navigation, Deep-Link & Session Verificatio
 
     expect(await screen.findByRole("button", { name: "Sign In" })).toBeInTheDocument();
     expect(window.localStorage?.getItem?.("peniel_staff_token")).toBeNull();
+  });
+
+  it("loads direct /feedback/:id deep-link as standalone detail with single h1 and returns to D5 workspace", async () => {
+    window.localStorage?.setItem?.("peniel_staff_token", "stored-jwt");
+    window.history.pushState({}, "", "/feedback/fb-2");
+
+    const fbMock = makeFeedbackMock();
+    vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+      if (url.includes("/api/v1/complaints/categories")) {
+        return Promise.resolve(mockJsonResponse({ data: [] }));
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(mockJsonResponse({ data: MGMT_USER }));
+      }
+      if (url.includes("/api/v1/staff/feedback")) {
+        return fbMock(url);
+      }
+      return Promise.resolve(mockJsonResponse({ data: [] }));
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: /Suggestion/i })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /Back to Feedback/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Back to Feedback/i }));
+    expect(window.location.pathname).toBe("/feedback");
+    await screen.findAllByText("PFB-20261216-AAA111");
+    expect(screen.getByRole("heading", { level: 1, name: "Guest Feedback" })).toBeInTheDocument();
   });
 });
