@@ -27,11 +27,31 @@
 .hero-editorial-scrim {
   background: linear-gradient(
     180deg,
-    rgba(17, 33, 28, 0.34) 0%,
-    rgba(17, 33, 28, 0.56) 44%,
-    rgba(17, 33, 28, 0.86) 84%,
-    rgba(17, 33, 28, 0.92) 100%
+    rgba(17, 33, 28, 0.6) 0%,
+    rgba(17, 33, 28, 0.68) 42%,
+    rgba(17, 33, 28, 0.84) 76%,
+    rgba(17, 33, 28, 0.94) 100%
   );
+}
+
+@media (min-width: 640px) {
+  .hero-editorial-scrim {
+    background:
+      linear-gradient(
+        90deg,
+        rgba(17, 33, 28, 0.86) 0%,
+        rgba(17, 33, 28, 0.72) 48%,
+        rgba(17, 33, 28, 0.28) 82%,
+        rgba(17, 33, 28, 0.24) 100%
+      ),
+      linear-gradient(
+        180deg,
+        rgba(17, 33, 28, 0.34) 0%,
+        rgba(17, 33, 28, 0.08) 32%,
+        rgba(17, 33, 28, 0.14) 68%,
+        rgba(17, 33, 28, 0.64) 100%
+      );
+  }
 }
 
 @media (min-width: 1024px) {

@@ -26,15 +26,15 @@ export function HeroSection({ links }) {
 
       <div aria-hidden="true" className="hero-editorial-scrim pointer-events-none absolute inset-0" />
 
-      <div className="relative z-10 mx-auto flex min-h-[480px] max-w-[1200px] flex-col justify-between px-4 pt-9 pb-7 sm:min-h-[540px] sm:px-6 sm:pt-12 sm:pb-9 md:min-h-[580px] lg:min-h-[630px] lg:px-8 lg:pt-14 lg:pb-10 xl:min-h-[670px]">
-        <div className="flex items-center gap-3">
-          <span aria-hidden="true" className="h-px w-8 shrink-0 bg-[var(--brand-brass-border)]" />
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-brass-border)]">
+      <div className="relative z-10 mx-auto flex min-h-[460px] max-w-[1200px] flex-col justify-between px-4 pt-7 pb-6 sm:min-h-[540px] sm:px-6 sm:pt-12 sm:pb-9 md:min-h-[580px] lg:min-h-[630px] lg:px-8 lg:pt-14 lg:pb-10 xl:min-h-[670px]">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <span aria-hidden="true" className="h-px w-6 shrink-0 bg-[var(--brand-brass-border)] sm:w-8" />
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--brand-brass-border)] sm:text-[11px] sm:tracking-[0.18em]">
             Peniel Serviced Apartments · Guest Care
           </p>
         </div>
 
-        <div className="mt-10 max-w-[38rem] lg:mt-16">
+        <div className="mt-7 max-w-[38rem] sm:mt-10 lg:mt-16">
           <h1
             id="hero-heading"
             className="font-editorial max-w-[13ch] text-[2.25rem] leading-[1.06] font-normal tracking-[-0.025em] text-[var(--text-on-brand)] sm:text-[3.125rem] lg:text-[3.875rem] xl:text-[4.125rem]"
