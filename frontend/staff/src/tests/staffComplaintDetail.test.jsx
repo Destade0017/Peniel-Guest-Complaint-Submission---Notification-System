@@ -2077,3 +2077,176 @@ describe("Phase 4 — Responsive D6 Tablet Drawer & D7 Mobile Workspace", () => 
     expect(screen.queryByLabelText("Primary complaint action")).not.toBeInTheDocument();
   });
 });
+
+describe("Phase 4A — Resolution Summary Label Accuracy", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["MANAGEMENT", MGMT_USER, "mgmt-jwt"],
+    ["FRONT_DESK", FRONT_DESK_USER, "fd-jwt"],
+    ["DEPARTMENT", DEPT_USER, "dept-jwt"],
+  ])(
+    "displays Proposed Resolution (never Approved Resolution Summary) for RESOLUTION_SUBMITTED across %s",
+    async (_role, userObj, token) => {
+      const complaint = buildComplaint({
+        status: "RESOLUTION_SUBMITTED",
+        departmentKey: "FACILITY",
+        resolutionSummary: "Replaced worn isolator mounts and verified cooling.",
+        resolutions: [
+          {
+            id: "res-1",
+            summary: "Replaced worn isolator mounts and verified cooling.",
+            submittedByLabel: "Facility Department",
+            submittedAt: "2026-12-16T10:00:00.000Z",
+            status: "PENDING",
+          },
+        ],
+      });
+
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: complaint }));
+
+      render(
+        <StaffComplaintDetailPage
+          token={token}
+          user={userObj}
+          complaintId="cmp-1"
+          onBack={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      );
+
+      expect(
+        await screen.findByRole("heading", { level: 3, name: "Proposed Resolution" })
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Approved Resolution Summary" })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getAllByText("Replaced worn isolator mounts and verified cooling.").length
+      ).toBeGreaterThanOrEqual(1);
+    }
+  );
+
+  it.each([
+    ["MANAGEMENT", MGMT_USER, "mgmt-jwt"],
+    ["FRONT_DESK", FRONT_DESK_USER, "fd-jwt"],
+    ["DEPARTMENT", DEPT_USER, "dept-jwt"],
+  ])(
+    "displays Approved Resolution Summary for actually approved CLOSED complaints across %s",
+    async (_role, userObj, token) => {
+      const complaint = buildComplaint({
+        status: "CLOSED",
+        departmentKey: "FACILITY",
+        resolutionSummary: "Confirmed thermostat replacement and closed case.",
+        resolutions: [
+          {
+            id: "res-approved",
+            summary: "Confirmed thermostat replacement and closed case.",
+            submittedByLabel: "Facility Department",
+            submittedAt: "2026-12-16T10:00:00.000Z",
+            status: "APPROVED",
+          },
+        ],
+      });
+
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: complaint }));
+
+      render(
+        <StaffComplaintDetailPage
+          token={token}
+          user={userObj}
+          complaintId="cmp-1"
+          onBack={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      );
+
+      expect(
+        await screen.findByRole("heading", { level: 3, name: "Approved Resolution Summary" })
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Proposed Resolution" })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByText("Confirmed thermostat replacement and closed case.")
+      ).toBeInTheDocument();
+    }
+  );
+
+  it("omits resolution summary section when resolutionSummary is missing or whitespace-only", async () => {
+    for (const emptySummary of [null, "", "   "]) {
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+        mockJsonResponse({
+          data: buildComplaint({
+            status: "RESOLUTION_SUBMITTED",
+            departmentKey: "FACILITY",
+            resolutionSummary: emptySummary,
+          }),
+        })
+      );
+
+      const { unmount } = render(
+        <StaffComplaintDetailPage
+          token="mgmt-jwt"
+          user={MGMT_USER}
+          complaintId="cmp-1"
+          onBack={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      );
+
+      await screen.findByText("PNL-20261216-XYZ001");
+      expect(screen.queryByRole("heading", { name: "Proposed Resolution" })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Approved Resolution Summary" })
+      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Resolution Summary" })).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("displays neutral Resolution Summary for unapproved non-RESOLUTION_SUBMITTED statuses without an APPROVED resolution", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({
+        data: buildComplaint({
+          status: "IN_PROGRESS",
+          departmentKey: "FACILITY",
+          resolutionSummary: "Previous returned draft summary.",
+          resolutions: [
+            {
+              id: "res-returned",
+              summary: "Previous returned draft summary.",
+              submittedByLabel: "Facility Department",
+              submittedAt: "2026-12-16T09:00:00.000Z",
+              status: "RETURNED",
+            },
+          ],
+        }),
+      })
+    );
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(
+      await screen.findByRole("heading", { level: 3, name: "Resolution Summary" })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Approved Resolution Summary" })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Proposed Resolution" })).not.toBeInTheDocument();
+  });
+});

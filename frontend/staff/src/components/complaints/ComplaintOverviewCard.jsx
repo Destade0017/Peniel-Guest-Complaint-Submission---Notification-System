@@ -14,11 +14,47 @@ function formatDateTime(iso) {
   });
 }
 
+function getResolutionSummaryMeta(complaint) {
+  const summary = complaint?.resolutionSummary;
+  if (typeof summary !== "string" || !summary.trim()) {
+    return null;
+  }
+
+  if (complaint.status === "RESOLUTION_SUBMITTED") {
+    return {
+      heading: "Proposed Resolution",
+      headingClass: "text-[var(--semantic-warning-text)]",
+      boxClass: "border-[var(--semantic-warning-border)] bg-[var(--semantic-warning-bg)]/55",
+    };
+  }
+
+  const hasApprovedResolution =
+    complaint.status === "CLOSED" ||
+    complaint.status === "RESOLVED" ||
+    (Array.isArray(complaint.resolutions) &&
+      complaint.resolutions.some((r) => r.status === "APPROVED"));
+
+  if (hasApprovedResolution) {
+    return {
+      heading: "Approved Resolution Summary",
+      headingClass: "text-[var(--semantic-success-text)]",
+      boxClass: "border-[var(--semantic-success-border)] bg-[var(--semantic-success-bg)]/60",
+    };
+  }
+
+  return {
+    heading: "Resolution Summary",
+    headingClass: "text-[var(--text-tertiary)]",
+    boxClass: "border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70",
+  };
+}
+
 export function ComplaintOverviewCard({ complaint, userRole, hideHeading = false }) {
   const isFullReadRole = userRole === "MANAGEMENT" || userRole === "FRONT_DESK";
   const isAnonymised = Boolean(isFullReadRole && complaint.anonymisedAt);
   const categoryDisplay = complaint.categoryLabel || complaint.category || "";
   const suiteLabel = !isAnonymised && complaint.roomNumber ? `Room ${complaint.roomNumber}` : "";
+  const resolutionMeta = getResolutionSummaryMeta(complaint);
 
   return (
     <div className="space-y-4">
@@ -81,12 +117,12 @@ export function ComplaintOverviewCard({ complaint, userRole, hideHeading = false
         </p>
       </section>
 
-      {complaint.resolutionSummary && (
+      {resolutionMeta && (
         <div className="space-y-1.5 pt-1">
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--semantic-success-text)]">
-            Approved Resolution Summary
+          <h3 className={`text-[11px] font-semibold uppercase tracking-[0.08em] ${resolutionMeta.headingClass}`}>
+            {resolutionMeta.heading}
           </h3>
-          <div className="rounded-[10px] border border-[var(--semantic-success-border)] bg-[var(--semantic-success-bg)]/60 px-4 py-3 text-[13.5px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words">
+          <div className={`rounded-[10px] border px-4 py-3 text-[13.5px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words ${resolutionMeta.boxClass}`}>
             {complaint.resolutionSummary}
           </div>
         </div>
