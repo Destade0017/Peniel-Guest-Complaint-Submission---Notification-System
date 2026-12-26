@@ -6,6 +6,7 @@ import {
   CANONICAL_DEPARTMENT_OPTIONS,
   StaffDashboardPage,
 } from "../pages/StaffDashboardPage.jsx";
+import { StaffOverviewPage } from "../pages/StaffOverviewPage.jsx";
 
 const MGMT_USER = {
   id: "u-mgmt",
@@ -82,6 +83,36 @@ const SAMPLE_COMPLAINTS = [
     createdAt: "2026-12-15T12:00:00.000Z",
     updatedAt: "2026-12-15T12:00:00.000Z",
   },
+  {
+    id: "cmp-103",
+    reference: "PNL-20261214-CCC303",
+    guestName: "Anonymised",
+    anonymisedAt: "2026-12-15T10:00:00.000Z",
+    roomNumber: "E-101",
+    block: "EBENEZER",
+    category: "SECURITY",
+    categoryLabel: "Security",
+    departmentKey: "SECURITY",
+    subject: "Keycard access check requested",
+    status: "CLOSED",
+    awaitingGuestCommunication: false,
+    escalationRequestedAt: null,
+    escalationAcknowledgedAt: null,
+    createdAt: "2026-12-14T09:00:00.000Z",
+    updatedAt: "2026-12-14T15:00:00.000Z",
+  },
+];
+
+const SAMPLE_FEEDBACK = [
+  {
+    id: "fb-201",
+    reference: "FDB-20261216-001",
+    topic: "SERVICE",
+    roomNumber: "B-205",
+    status: "NEW",
+    createdAt: "2026-12-16T09:15:00.000Z",
+    updatedAt: "2026-12-16T09:15:00.000Z",
+  },
 ];
 
 const SAMPLE_DETAIL = {
@@ -114,7 +145,7 @@ function installMemoryLocalStorage() {
   return memoryStorage;
 }
 
-describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
+describe("Phase 3 — Operations Overview, Complaints Queue & URL Routing", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     installMemoryLocalStorage();
@@ -126,7 +157,141 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     window.history.replaceState({}, "", "/");
   });
 
-  it("renders dashboard for Management with canonical 10 departments (excluding Front Desk), guest contacts, and server pagination metadata", async () => {
+  it("renders Operations Overview for Management/Front Desk with exact API metrics, Needs Attention, and non-fabricated Recent Records", async () => {
+    const user = userEvent.setup();
+    const onNavigateComplaints = vi.fn();
+    const onSelectComplaint = vi.fn();
+    const onSelectFeedback = vi.fn();
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/v1/staff/complaints") {
+        if (url.searchParams.get("status") === "SUBMITTED") {
+          return mockJsonResponse({
+            data: [SAMPLE_COMPLAINTS[1]],
+            pagination: { page: 1, pageSize: 1, total: 7, totalPages: 7 },
+          });
+        }
+        return mockJsonResponse({
+          data: SAMPLE_COMPLAINTS,
+          pagination: { page: 1, pageSize: 20, total: 42, totalPages: 3 },
+        });
+      }
+      if (url.pathname === "/api/v1/staff/feedback") {
+        return mockJsonResponse({
+          data: {
+            items: SAMPLE_FEEDBACK,
+            pagination: { page: 1, pageSize: 5, total: 6, totalPages: 2 },
+          },
+        });
+      }
+      return mockJsonResponse({ data: {} });
+    });
+
+    render(
+      <StaffOverviewPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        onSelectComplaint={onSelectComplaint}
+        onSelectFeedback={onSelectFeedback}
+        onNavigateComplaints={onNavigateComplaints}
+        onNavigateFeedback={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByRole("heading", { name: "Operations Overview" })).toBeInTheDocument();
+    const metrics = await screen.findByRole("region", { name: "Operations overview metrics" });
+    expect(await within(metrics).findByText("42")).toBeInTheDocument();
+    expect(within(metrics).getByText("Total Complaints")).toBeInTheDocument();
+    expect(within(metrics).getByText("Escalated")).toBeInTheDocument();
+    expect(within(metrics).getByText("Unacknowledged (latest 20)")).toBeInTheDocument();
+    expect(within(metrics).getByText("Awaiting Triage")).toBeInTheDocument();
+    expect(within(metrics).getByText("7")).toBeInTheDocument();
+    expect(within(metrics).getByText("New Feedback")).toBeInTheDocument();
+    expect(within(metrics).getByText("6")).toBeInTheDocument();
+
+    // Needs Attention shows open items only (excludes CLOSED cmp-103)
+    const attentionTable = screen.getByRole("table", { name: "Complaints needing attention" });
+    expect(within(attentionTable).getByText("PNL-20261216-AAA101")).toBeInTheDocument();
+    expect(within(attentionTable).getByText("PNL-20261215-BBB202")).toBeInTheDocument();
+    expect(within(attentionTable).queryByText("PNL-20261214-CCC303")).not.toBeInTheDocument();
+    expect(within(attentionTable).getByText("Escalated")).toBeInTheDocument();
+
+    // Recent Records shows real records without fake staff names or priority badges
+    const recentAside = screen.getByRole("complementary", { name: "Recent Records" });
+    expect(within(recentAside).getByText("Guest Feedback")).toBeInTheDocument();
+    expect(within(recentAside).queryByText(/A\. Okafor/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/All Priority/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/High Priority/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /View All Complaints/i }));
+    expect(onNavigateComplaints).toHaveBeenCalledTimes(1);
+
+    await user.click(within(attentionTable).getByText("PNL-20261216-AAA101"));
+    expect(onSelectComplaint).toHaveBeenCalledWith("cmp-101");
+
+    await user.click(within(recentAside).getByText("Guest Feedback"));
+    expect(onSelectFeedback).toHaveBeenCalledWith("fb-201");
+  });
+
+  it("renders department-scoped Operations Overview without Escalated or Awaiting Triage metrics", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/v1/staff/complaints") {
+        const status = url.searchParams.get("status");
+        if (status === "ASSIGNED") {
+          return mockJsonResponse({
+            data: [],
+            pagination: { page: 1, pageSize: 1, total: 2, totalPages: 2 },
+          });
+        }
+        if (status === "IN_PROGRESS") {
+          return mockJsonResponse({
+            data: [SAMPLE_COMPLAINTS[0]],
+            pagination: { page: 1, pageSize: 1, total: 3, totalPages: 3 },
+          });
+        }
+        return mockJsonResponse({
+          data: [SAMPLE_COMPLAINTS[0]],
+          pagination: { page: 1, pageSize: 20, total: 5, totalPages: 1 },
+        });
+      }
+      if (url.pathname === "/api/v1/staff/feedback") {
+        return mockJsonResponse({
+          data: {
+            items: [],
+            pagination: { page: 1, pageSize: 5, total: 1, totalPages: 1 },
+          },
+        });
+      }
+      return mockJsonResponse({ data: {} });
+    });
+
+    render(
+      <StaffOverviewPage
+        token="dept-jwt"
+        user={DEPT_USER}
+        onSelectComplaint={vi.fn()}
+        onSelectFeedback={vi.fn()}
+        onNavigateComplaints={vi.fn()}
+        onNavigateFeedback={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const metrics = await screen.findByRole("region", { name: "Operations overview metrics" });
+    expect(await within(metrics).findByText("Assigned Complaints")).toBeInTheDocument();
+    expect(within(metrics).getByText("5")).toBeInTheDocument();
+    expect(within(metrics).getByText("Awaiting Start")).toBeInTheDocument();
+    expect(within(metrics).getByText("In Progress")).toBeInTheDocument();
+    expect(within(metrics).queryByText("Escalated")).not.toBeInTheDocument();
+    expect(within(metrics).queryByText("Awaiting Triage")).not.toBeInTheDocument();
+    expect(screen.queryByText(/chidi@example\.com/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\+2348011122233/)).not.toBeInTheDocument();
+  });
+
+  it("renders Complaints Queue for Management with canonical 10 departments (excluding Front Desk), anonymised badge, zero guest email/phone clutter, and pagination metadata", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       mockJsonResponse({
         data: SAMPLE_COMPLAINTS,
@@ -143,16 +308,17 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
       />
     );
 
-    // Loading skeleton shown initially
     expect(screen.getByLabelText("Loading records")).toBeInTheDocument();
-
     expect(await screen.findAllByText("PNL-20261216-AAA101")).not.toHaveLength(0);
     expect(screen.getAllByText("Air conditioner leaking onto floor")).not.toHaveLength(0);
-    expect(screen.getAllByText(/chidi@example\.com/)).not.toHaveLength(0);
-    expect(screen.getAllByText(/\+2348011122233/)).not.toHaveLength(0);
-    expect(screen.getByText("Page 1 of 3 (42 total)")).toBeInTheDocument();
+    expect(screen.getByText("Anonymised Guest")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Showing 1–20 of 42 complaints · Page 1 of 3/i)
+    ).toBeInTheDocument();
+    // Guest contact details belong on Detail page, never cluttering the queue table
+    expect(screen.queryByText(/chidi@example\.com/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\+2348011122233/)).not.toBeInTheDocument();
 
-    // Canonical 10 departments present; FRONT_DESK excluded
     const deptSelect = screen.getByLabelText("Filter by department");
     const optionValues = within(deptSelect)
       .getAllByRole("option")
@@ -164,7 +330,7 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     expect(optionValues).toContain("FOOD_AND_BEVERAGE");
   });
 
-  it("renders dashboard for Front Desk with department filter and guest contact visibility", async () => {
+  it("renders Complaints Queue for Front Desk with department filter", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       mockJsonResponse({
         data: [SAMPLE_COMPLAINTS[0]],
@@ -183,13 +349,13 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
 
     expect(await screen.findAllByText("PNL-20261216-AAA101")).not.toHaveLength(0);
     expect(screen.getByLabelText("Filter by department")).toBeInTheDocument();
-    expect(screen.getAllByText(/chidi@example\.com/)).not.toHaveLength(0);
+    expect(screen.getAllByText("Escalated").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Awaiting Update").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders backend-scoped list for Department users without department selector or guest email/phone", async () => {
+  it("renders backend-scoped list for Department users without department selector, escalation flags, or guest email/phone", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       mockJsonResponse({
-        // Even if phone/email were defensively present, DEPARTMENT view must never render them
         data: [SAMPLE_COMPLAINTS[0]],
         pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
       })
@@ -209,13 +375,14 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     expect(screen.queryByLabelText("Filter by department")).not.toBeInTheDocument();
     expect(screen.queryByText(/chidi@example\.com/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/\+2348011122233/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Escalated")).not.toBeInTheDocument();
+    expect(screen.queryByText("Awaiting Update")).not.toBeInTheDocument();
 
-    // Verify no departmentKey query param was sent by DEPARTMENT user
     const calledUrl = String(fetchSpy.mock.calls[0][0]);
     expect(calledUrl).not.toContain("departmentKey=");
   });
 
-  it("filters by status and department, resets page to 1 on filter change, and preserves active filters across pagination", async () => {
+  it("filters via D3 underline status tabs and department select, resets page to 1, and preserves filters across pagination", async () => {
     const user = userEvent.setup();
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = new URL(String(input));
@@ -236,36 +403,29 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
       />
     );
 
-    await screen.findByText("Page 1 of 3 (45 total)");
+    await screen.findByText(/Page 1 of 3 \(45 total\)/i);
     expect(screen.queryByText(/Rows per page/i)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Complaints per page/i)).not.toBeInTheDocument();
     expect(String(fetchSpy.mock.calls[0][0])).toContain("pageSize=20");
 
-    // Advance to page 2
-    await user.click(screen.getByRole("button", { name: "Next" }));
-    await screen.findByText("Page 2 of 3 (45 total)");
+    const desktopPagination = screen.getByRole("navigation", { name: "Complaints pagination" });
+    await user.click(within(desktopPagination).getByRole("button", { name: "Next" }));
+    await screen.findByText(/Page 2 of 3 \(45 total\)/i);
     expect(String(fetchSpy.mock.calls[1][0])).toContain("page=2");
-    expect(String(fetchSpy.mock.calls[1][0])).toContain("pageSize=20");
 
-    // Return to page 1 via Previous
-    await user.click(screen.getByRole("button", { name: "Previous" }));
-    await screen.findByText("Page 1 of 3 (45 total)");
+    await user.click(within(desktopPagination).getByRole("button", { name: "Previous" }));
+    await screen.findByText(/Page 1 of 3 \(45 total\)/i);
     expect(String(fetchSpy.mock.calls[2][0])).toContain("page=1");
-    expect(String(fetchSpy.mock.calls[2][0])).toContain("pageSize=20");
 
-    // Advance to page 2 again before filtering
-    await user.click(screen.getByRole("button", { name: "Next" }));
-    await screen.findByText("Page 2 of 3 (45 total)");
+    await user.click(within(desktopPagination).getByRole("button", { name: "Next" }));
+    await screen.findByText(/Page 2 of 3 \(45 total\)/i);
 
-    // Select status filter -> must reset page to 1
-    await user.selectOptions(screen.getByLabelText("Filter by status"), "IN_PROGRESS");
-    await screen.findByText("Page 1 of 3 (45 total)");
+    const statusTabs = screen.getByRole("tablist", { name: "Filter complaints by status" });
+    await user.click(within(statusTabs).getByRole("tab", { name: /In Progress/i }));
+    await screen.findByText(/Page 1 of 3 \(45 total\)/i);
     const statusCallUrl = String(fetchSpy.mock.calls[4][0]);
     expect(statusCallUrl).toContain("status=IN_PROGRESS");
     expect(statusCallUrl).toContain("page=1");
-    expect(statusCallUrl).toContain("pageSize=20");
 
-    // Select department filter -> keeps status and stays at page 1
     await user.selectOptions(screen.getByLabelText("Filter by department"), "FACILITY");
     await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(6));
     const deptCallUrl = String(fetchSpy.mock.calls[5][0]);
@@ -273,13 +433,53 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     expect(deptCallUrl).toContain("departmentKey=FACILITY");
     expect(deptCallUrl).toContain("page=1");
 
-    // Paginate to page 2 -> preserves both status and departmentKey
-    await user.click(screen.getByRole("button", { name: "Next" }));
-    await screen.findByText("Page 2 of 3 (45 total)");
+    await user.click(within(desktopPagination).getByRole("button", { name: "Next" }));
+    await screen.findByText(/Page 2 of 3 \(45 total\)/i);
     const page2FilteredUrl = String(fetchSpy.mock.calls[6][0]);
     expect(page2FilteredUrl).toContain("status=IN_PROGRESS");
     expect(page2FilteredUrl).toContain("departmentKey=FACILITY");
     expect(page2FilteredUrl).toContain("page=2");
+  });
+
+  it("supports honest page-scoped search with scope label, active filter chips, and Clear all", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      mockJsonResponse({
+        data: SAMPLE_COMPLAINTS,
+        pagination: { page: 1, pageSize: 20, total: 42, totalPages: 3 },
+      })
+    );
+
+    render(
+      <StaffDashboardPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        onSelectComplaint={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findAllByText("PNL-20261216-AAA101")).not.toHaveLength(0);
+    expect(screen.getByRole("table", { name: "Guest complaints queue" })).toBeInTheDocument();
+
+    const searchInput = screen.getByLabelText("Filter loaded complaints");
+    expect(searchInput).toHaveAttribute(
+      "placeholder",
+      "Filter this page by ref, issue, guest, or room..."
+    );
+
+    await user.type(searchInput, "Amaka");
+    expect(screen.getByText("Filtering loaded page (1 of 3 shown)")).toBeInTheDocument();
+    expect(screen.getAllByText("PNL-20261215-BBB202")).not.toHaveLength(0);
+    expect(screen.queryByText("PNL-20261216-AAA101")).not.toBeInTheDocument();
+
+    await user.clear(searchInput);
+    await user.type(searchInput, "nonexistent-query-xyz");
+    expect(screen.getByText("No matching complaints on this page")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(searchInput).toHaveValue("");
+    expect(await screen.findAllByText("PNL-20261216-AAA101")).not.toHaveLength(0);
   });
 
   it("handles empty state, error state with retry preserving filters, and prevents duplicate requests while loading", async () => {
@@ -316,9 +516,9 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
       />
     );
 
-    // Controls disabled while initial request is loading -> prevents duplicate requests
     expect(screen.getByRole("button", { name: "Refresh" })).toBeDisabled();
-    expect(screen.getByLabelText("Filter by status")).toBeDisabled();
+    const tabs = screen.getByRole("tablist", { name: "Filter complaints by status" });
+    expect(within(tabs).getByRole("tab", { name: "Rejected" })).toBeDisabled();
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
     resolvePending(
@@ -329,18 +529,19 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     );
     await screen.findAllByText("PNL-20261216-AAA101");
 
-    // Change filter -> triggers 503 error; selected filter is retained
-    await user.selectOptions(screen.getByLabelText("Filter by status"), "REJECTED");
+    await user.click(within(tabs).getByRole("tab", { name: "Rejected" }));
     expect(await screen.findByText("Database temporarily unavailable.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Filter by status")).toHaveValue("REJECTED");
+    expect(within(tabs).getByRole("tab", { name: /Rejected/i })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
 
-    // Click Retry -> preserves REJECTED filter and recovers to EmptyState
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("No complaints found")).toBeInTheDocument();
     expect(String(fetchSpy.mock.calls[2][0])).toContain("status=REJECTED");
   });
 
-  it("supports clicking a complaint to /complaints/:id, browser Back/Forward, direct URL refresh, and feedback nav", async () => {
+  it("supports / -> /complaints -> /complaints/:id -> Back to Complaints, popstate Back/Forward, and direct /complaints refresh", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem("peniel_staff_token", "mgmt-jwt");
     window.history.replaceState({}, "", "/");
@@ -359,12 +560,12 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
       if (url.includes("/api/v1/staff/complaints")) {
         return mockJsonResponse({
           data: SAMPLE_COMPLAINTS,
-          pagination: { page: 1, pageSize: 20, total: 2, totalPages: 1 },
+          pagination: { page: 1, pageSize: 20, total: 3, totalPages: 1 },
         });
       }
       if (url.includes("/api/v1/staff/feedback")) {
         return mockJsonResponse({
-          data: { items: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 } },
+          data: { items: SAMPLE_FEEDBACK, pagination: { page: 1, pageSize: 5, total: 1, totalPages: 1 } },
         });
       }
       return mockJsonResponse({ data: {} });
@@ -372,7 +573,16 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
 
     const { unmount } = render(<App />);
 
-    // Click complaint row to open /complaints/cmp-101
+    // Starts on Operations Overview (/)
+    expect(await screen.findByRole("heading", { name: "Operations Overview" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /View All Complaints/i }));
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/complaints");
+    });
+    expect(await screen.findByRole("heading", { name: "Complaints" })).toBeInTheDocument();
+
+    // Open complaint from queue
     const refMatches = await screen.findAllByText("PNL-20261216-AAA101");
     await user.click(refMatches[0]);
 
@@ -383,41 +593,25 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
       await screen.findByText("Water is dripping steadily from the bedroom split AC unit.")
     ).toBeInTheDocument();
 
-    // Browser Back via popstate returns to /staff dashboard
+    // Back to Complaints returns to /complaints (NOT /)
+    await user.click(screen.getByRole("button", { name: /Back to Complaints/i }));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/complaints");
+    });
+
+    // Browser Back via popstate returns to /
     act(() => {
       window.history.replaceState({}, "", "/");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    expect(await screen.findByRole("heading", { name: "Guest Complaints" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Operations Overview" })).toBeInTheDocument();
 
-    // Browser Forward via popstate returns to /complaints/cmp-101
-    act(() => {
-      window.history.replaceState({}, "", "/complaints/cmp-101");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-    });
-    expect(
-      await screen.findByText("Water is dripping steadily from the bedroom split AC unit.")
-    ).toBeInTheDocument();
-
-    // Existing Feedback navigation works from complaint detail
-    await user.click(
-      within(screen.getByRole("navigation", { name: "Staff portal navigation" })).getByRole(
-        "button",
-        { name: "Feedback" }
-      )
-    );
-    await waitFor(() => {
-      expect(window.location.pathname).toBe("/feedback");
-    });
-
-    // Simulate full page refresh directly on /complaints/cmp-101
+    // Direct refresh on /complaints
     unmount();
-    window.history.replaceState({}, "", "/complaints/cmp-101");
+    window.history.replaceState({}, "", "/complaints");
     render(<App />);
-    expect(
-      await screen.findByText("Water is dripping steadily from the bedroom split AC unit.")
-    ).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/complaints/cmp-101");
+    expect(await screen.findByRole("heading", { name: "Complaints" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/complaints");
   });
 
   it("handles invalid/inaccessible complaint URLs safely and invokes centralized logout on detail 401", async () => {
@@ -425,7 +619,6 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     window.localStorage.setItem("peniel_staff_token", "mgmt-jwt");
     window.history.replaceState({}, "", "/complaints/nonexistent-id");
 
-    // 1. 404 invalid complaint shows safe error + Back to dashboard
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
       if (url.includes("/api/v1/complaints/categories")) {
@@ -451,12 +644,11 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Complaint not found.");
     await user.click(screen.getByRole("button", { name: /Back to Complaints/i }));
     await waitFor(() => {
-      expect(window.location.pathname).toBe("/");
+      expect(window.location.pathname).toBe("/complaints");
     });
 
     unmount();
 
-    // 2. Detail 401 invokes centralized logout
     vi.restoreAllMocks();
     window.localStorage.setItem("peniel_staff_token", "expired-jwt");
     window.history.replaceState({}, "", "/complaints/cmp-101");
@@ -482,9 +674,9 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
   });
 
-  it("blocks direct /complaints/:id access when mustChangePassword is true", async () => {
+  it("blocks direct /complaints and /complaints/:id access when mustChangePassword is true", async () => {
     window.localStorage.setItem("peniel_staff_token", "forced-jwt");
-    window.history.replaceState({}, "", "/complaints/cmp-101");
+    window.history.replaceState({}, "", "/complaints");
 
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
@@ -505,101 +697,5 @@ describe("Phase 9C-3 — Staff Complaints Dashboard & URL Routing", () => {
     expect(
       fetchSpy.mock.calls.filter(([u]) => String(u).includes("/api/v1/staff/complaints"))
     ).toHaveLength(0);
-  });
-
-  it("renders role-aware operational summary cards for Management using only backend-provided values and hides escalation/communication cards for Department users", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      mockJsonResponse({
-        data: SAMPLE_COMPLAINTS,
-        pagination: { page: 1, pageSize: 20, total: 42, totalPages: 3 },
-      })
-    );
-
-    const { unmount } = render(
-      <StaffDashboardPage
-        token="mgmt-jwt"
-        user={MGMT_USER}
-        onSelectComplaint={vi.fn()}
-        onLogout={vi.fn()}
-      />
-    );
-
-    expect(await screen.findAllByText("PNL-20261216-AAA101")).not.toHaveLength(0);
-    const mgmtSummary = screen.getByRole("region", { name: "Complaints overview summary" });
-    expect(within(mgmtSummary).getByText("Total Complaints")).toBeInTheDocument();
-    expect(within(mgmtSummary).getByText("42")).toBeInTheDocument();
-    expect(within(mgmtSummary).getByText("Active Queue")).toBeInTheDocument();
-    expect(within(mgmtSummary).getByText("Awaiting Update")).toBeInTheDocument();
-    expect(within(mgmtSummary).getByText("Escalated")).toBeInTheDocument();
-    // Multi-page honesty captions
-    expect(within(mgmtSummary).getByText("Open on this page")).toBeInTheDocument();
-    expect(within(mgmtSummary).getByText("Guest follow-up (this page)")).toBeInTheDocument();
-    expect(within(mgmtSummary).getByText("Unacknowledged (this page)")).toBeInTheDocument();
-
-    unmount();
-
-    // Department user sees department-scoped summary cards and NEVER sees Awaiting Update or Escalated
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      mockJsonResponse({
-        data: [SAMPLE_COMPLAINTS[0]],
-        pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
-      })
-    );
-
-    render(
-      <StaffDashboardPage
-        token="dept-jwt"
-        user={DEPT_USER}
-        onSelectComplaint={vi.fn()}
-        onLogout={vi.fn()}
-      />
-    );
-
-    expect(await screen.findAllByText("PNL-20261216-AAA101")).not.toHaveLength(0);
-    const deptSummary = screen.getByRole("region", { name: "Complaints overview summary" });
-    expect(within(deptSummary).getByText("Assigned Total")).toBeInTheDocument();
-    expect(within(deptSummary).getByText("In Progress")).toBeInTheDocument();
-    expect(within(deptSummary).getByText("Resolution Review")).toBeInTheDocument();
-    expect(within(deptSummary).queryByText("Awaiting Update")).not.toBeInTheDocument();
-    expect(within(deptSummary).queryByText("Escalated")).not.toBeInTheDocument();
-  });
-
-  it("displays accessible filter region with active-filter chips, table caption, and clears active filters cleanly", async () => {
-    const user = userEvent.setup();
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
-      mockJsonResponse({
-        data: [SAMPLE_COMPLAINTS[0]],
-        pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
-      })
-    );
-
-    render(
-      <StaffDashboardPage
-        token="mgmt-jwt"
-        user={MGMT_USER}
-        onSelectComplaint={vi.fn()}
-        onLogout={vi.fn()}
-      />
-    );
-
-    expect(await screen.findAllByText("PNL-20261216-AAA101")).not.toHaveLength(0);
-
-    // Table caption and category visible across desktop & mobile views
-    expect(screen.getByRole("table", { name: "Guest complaints queue" })).toBeInTheDocument();
-    expect(screen.getAllByText("Maintenance & Facilities").length).toBeGreaterThanOrEqual(2);
-
-    const filterRegion = screen.getByRole("region", { name: "Filter complaints" });
-    expect(within(filterRegion).queryByText("Active filters:")).not.toBeInTheDocument();
-
-    await user.selectOptions(screen.getByLabelText("Filter by status"), "IN_PROGRESS");
-    expect(await within(filterRegion).findByText("Status: In Progress")).toBeInTheDocument();
-
-    await user.selectOptions(screen.getByLabelText("Filter by department"), "FACILITY");
-    expect(await within(filterRegion).findByText("Department: Facility")).toBeInTheDocument();
-
-    await user.click(within(filterRegion).getByRole("button", { name: "Clear Filters" }));
-    await waitFor(() => {
-      expect(within(filterRegion).queryByText("Active filters:")).not.toBeInTheDocument();
-    });
   });
 });

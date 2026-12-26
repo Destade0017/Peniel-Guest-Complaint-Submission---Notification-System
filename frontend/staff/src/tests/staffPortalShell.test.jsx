@@ -289,7 +289,7 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     expect(window.location.pathname).toBe("/settings");
   });
 
-  it("switches active navigation state cleanly between Complaints and Feedback in App", async () => {
+  it("switches active navigation state cleanly between Dashboard, Complaints, and Feedback in App", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem("peniel_staff_token", "valid-jwt");
     window.history.replaceState({}, "", "/");
@@ -298,13 +298,29 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     render(<App />);
 
     const nav = await screen.findByRole("navigation", { name: "Staff portal navigation" });
+    const dashboardBtn = within(nav).getByRole("button", { name: "Dashboard" });
     const complaintsBtn = within(nav).getByRole("button", { name: "Complaints" });
     const feedbackBtn = within(nav).getByRole("button", { name: "Feedback" });
 
-    expect(complaintsBtn).toHaveAttribute("aria-current", "page");
+    expect(dashboardBtn).toHaveAttribute("aria-current", "page");
+    expect(complaintsBtn).not.toHaveAttribute("aria-current");
     expect(feedbackBtn).not.toHaveAttribute("aria-current");
 
-    await user.click(feedbackBtn);
+    await user.click(complaintsBtn);
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/complaints");
+    });
+    const complaintsNav = screen.getByRole("navigation", { name: "Staff portal navigation" });
+    expect(within(complaintsNav).getByRole("button", { name: "Complaints" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(within(complaintsNav).getByRole("button", { name: "Dashboard" })).not.toHaveAttribute(
+      "aria-current"
+    );
+
+    await user.click(within(complaintsNav).getByRole("button", { name: "Feedback" }));
 
     await waitFor(() => {
       expect(window.location.pathname).toBe("/feedback");
@@ -317,16 +333,22 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     expect(within(feedbackNav).getByRole("button", { name: "Complaints" })).not.toHaveAttribute(
       "aria-current"
     );
+    expect(within(feedbackNav).getByRole("button", { name: "Dashboard" })).not.toHaveAttribute(
+      "aria-current"
+    );
 
-    await user.click(within(feedbackNav).getByRole("button", { name: "Complaints" }));
+    await user.click(within(feedbackNav).getByRole("button", { name: "Dashboard" }));
 
     await waitFor(() => {
       expect(window.location.pathname).toBe("/");
     });
-    const complaintsNav = screen.getByRole("navigation", { name: "Staff portal navigation" });
-    expect(within(complaintsNav).getByRole("button", { name: "Complaints" })).toHaveAttribute(
+    const returnedNav = screen.getByRole("navigation", { name: "Staff portal navigation" });
+    expect(within(returnedNav).getByRole("button", { name: "Dashboard" })).toHaveAttribute(
       "aria-current",
       "page"
+    );
+    expect(within(returnedNav).getByRole("button", { name: "Complaints" })).not.toHaveAttribute(
+      "aria-current"
     );
   });
 
@@ -543,7 +565,8 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     const bottomNav = screen.getByRole("navigation", { name: "Mobile bottom navigation" });
     expect(within(bottomNav).getAllByRole("button")).toHaveLength(5);
     expect(within(bottomNav).getByRole("button", { name: "Home" })).toBeInTheDocument();
-    expect(within(bottomNav).getByRole("button", { name: "Cases" })).toBeInTheDocument();
+    expect(within(bottomNav).getByRole("button", { name: "Home" })).not.toHaveAttribute("aria-current");
+    expect(within(bottomNav).getByRole("button", { name: "Cases" })).toHaveAttribute("aria-current", "page");
     expect(within(bottomNav).getByRole("button", { name: "Feedback" })).toBeInTheDocument();
     expect(within(bottomNav).getByRole("button", { name: "Alerts" })).toBeInTheDocument();
     expect(within(bottomNav).getByRole("button", { name: "More" })).toBeInTheDocument();
