@@ -61,6 +61,13 @@ function formatSuiteLabel(roomNumber, block) {
   return parts.join(" · ");
 }
 
+function formatShortDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 function formatShortTimestamp(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -259,7 +266,7 @@ export function StaffOverviewPage({
         {
           label: "Escalated",
           value: escalatedOnPageCount,
-          caption: isMultiPage ? "Unacknowledged (latest 20)" : "Unacknowledged escalations",
+          caption: isMultiPage ? "Unacknowledged (latest 20)" : "Unacknowledged",
           valueClass:
             escalatedOnPageCount > 0
               ? "text-[var(--semantic-error-solid)]"
@@ -462,7 +469,7 @@ export function StaffOverviewPage({
 
       {/* Lower 2-Column Workspace: Needs Attention + Recent Records (D2) */}
       {!error && (
-        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
           {/* Left: Needs Attention */}
           <div className="overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3.5 sm:px-5">
@@ -508,20 +515,20 @@ export function StaffOverviewPage({
               <>
                 {/* Desktop & Tablet compact table */}
                 <div className="hidden md:block">
-                  <table className="w-full border-collapse text-left">
+                  <table className="w-full table-fixed border-collapse text-left">
                     <caption className="sr-only">Complaints needing attention</caption>
                     <thead>
                       <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
-                        <th scope="col" className="px-4 py-2.5 sm:px-5 whitespace-nowrap">
+                        <th scope="col" className="w-[27%] px-4 py-2.5 lg:px-5 whitespace-nowrap">
                           Ref / Suite
                         </th>
-                        <th scope="col" className="px-3 py-2.5">
+                        <th scope="col" className="w-[37%] px-2.5 py-2.5">
                           Summary / Dept
                         </th>
-                        <th scope="col" className="px-3 py-2.5 whitespace-nowrap">
+                        <th scope="col" className="w-[22%] px-2.5 py-2.5 whitespace-nowrap">
                           Status
                         </th>
-                        <th scope="col" className="px-4 py-2.5 sm:px-5 text-right whitespace-nowrap">
+                        <th scope="col" className="w-[14%] px-4 py-2.5 lg:px-5 text-right whitespace-nowrap">
                           Updated
                         </th>
                       </tr>
@@ -546,17 +553,15 @@ export function StaffOverviewPage({
                             }}
                             className="cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--staff-navy)]"
                           >
-                            <td className="px-4 py-3.5 sm:px-5 align-top whitespace-nowrap">
-                              <p className="font-mono text-[12.5px] font-semibold text-[var(--text-primary)]">
+                            <td className="px-4 py-3.5 lg:px-5 align-top min-w-0">
+                              <p className="truncate font-mono text-[12.5px] font-semibold text-[var(--text-primary)]">
                                 {c.reference}
                               </p>
-                              <p className="mt-0.5 max-w-[170px] truncate text-[12px] text-[var(--text-tertiary)]">
-                                {[suiteText, c.anonymisedAt ? "Anonymised Guest" : c.guestName]
-                                  .filter(Boolean)
-                                  .join(" · ")}
+                              <p className="mt-0.5 truncate text-[12px] text-[var(--text-tertiary)]">
+                                {suiteText || (c.anonymisedAt ? "Anonymised Guest" : c.guestName || "—")}
                               </p>
                             </td>
-                            <td className="px-3 py-3.5 align-top min-w-0 max-w-[260px]">
+                            <td className="px-2.5 py-3.5 align-top min-w-0">
                               <p className="truncate font-medium text-[var(--text-primary)]">
                                 {c.subject}
                               </p>
@@ -564,7 +569,7 @@ export function StaffOverviewPage({
                                 {formatDepartmentLabel(c.departmentKey)}
                               </p>
                             </td>
-                            <td className="px-3 py-3.5 align-top whitespace-nowrap">
+                            <td className="px-2.5 py-3.5 align-top whitespace-nowrap">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 {escalated ? (
                                   <Badge tone="error">Escalated</Badge>
@@ -573,8 +578,11 @@ export function StaffOverviewPage({
                                 )}
                               </div>
                             </td>
-                            <td className="px-4 py-3.5 sm:px-5 align-top text-right whitespace-nowrap text-[12px] text-[var(--text-tertiary)] tabular-nums">
-                              {formatShortTimestamp(c.updatedAt || c.createdAt)}
+                            <td
+                              className="px-4 py-3.5 lg:px-5 align-top text-right whitespace-nowrap text-[12px] text-[var(--text-tertiary)] tabular-nums"
+                              title={formatShortTimestamp(c.updatedAt || c.createdAt)}
+                            >
+                              {formatShortDate(c.updatedAt || c.createdAt)}
                             </td>
                           </tr>
                         );

@@ -518,23 +518,23 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
         <>
           {/* Desktop & Tablet Flat Queue Table (D3) */}
           <div className="hidden overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] md:block">
-            <table className="w-full border-collapse text-left">
+            <table className="w-full table-fixed border-collapse text-left">
               <caption className="sr-only">Guest complaints queue</caption>
               <thead>
                 <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
-                  <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  <th scope="col" className="w-[31%] px-3 py-3 lg:px-3.5 xl:w-[36%] xl:px-4 whitespace-nowrap">
                     Reference &amp; Issue
                   </th>
-                  <th scope="col" className="px-3 py-3 whitespace-nowrap">
+                  <th scope="col" className="w-[18%] px-2 py-3 lg:px-2.5 xl:w-[19%] xl:px-3 whitespace-nowrap">
                     Guest &amp; Suite
                   </th>
-                  <th scope="col" className="px-3 py-3 whitespace-nowrap">
+                  <th scope="col" className="w-[16%] px-2 py-3 lg:px-2.5 xl:w-[15%] xl:px-3 whitespace-nowrap">
                     Department
                   </th>
-                  <th scope="col" className="px-3 py-3 whitespace-nowrap">
+                  <th scope="col" className="w-[24%] px-2 py-3 lg:px-2.5 xl:w-[20%] xl:px-3 whitespace-nowrap">
                     Status
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right whitespace-nowrap">
+                  <th scope="col" className="w-[11%] px-3 py-3 lg:px-3.5 xl:w-[10%] xl:px-4 text-right whitespace-nowrap">
                     Updated
                   </th>
                 </tr>
@@ -567,9 +567,9 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                       }}
                       className="group cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--staff-navy)]"
                     >
-                      <td className="max-w-[260px] px-4 py-3.5 align-top">
+                      <td className="px-3 py-3.5 lg:px-3.5 xl:px-4 align-top min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono text-[12.5px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                          <span className="font-mono text-[12px] xl:text-[12.5px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
                             {c.reference}
                           </span>
                           {isEscalated && (
@@ -588,11 +588,11 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                         </p>
                       </td>
 
-                      <td className="max-w-[165px] px-3 py-3.5 align-top">
+                      <td className="px-2 py-3.5 lg:px-2.5 xl:px-3 align-top min-w-0">
                         {c.anonymisedAt ? (
-                          <span className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-muted-surface)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
+                          <span className="inline-flex max-w-full items-center gap-1 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-muted-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
                             <LockIcon />
-                            <span>Anonymised Guest</span>
+                            <span className="truncate">Anonymised Guest</span>
                           </span>
                         ) : (
                           <p className="truncate font-medium text-[var(--text-primary)]">
@@ -607,17 +607,17 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                       </td>
 
                       <td
-                        className="px-3 py-3.5 align-top whitespace-nowrap text-[12.5px] text-[var(--text-secondary)]"
+                        className="px-2 py-3.5 lg:px-2.5 xl:px-3 align-top truncate text-[12.5px] text-[var(--text-secondary)]"
                         title={fullDeptLabel}
                       >
                         {compactDeptLabel}
                       </td>
 
-                      <td className="px-3 py-3.5 align-top whitespace-nowrap">
+                      <td className="px-2 py-3.5 lg:px-2.5 xl:px-3 align-top whitespace-nowrap">
                         <StatusBadge status={c.status} />
                       </td>
 
-                      <td className="px-4 py-3.5 align-top text-right whitespace-nowrap text-[12px] text-[var(--text-tertiary)] tabular-nums">
+                      <td className="px-3 py-3.5 lg:px-3.5 xl:px-4 align-top text-right whitespace-nowrap text-[12px] text-[var(--text-tertiary)] tabular-nums">
                         <span className="inline-flex items-center justify-end gap-1">
                           <span>{formatDate(c.updatedAt || c.createdAt)}</span>
                           <svg
