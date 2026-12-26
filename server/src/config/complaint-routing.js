@@ -189,7 +189,8 @@ export const LEGACY_CATEGORY_LABELS = Object.freeze({
 export const CATEGORY_KEYS = Object.freeze(CATEGORIES.map((c) => c.key));
 
 /**
- * Validate at startup that every canonical department has valid email addresses,
+ * Validate at startup that every canonical department has a valid primary email address,
+ * every supplied non-empty department head email is valid (head email is optional CC),
  * every non-null category suggestion maps to an existing canonical department,
  * and at least one valid management recipient is configured.
  */
@@ -202,8 +203,16 @@ export function validateRoutingConfiguration(
     if (!emailValidator.safeParse(dept.email).success) {
       throw new Error(`Invalid department email for ${key}`);
     }
-    if (!emailValidator.safeParse(dept.headEmail).success) {
-      throw new Error(`Invalid department head email for ${key}`);
+    if (dept.headEmail !== undefined && dept.headEmail !== null) {
+      if (typeof dept.headEmail !== "string") {
+        throw new Error(`Invalid department head email for ${key}`);
+      }
+      if (
+        dept.headEmail.trim().length > 0 &&
+        !emailValidator.safeParse(dept.headEmail).success
+      ) {
+        throw new Error(`Invalid department head email for ${key}`);
+      }
     }
   }
 
