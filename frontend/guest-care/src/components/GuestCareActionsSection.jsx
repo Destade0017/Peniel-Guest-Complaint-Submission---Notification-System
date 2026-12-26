@@ -8,36 +8,62 @@ export function GuestCareActionsSection({ links }) {
       className="scroll-mt-20 border-t border-[var(--border-hairline)] py-14 sm:py-20 lg:py-22"
     >
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        <div className="border-b border-[var(--border-hairline)] pb-6">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-brass-ink)] tabular-nums">
-            01 · Guest Care Services
+        <div className="flex flex-col gap-3 border-b border-[var(--border-hairline)] pb-6 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-brass-ink)] tabular-nums">
+              01 · Guest Care Services
+            </p>
+            <h2
+              id="care-actions-heading"
+              className="font-editorial mt-2.5 text-[1.75rem] leading-[1.14] font-normal tracking-[-0.02em] text-[var(--text-primary)] sm:text-[2.25rem] lg:text-[2.5rem]"
+            >
+              How Can We Assist You?
+            </h2>
+          </div>
+          <p className="max-w-[38ch] text-[14.5px] leading-[1.55] text-[var(--text-secondary)]">
+            Select a direct Guest Care service for your stay.
           </p>
-          <h2
-            id="care-actions-heading"
-            className="font-editorial mt-2.5 text-[1.75rem] leading-[1.14] font-normal tracking-[-0.02em] text-[var(--text-primary)] sm:text-[2.25rem] lg:text-[2.5rem]"
-          >
-            How Can We Assist You?
-          </h2>
         </div>
 
-        <div className="mt-8 grid grid-cols-1 gap-6 lg:mt-10 lg:grid-cols-12 lg:gap-8">
-          {/* Dominant Primary Action */}
-          <article className="flex flex-col justify-between rounded-[12px] border border-[var(--border-strong)] border-l-[3px] border-l-[var(--brand-pine)] bg-[var(--bg-elevated)] p-6 sm:p-8 lg:col-span-7 lg:p-10">
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:mt-10 lg:grid-cols-12 lg:gap-7">
+          {/* Dominant Primary Action — Deep Peniel Pine Signature Panel */}
+          <article className="pine-surface flex flex-col justify-between rounded-[16px] border border-[var(--brand-pine-active)] bg-[var(--brand-pine)] p-6 text-[var(--bg-guest-canvas)] shadow-[var(--shadow-md)] sm:p-8 lg:col-span-7 lg:p-10">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-brass-ink)]">
-                Primary Action · Report a Concern
-              </p>
-              <h3 className="font-editorial mt-3 text-[1.5rem] leading-[1.2] font-medium tracking-[-0.015em] text-[var(--text-primary)] sm:text-[1.75rem]">
+              <div className="flex items-center gap-3.5">
+                <span
+                  aria-hidden="true"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-white/15 bg-white/10 text-[var(--brand-brass-border)]"
+                >
+                  <svg
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.5}
+                    className="h-5 w-5"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M4.5 5.25A1.75 1.75 0 0 1 6.25 3.5h7.5a1.75 1.75 0 0 1 1.75 1.75v6.5a1.75 1.75 0 0 1-1.75 1.75H9.25l-3.5 2.75V13.5H6.25A1.75 1.75 0 0 1 4.5 11.75v-6.5Z"
+                    />
+                    <path strokeLinecap="round" d="M7.75 7.5h4.5M7.75 10h2.75" />
+                  </svg>
+                </span>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-brass-border)]">
+                  Primary Action · Report a Concern
+                </p>
+              </div>
+
+              <h3 className="font-editorial mt-5 text-[1.625rem] leading-[1.16] font-normal tracking-[-0.02em] text-[var(--text-on-brand)] sm:text-[1.875rem] lg:text-[2.125rem]">
                 Submit a Complaint
               </h3>
-              <p className="mt-3.5 max-w-[54ch] text-[15px] leading-[1.65] text-[var(--text-secondary)]">
-                Let us know about a maintenance issue, housekeeping matter, billing question, or
-                any part of your stay that requires attention. Your complaint is recorded securely
-                for Management review and confirmed by email.
+              <p className="mt-3.5 max-w-[50ch] text-[15px] leading-[1.65] text-[var(--bg-guest-canvas)]/86 sm:text-[15.5px]">
+                Report a maintenance, housekeeping, billing, or in-stay concern. Every submission
+                is recorded securely for Management review and confirmed by email.
               </p>
 
-              <p className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-[var(--border-hairline)] pt-5 text-[13px] text-[var(--text-tertiary)]">
-                <span>Unique reference number</span>
+              <p className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-white/15 pt-5 text-[13px] text-[var(--bg-guest-canvas)]/82">
+                <span>Unique reference</span>
                 <span aria-hidden="true">·</span>
                 <span>Confirmation email</span>
                 <span aria-hidden="true">·</span>
@@ -48,7 +74,7 @@ export function GuestCareActionsSection({ links }) {
             <div className="mt-8">
               <a
                 href={links.submitComplaintUrl}
-                className="group inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-[10px] bg-[var(--brand-pine)] px-6 py-3 text-[15px] font-medium text-[var(--text-on-brand)] transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:bg-[var(--brand-pine-hover)] active:scale-[0.985] sm:w-auto"
+                className="group inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-[10px] bg-[var(--bg-guest-canvas)] px-6 py-3 text-[15px] font-semibold text-[var(--brand-pine)] shadow-[var(--shadow-xs)] transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:bg-white active:scale-[0.985] sm:w-auto"
               >
                 <span>Submit a Complaint</span>
                 <ArrowIcon />
@@ -56,25 +82,45 @@ export function GuestCareActionsSection({ links }) {
             </div>
           </article>
 
-          {/* Secondary Companion Pathways */}
+          {/* Differentiated Secondary Pathways */}
           <div className="flex flex-col gap-6 md:grid md:grid-cols-2 lg:col-span-5 lg:flex lg:flex-col">
-            <article className="flex flex-1 flex-col justify-between rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-6 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] sm:p-7">
+            {/* Track — Crisp Elevated Surface + Pine-Tint Architectural Control */}
+            <article className="flex flex-1 flex-col justify-between rounded-[16px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-6 shadow-[var(--shadow-xs)] transition-[border-color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)] sm:p-7">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-tertiary)] tabular-nums">
-                  02 · Status &amp; Updates
-                </p>
-                <h3 className="font-editorial mt-2.5 text-[1.25rem] leading-[1.25] font-medium tracking-[-0.01em] text-[var(--text-primary)] sm:text-[1.375rem]">
+                <div className="flex items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)] text-[var(--brand-pine)]"
+                  >
+                    <svg
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.5}
+                      className="h-[18px] w-[18px]"
+                    >
+                      <circle cx="9" cy="9" r="5.25" />
+                      <path strokeLinecap="round" d="M13 13l3.25 3.25" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 9.25 8.3 10.75 11.4 7.4" />
+                    </svg>
+                  </span>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-tertiary)] tabular-nums">
+                    02 · Status &amp; Updates
+                  </p>
+                </div>
+
+                <h3 className="font-editorial mt-4 text-[1.25rem] leading-[1.25] font-medium tracking-[-0.01em] text-[var(--text-primary)] sm:text-[1.375rem]">
                   Track an Existing Complaint
                 </h3>
                 <p className="mt-2.5 text-[14px] leading-[1.62] text-[var(--text-secondary)]">
-                  View the current status of a complaint and any updates shared with you using your
-                  personal tracking link or your reference number and email address.
+                  Check current progress and shared updates using your personal tracking link or
+                  reference number and email.
                 </p>
               </div>
-              <div className="mt-5">
+              <div className="mt-6">
                 <a
                   href={links.trackComplaintUrl}
-                  className="group inline-flex min-h-11 items-center gap-1.5 py-2 text-[14px] font-medium text-[var(--brand-pine)] underline decoration-[var(--brand-pine-border)] underline-offset-4 transition-colors duration-[var(--duration-fast)] hover:decoration-[var(--brand-pine)]"
+                  className="group inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)]/60 px-4 py-2.5 text-[14px] font-medium text-[var(--brand-pine)] transition-[border-color,background-color] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-tint)]"
                 >
                   <span>Track Complaint Status</span>
                   <ArrowIcon />
@@ -82,24 +128,45 @@ export function GuestCareActionsSection({ links }) {
               </div>
             </article>
 
-            <article className="flex flex-1 flex-col justify-between rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-6 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] sm:p-7">
+            {/* Feedback — Warm Architectural Stone + Heritage Brass Editorial Accent */}
+            <article className="flex flex-1 flex-col justify-between rounded-[16px] border border-[var(--brand-brass-border)]/80 bg-[var(--bg-subtle)] p-6 transition-[border-color,background-color] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:border-[var(--brand-brass)]/70 sm:p-7">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-tertiary)] tabular-nums">
-                  03 · Compliments &amp; Suggestions
-                </p>
-                <h3 className="font-editorial mt-2.5 text-[1.25rem] leading-[1.25] font-medium tracking-[-0.01em] text-[var(--text-primary)] sm:text-[1.375rem]">
+                <div className="flex items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] border border-[var(--brand-brass-border)] bg-[var(--brand-brass-tint)] text-[var(--brand-brass-ink)]"
+                  >
+                    <svg
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.5}
+                      className="h-[18px] w-[18px]"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M10 3.25l1.82 3.85 4.18.55-3.05 2.9.76 4.2L10 12.75l-3.71 2 .76-4.2-3.05-2.9 4.18-.55L10 3.25Z"
+                      />
+                    </svg>
+                  </span>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-brass-ink)] tabular-nums">
+                    03 · Compliments &amp; Suggestions
+                  </p>
+                </div>
+
+                <h3 className="font-editorial mt-4 text-[1.25rem] leading-[1.25] font-medium tracking-[-0.01em] text-[var(--text-primary)] sm:text-[1.375rem]">
                   Share Guest Feedback
                 </h3>
                 <p className="mt-2.5 text-[14px] leading-[1.62] text-[var(--text-secondary)]">
-                  Send a compliment, share a suggestion, or leave a note about your stay. Feedback
-                  is recorded for Management review and may be submitted with your details or
-                  anonymously.
+                  Leave a compliment, suggestion, or reflection on your stay&mdash;recorded for
+                  Management review, with your details or anonymously.
                 </p>
               </div>
               <div className="mt-5">
                 <a
                   href={links.shareFeedbackUrl}
-                  className="group inline-flex min-h-11 items-center gap-1.5 py-2 text-[14px] font-medium text-[var(--brand-pine)] underline decoration-[var(--brand-pine-border)] underline-offset-4 transition-colors duration-[var(--duration-fast)] hover:decoration-[var(--brand-pine)]"
+                  className="group inline-flex min-h-11 items-center gap-2 py-2 text-[14px] font-semibold text-[var(--brand-pine)] underline decoration-[var(--brand-brass)] decoration-[1.5px] underline-offset-4 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:decoration-[var(--brand-pine)]"
                 >
                   <span>Share Feedback</span>
                   <ArrowIcon />
@@ -112,4 +179,3 @@ export function GuestCareActionsSection({ links }) {
     </section>
   );
 }
-

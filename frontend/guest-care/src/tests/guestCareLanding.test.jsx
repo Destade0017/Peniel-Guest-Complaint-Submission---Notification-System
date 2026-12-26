@@ -20,13 +20,23 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     const banner = screen.getByRole("banner");
     expect(within(banner).getByRole("link", { name: /Submit a Complaint/i })).toBeInTheDocument();
 
-    // 2. Editorial Hero + Monograph panel stages
+    // 2. Cinematic Hero with locally hosted media and illustrative notice
+    const heroSection = document.getElementById("hero");
+    expect(heroSection).not.toBeNull();
     expect(
       screen.getByRole("heading", { level: 1, name: "Every stay deserves quiet attention." })
     ).toBeInTheDocument();
-    expect(screen.getByText("Logged on Submission")).toBeInTheDocument();
-    expect(screen.getByText("Reviewed & Assigned")).toBeInTheDocument();
-    expect(screen.getByText("Status Visibility")).toBeInTheDocument();
+    expect(
+      within(heroSection).getByRole("link", { name: "Submit a Complaint" })
+    ).toHaveAttribute("href", "https://guest.penielapartments.com/");
+    expect(
+      within(heroSection).getByRole("link", { name: "Track a Complaint" })
+    ).toHaveAttribute("href", "https://guest.penielapartments.com/track");
+    expect(
+      within(heroSection).getByText(
+        /Illustrative hospitality imagery · Not a photograph of Peniel Serviced Apartments/i
+      )
+    ).toBeInTheDocument();
 
     // 3. Guest Care Actions
     expect(screen.getByRole("heading", { level: 2, name: "How Can We Assist You?" })).toBeInTheDocument();
@@ -190,5 +200,58 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
       expect(link.className).not.toContain("md:min-h-9");
       expect(link.className).not.toContain("sm:min-h-8");
     }
+  });
+
+  it("renders the local WebP hero with JPEG fallback, eager loading, honest stock disclaimer, and differentiated Guest Care Actions", () => {
+    render(<GuestCareApp links={PROD_LINKS} />);
+
+    const heroSection = document.getElementById("hero");
+    const picture = heroSection.querySelector("picture");
+    expect(picture).not.toBeNull();
+
+    const webpSource = picture.querySelector('source[type="image/webp"]');
+    expect(webpSource).not.toBeNull();
+    const webpSrc = webpSource.getAttribute("srcset") || "";
+    expect(webpSrc).not.toMatch(/^https?:\/\//i);
+    expect(webpSrc).toMatch(/\.webp(\?.*)?$|data:image\/webp/i);
+
+    const img = picture.querySelector("img");
+    expect(img).not.toBeNull();
+    const imgSrc = img.getAttribute("src") || "";
+    expect(imgSrc).not.toMatch(/^https?:\/\//i);
+    expect(imgSrc).toMatch(/\.jpe?g(\?.*)?$|data:image\/jpeg/i);
+    expect(img).toHaveAttribute("loading", "eager");
+    expect(img.getAttribute("alt")).toBeTruthy();
+    expect(img.getAttribute("alt")).not.toMatch(/peniel/i);
+
+    expect(
+      within(heroSection).getByText(/Not a photograph of Peniel Serviced Apartments/i)
+    ).toBeInTheDocument();
+
+    // Guest Care Actions hierarchy and touch targets
+    const actionsSection = document.getElementById("care-actions");
+    const primaryCard = within(actionsSection)
+      .getByRole("heading", { level: 3, name: "Submit a Complaint" })
+      .closest("article");
+    const trackCard = within(actionsSection)
+      .getByRole("heading", { level: 3, name: "Track an Existing Complaint" })
+      .closest("article");
+    const feedbackCard = within(actionsSection)
+      .getByRole("heading", { level: 3, name: "Share Guest Feedback" })
+      .closest("article");
+
+    expect(primaryCard.className).toContain("bg-[var(--brand-pine)]");
+    expect(trackCard.className).toContain("bg-[var(--bg-elevated)]");
+    expect(feedbackCard.className).toContain("bg-[var(--bg-subtle)]");
+
+    expect(within(primaryCard).getByRole("link", { name: "Submit a Complaint" }).className).toContain(
+      "min-h-12"
+    );
+    expect(within(trackCard).getByRole("link", { name: "Track Complaint Status" }).className).toContain(
+      "min-h-11"
+    );
+    expect(within(feedbackCard).getByRole("link", { name: "Share Feedback" }).className).toContain(
+      "min-h-11"
+    );
   });
 });
