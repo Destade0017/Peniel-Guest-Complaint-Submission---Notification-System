@@ -48,9 +48,6 @@ export function AssistanceSection({ links }) {
               className="lounge-evening-vignette pointer-events-none absolute inset-0"
             />
           </div>
-          <figcaption className="mt-3 text-[11.5px] leading-snug text-[var(--bg-guest-canvas)]/78">
-            Illustrative hospitality imagery · Not a photograph of Peniel Serviced Apartments
-          </figcaption>
         </figure>
 
         <div className="lg:col-span-6">

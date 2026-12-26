@@ -25,12 +25,6 @@ export function HospitalityStorySection() {
               />
             </picture>
           </div>
-          <figcaption className="mt-3 flex items-center gap-2 text-[11.5px] leading-snug text-[var(--text-tertiary)]">
-            <span aria-hidden="true" className="h-px w-4 shrink-0 bg-[var(--brand-brass)]" />
-            <span>
-              Illustrative hospitality imagery · Not a photograph of Peniel Serviced Apartments
-            </span>
-          </figcaption>
         </figure>
 
         <div className="lg:col-span-5">

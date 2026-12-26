@@ -20,7 +20,7 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     const banner = screen.getByRole("banner");
     expect(within(banner).getByRole("link", { name: /Submit a Complaint/i })).toBeInTheDocument();
 
-    // 2. Cinematic Hero with locally hosted media and illustrative notice
+    // 2. Cinematic Hero with locally hosted media
     const heroSection = document.getElementById("hero");
     expect(heroSection).not.toBeNull();
     expect(
@@ -32,11 +32,6 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(
       within(heroSection).getByRole("link", { name: "Track a Complaint" })
     ).toHaveAttribute("href", "https://guest.penielapartments.com/track");
-    expect(
-      within(heroSection).getByText(
-        /Illustrative hospitality imagery · Not a photograph of Peniel Serviced Apartments/i
-      )
-    ).toBeInTheDocument();
 
     // 3. Guest Care Actions
     expect(screen.getByRole("heading", { level: 2, name: "How Can We Assist You?" })).toBeInTheDocument();
@@ -202,7 +197,7 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     }
   });
 
-  it("renders the local WebP hero with JPEG fallback, eager loading, honest stock disclaimer, and differentiated Guest Care Actions", () => {
+  it("renders the local WebP hero with JPEG fallback, eager loading, and differentiated Guest Care Actions", () => {
     render(<GuestCareApp links={PROD_LINKS} />);
 
     const heroSection = document.getElementById("hero");
@@ -223,10 +218,9 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(img).toHaveAttribute("loading", "eager");
     expect(img.getAttribute("alt")).toBeTruthy();
     expect(img.getAttribute("alt")).not.toMatch(/peniel/i);
-
     expect(
-      within(heroSection).getByText(/Not a photograph of Peniel Serviced Apartments/i)
-    ).toBeInTheDocument();
+      within(heroSection).queryByText(/Not a photograph of Peniel Serviced Apartments/i)
+    ).not.toBeInTheDocument();
 
     // Guest Care Actions hierarchy and touch targets
     const actionsSection = document.getElementById("care-actions");
@@ -255,7 +249,7 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     );
   });
 
-  it("renders local WebP/JPEG bedroom and lounge images with lazy loading, clear stock disclaimers, and separated residence blocks", () => {
+  it("renders local WebP/JPEG bedroom and lounge images with lazy loading and separated residence blocks", () => {
     render(<GuestCareApp links={PROD_LINKS} />);
 
     // Hospitality showcase bedroom
@@ -271,7 +265,9 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(hImg.getAttribute("src") || "").not.toMatch(/^https?:\/\//i);
     expect(hImg.getAttribute("alt")).toBeTruthy();
     expect(hImg.getAttribute("alt")).not.toMatch(/peniel/i);
-    expect(within(hFigure).getByText(/Not a photograph of Peniel Serviced Apartments/i)).toBeInTheDocument();
+    expect(
+      within(hFigure).queryByText(/Not a photograph of Peniel Serviced Apartments/i)
+    ).not.toBeInTheDocument();
     // Residence blocks remain outside <figure> so the photo is not implied to depict them
     expect(within(hFigure).queryByText(/Elim · Bethany · Ebenezer/)).not.toBeInTheDocument();
     expect(within(hospitality).getByText(/Elim · Bethany · Ebenezer/)).toBeInTheDocument();
@@ -296,7 +292,9 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(aImg.getAttribute("src") || "").not.toMatch(/^https?:\/\//i);
     expect(aImg.getAttribute("alt")).toBeTruthy();
     expect(aImg.getAttribute("alt")).not.toMatch(/peniel/i);
-    expect(within(aFigure).getByText(/Not a photograph of Peniel Serviced Apartments/i)).toBeInTheDocument();
+    expect(
+      within(aFigure).queryByText(/Not a photograph of Peniel Serviced Apartments/i)
+    ).not.toBeInTheDocument();
     expect(within(assistance).getByText(/Peniel Front Desk directly/i)).toBeInTheDocument();
     expect(within(assistance).getByText(/Peniel Guest Care Portal/i)).toBeInTheDocument();
 

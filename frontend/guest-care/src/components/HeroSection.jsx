@@ -70,9 +70,6 @@ export function HeroSection({ links }) {
           <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--bg-guest-canvas)]/80">
             Elim · Bethany · Ebenezer
           </p>
-          <p className="text-[11.5px] leading-snug text-[var(--bg-guest-canvas)]/85">
-            Illustrative hospitality imagery · Not a photograph of Peniel Serviced Apartments
-          </p>
         </div>
       </div>
     </section>
