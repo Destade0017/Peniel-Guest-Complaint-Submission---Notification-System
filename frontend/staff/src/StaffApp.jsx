@@ -484,6 +484,7 @@ export default function StaffApp() {
             />
           ) : parsed.kind === "feedback-detail" ? (
             <StaffFeedbackDetailPage
+              key={parsed.id}
               token={staffToken}
               user={staffUser}
               feedbackId={parsed.id}
