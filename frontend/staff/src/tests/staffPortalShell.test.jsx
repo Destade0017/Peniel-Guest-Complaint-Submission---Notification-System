@@ -309,15 +309,25 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     await waitFor(() => {
       expect(window.location.pathname).toBe("/feedback");
     });
-    expect(feedbackBtn).toHaveAttribute("aria-current", "page");
-    expect(complaintsBtn).not.toHaveAttribute("aria-current");
+    const feedbackNav = screen.getByRole("navigation", { name: "Staff portal navigation" });
+    expect(within(feedbackNav).getByRole("button", { name: "Feedback" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(within(feedbackNav).getByRole("button", { name: "Complaints" })).not.toHaveAttribute(
+      "aria-current"
+    );
 
-    await user.click(complaintsBtn);
+    await user.click(within(feedbackNav).getByRole("button", { name: "Complaints" }));
 
     await waitFor(() => {
       expect(window.location.pathname).toBe("/");
     });
-    expect(complaintsBtn).toHaveAttribute("aria-current", "page");
+    const complaintsNav = screen.getByRole("navigation", { name: "Staff portal navigation" });
+    expect(within(complaintsNav).getByRole("button", { name: "Complaints" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
   });
 
   it("prevents duplicate login submissions while pending, preserves email on failure, and displays accessible errors", async () => {

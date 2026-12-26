@@ -370,7 +370,7 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
     await user.click(screen.getByRole("button", { name: /New Front Desk/i }));
     await user.click(screen.getByRole("menuitem", { name: "Sign Out" }));
 
-    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(await screen.findByText("Sign in to Staff Portal")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
     expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
 
@@ -389,7 +389,7 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
     // Must STILL be logged out on /login with no resurrected token or staff shell
     expect(window.location.pathname).toBe("/login");
     expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
-    expect(screen.getByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(screen.getByText("Sign in to Staff Portal")).toBeInTheDocument();
     expect(
       screen.queryByRole("navigation", { name: "Staff portal navigation" })
     ).not.toBeInTheDocument();
@@ -514,7 +514,7 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
       await user.type(screen.getByLabelText(/Confirm New Password/i), "RecoveryPass2026!");
       await user.click(screen.getByRole("button", { name: "Update Password" }));
 
-      expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+      expect(await screen.findByText("Sign in to Staff Portal")).toBeInTheDocument();
       expect(
         screen.getByText(/Password updated successfully\. Please sign in with your new password\./i)
       ).toBeInTheDocument();
@@ -558,7 +558,7 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
     await user.type(screen.getByLabelText(/Confirm New Password/i), "MeFailPass2026!");
     await user.click(screen.getByRole("button", { name: "Update Password" }));
 
-    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(await screen.findByText("Sign in to Staff Portal")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
     expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
   });
@@ -593,7 +593,7 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
     await user.type(screen.getByLabelText(/Confirm New Password/i), "StillForced2026!");
     await user.click(screen.getByRole("button", { name: "Update Password" }));
 
-    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(await screen.findByText("Sign in to Staff Portal")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
     expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
     expect(
@@ -631,7 +631,7 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
     await user.type(screen.getByLabelText(/Confirm New Password/i), "EmptyToken2026!");
     await user.click(screen.getByRole("button", { name: "Update Password" }));
 
-    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(await screen.findByText("Sign in to Staff Portal")).toBeInTheDocument();
     expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
 
     // Only the initial boot /auth/me should have been called
@@ -678,7 +678,7 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
     await user.type(screen.getByLabelText(/Confirm New Password/i), "IdentityCheck2026!");
     await user.click(screen.getByRole("button", { name: "Update Password" }));
 
-    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(await screen.findByText("Sign in to Staff Portal")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
     expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
   });
@@ -743,7 +743,7 @@ describe("Phase 9C-2 & 9C-2B — Staff Password Change, Token Rotation & Session
     const signOutBtn = screen.getByRole("button", { name: "Sign Out" });
     await user.click(signOutBtn);
 
-    expect(await screen.findByText("Staff & Management Sign In")).toBeInTheDocument();
+    expect(await screen.findByText("Sign in to Staff Portal")).toBeInTheDocument();
     expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
     expect(window.location.pathname).toBe("/login");
     expect(
