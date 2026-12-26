@@ -152,7 +152,7 @@ function KpiSegment({ label, value, caption, active, emphasizeError = false, cla
       aria-pressed={active}
       onClick={onClick}
       className={[
-        "relative flex min-w-0 flex-col items-start justify-between px-4 py-3.5 text-left cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--border-focus)]",
+        "relative flex min-w-0 flex-col items-start justify-start px-4 py-3.5 text-left cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--border-focus)]",
         active
           ? "bg-[var(--bg-row-selected)]"
           : "bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)]",
@@ -902,7 +902,7 @@ export function StaffNotificationsPage({
           {Array.from({ length: 5 }).map((_, i) => (
             <div
               key={i}
-              className={`bg-[var(--bg-elevated)] px-4 py-3.5 ${i === 4 ? "col-span-2 sm:col-span-1" : ""}`}
+              className={`bg-[var(--bg-elevated)] px-4 py-3.5 ${i === 4 ? "col-span-2 lg:col-span-1" : ""}`}
             >
               <Skeleton className="h-3 w-16" />
               <Skeleton className="mt-2.5 h-6 w-12" />
@@ -945,7 +945,7 @@ export function StaffNotificationsPage({
             caption={`${stats.failedRetryable} retryable · ${stats.failedInvalidContext} blocked`}
             active={statusFilter === "FAILED"}
             emphasizeError={stats.failed > 0}
-            className="col-span-2 sm:col-span-1"
+            className="col-span-2 lg:col-span-1"
             onClick={() => handleKpiClick("FAILED")}
           />
         </section>
@@ -996,7 +996,7 @@ export function StaffNotificationsPage({
                 aria-invalid={Boolean(recipientError) || undefined}
                 aria-describedby={recipientError ? "notif-recipient-error" : undefined}
                 value={recipientInput}
-                placeholder="Exact recipient email (e.g. guest@example.com)"
+                placeholder="Exact recipient email"
                 onChange={(e) => {
                   setRecipientInput(e.target.value);
                   if (recipientError) setRecipientError("");
@@ -1174,8 +1174,8 @@ export function StaffNotificationsPage({
         />
       ) : (
         <div className="space-y-4">
-          {/* Desktop table (lg+) */}
-          <div className="hidden lg:block overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
+          {/* Desktop table (xl+) */}
+          <div className="hidden xl:block overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
             <table className="w-full border-collapse text-left">
               <caption className="sr-only">Notifications directory</caption>
               <thead>
@@ -1265,8 +1265,8 @@ export function StaffNotificationsPage({
             </table>
           </div>
 
-          {/* Tablet & Mobile cards (<lg) */}
-          <div className="space-y-3 lg:hidden">
+          {/* Tablet & Mobile cards (<xl) */}
+          <div className="space-y-3 xl:hidden">
             {notifications.map((n) => (
               <button
                 key={n.id}
