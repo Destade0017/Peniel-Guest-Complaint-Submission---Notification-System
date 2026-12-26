@@ -621,13 +621,13 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                     type="button"
                     aria-pressed={isActive}
                     onClick={() => handleStatusChange(isActive ? "" : status)}
-                    className={`flex flex-col items-start px-3 py-3 text-left transition-colors sm:px-4 sm:py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--border-focus)] ${
+                    className={`flex flex-col items-start justify-between px-3 py-3 text-left transition-colors sm:px-4 sm:py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--border-focus)] ${
                       isActive
                         ? "bg-[var(--bg-row-selected)]"
                         : "bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)]"
                     }`}
                   >
-                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)] sm:text-[11px] truncate w-full">
+                    <span className="text-[10.5px] font-semibold uppercase leading-tight tracking-[0.05em] text-[var(--text-tertiary)] sm:text-[11px] sm:tracking-[0.06em]">
                       {label}
                     </span>
                     <span
@@ -683,7 +683,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                       aria-label="Search by reference"
                       value={referenceInput}
                       onChange={(e) => setReferenceInput(e.target.value)}
-                      placeholder="Search by reference (e.g. FB-...)"
+                      placeholder="Search reference (FB-...)"
                       maxLength={40}
                     />
                   </div>
@@ -869,23 +869,21 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                 <Skeleton className="h-16 w-full" />
               </div>
             ) : !error && items.length === 0 ? (
-              <div className="rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
-                <EmptyState
-                  title={hasActiveFilters ? "No matching feedback" : "No guest feedback yet"}
-                  description={
-                    hasActiveFilters
-                      ? "No feedback matches the selected filters."
-                      : "No guest feedback has been submitted yet."
-                  }
-                  action={
-                    hasActiveFilters ? (
-                      <Button variant="secondary" size="sm" onClick={handleClearFilters}>
-                        Clear Filters
-                      </Button>
-                    ) : null
-                  }
-                />
-              </div>
+              <EmptyState
+                title={hasActiveFilters ? "No matching feedback" : "No guest feedback yet"}
+                description={
+                  hasActiveFilters
+                    ? "No feedback matches the selected filters."
+                    : "No guest feedback has been submitted yet."
+                }
+                action={
+                  hasActiveFilters ? (
+                    <Button variant="secondary" size="sm" onClick={handleClearFilters}>
+                      Clear Filters
+                    </Button>
+                  ) : null
+                }
+              />
             ) : (
               <div className="space-y-3">
                 {loading && (
@@ -952,8 +950,8 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                             </div>
 
                             {canViewContactInfo && (item.email || item.phone) && (
-                              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--text-secondary)]">
-                                {item.email && <span className="break-all">{item.email}</span>}
+                              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--text-secondary)] min-w-0">
+                                {item.email && <span className="break-words min-w-0">{item.email}</span>}
                                 {item.phone && <span className="tabular-nums">{item.phone}</span>}
                               </div>
                             )}
@@ -1068,11 +1066,13 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                   onLogout={onLogout}
                 />
               ) : (
-                <div className="p-6">
-                  <EmptyState
-                    title="Select a feedback entry"
-                    description="Choose a guest feedback row from the list to inspect details, manage status, or add internal staff notes."
-                  />
+                <div className="flex min-h-[220px] flex-col items-center justify-center px-6 py-10 text-center">
+                  <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+                    Select a feedback entry
+                  </p>
+                  <p className="mt-1.5 max-w-[260px] text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                    Choose a guest feedback row from the list to inspect details, manage status, or add internal staff notes.
+                  </p>
                 </div>
               )}
             </div>
