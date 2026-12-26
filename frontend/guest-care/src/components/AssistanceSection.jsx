@@ -78,19 +78,21 @@ export function AssistanceSection({ links }) {
 
           <div className="mt-7 divide-y divide-white/12 border-y border-white/15">
             {rows.map((row) => (
-              <div
+              <a
                 key={row.href}
-                className="flex flex-wrap items-center justify-between gap-2 py-3"
+                href={row.href}
+                className="group flex min-h-[56px] w-full items-center justify-between gap-4 py-3.5 transition-colors duration-[var(--duration-fast)] hover:bg-white/[0.04] sm:min-h-11 sm:py-3"
               >
-                <span className="text-[13px] text-[var(--bg-guest-canvas)]/75">{row.label}</span>
-                <a
-                  href={row.href}
-                  className="group inline-flex min-h-11 items-center gap-2 text-[14.5px] font-medium text-[var(--text-on-brand)] underline decoration-[var(--brand-brass-border)]/70 underline-offset-4 transition-colors duration-[var(--duration-fast)] hover:text-[var(--brand-brass-border)] hover:decoration-[var(--brand-brass-border)]"
-                >
-                  <span>{row.linkText}</span>
-                  <ArrowIcon />
-                </a>
-              </div>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <span className="text-[12px] leading-snug text-[var(--bg-guest-canvas)]/72 sm:text-[13px] sm:text-[var(--bg-guest-canvas)]/75">
+                    {row.label}
+                  </span>
+                  <span className="text-[15px] font-medium text-[var(--text-on-brand)] underline decoration-[var(--brand-brass-border)]/70 underline-offset-4 transition-colors duration-[var(--duration-fast)] group-hover:text-[var(--brand-brass-border)] group-hover:decoration-[var(--brand-brass-border)] sm:text-[14.5px]">
+                    {row.linkText}
+                  </span>
+                </span>
+                <ArrowIcon className="text-[var(--brand-brass-border)]" />
+              </a>
             ))}
           </div>
         </div>

@@ -28,10 +28,10 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     ).toBeInTheDocument();
     expect(
       within(heroSection).getByRole("link", { name: "Submit a Complaint" })
-    ).toHaveAttribute("href", "https://guest.penielapartments.com/");
+    ).toHaveAttribute("href", "https://peniel-guest-care.vercel.app/");
     expect(
       within(heroSection).getByRole("link", { name: "Track a Complaint" })
-    ).toHaveAttribute("href", "https://guest.penielapartments.com/track");
+    ).toHaveAttribute("href", "https://peniel-guest-care.vercel.app/track");
 
     // 3. Guest Care Actions
     expect(screen.getByRole("heading", { level: 2, name: "How Can We Assist You?" })).toBeInTheDocument();
@@ -91,17 +91,17 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
 
     for (const el of submitLinks) {
       expect(el.tagName).toBe("A");
-      expect(el).toHaveAttribute("href", "https://guest.penielapartments.com/");
+      expect(el).toHaveAttribute("href", "https://peniel-guest-care.vercel.app/");
       expect(el).not.toHaveAttribute("target");
     }
     for (const el of trackLinks) {
       expect(el.tagName).toBe("A");
-      expect(el).toHaveAttribute("href", "https://guest.penielapartments.com/track");
+      expect(el).toHaveAttribute("href", "https://peniel-guest-care.vercel.app/track");
       expect(el).not.toHaveAttribute("target");
     }
     for (const el of feedbackLinks) {
       expect(el.tagName).toBe("A");
-      expect(el).toHaveAttribute("href", "https://guest.penielapartments.com/feedback");
+      expect(el).toHaveAttribute("href", "https://peniel-guest-care.vercel.app/feedback");
       expect(el).not.toHaveAttribute("target");
     }
   });
@@ -117,7 +117,7 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(within(main).queryByText(/staff login/i)).not.toBeInTheDocument();
 
     const staffLink = within(footer).getByRole("link", { name: "Staff Login" });
-    expect(staffLink).toHaveAttribute("href", "https://staff.penielapartments.com/login");
+    expect(staffLink).toHaveAttribute("href", "https://peniel-staff-portal.vercel.app");
     expect(staffLink).toHaveAttribute("rel", "nofollow");
     expect(staffLink).not.toHaveAttribute("target");
   });
@@ -147,9 +147,18 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     const panel = document.getElementById("mobile-guest-care-nav");
     expect(panel).not.toBeNull();
     expect(within(panel).queryByText(/staff/i)).not.toBeInTheDocument();
-    expect(within(panel).getByRole("link", { name: "Submit a Complaint" })).toHaveAttribute(
+    expect(within(panel).queryByRole("link", { name: "Submit a Complaint" })).not.toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: "Guest Care" })).toHaveAttribute(
       "href",
-      "https://guest.penielapartments.com/"
+      "#care-actions"
+    );
+    expect(within(panel).getByRole("link", { name: "Track a Complaint" })).toHaveAttribute(
+      "href",
+      "https://peniel-guest-care.vercel.app/track"
+    );
+    expect(within(panel).getByRole("link", { name: "Share Feedback" })).toHaveAttribute(
+      "href",
+      "https://peniel-guest-care.vercel.app/feedback"
     );
 
     // Press Escape -> closes and restores focus to toggle button
@@ -254,12 +263,20 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(within(primaryCard).getByRole("link", { name: "Submit a Complaint" }).className).toContain(
       "min-h-12"
     );
-    expect(within(trackCard).getByRole("link", { name: "Track Complaint Status" }).className).toContain(
-      "min-h-11"
-    );
-    expect(within(feedbackCard).getByRole("link", { name: "Share Feedback" }).className).toContain(
-      "min-h-11"
-    );
+    const primaryList = primaryCard.querySelector("ul");
+    expect(primaryList).not.toBeNull();
+    expect(primaryList.textContent).not.toContain("·");
+    expect(within(primaryList).getAllByRole("listitem")).toHaveLength(3);
+
+    const trackLink = within(trackCard).getByRole("link", { name: "Track Complaint Status" });
+    expect(trackLink.className).toContain("min-h-11");
+    expect(trackLink.className).toContain("w-full");
+    expect(trackLink.className).toContain("sm:w-auto");
+
+    const feedbackLink = within(feedbackCard).getByRole("link", { name: "Share Feedback" });
+    expect(feedbackLink.className).toContain("min-h-11");
+    expect(feedbackLink.className).toContain("w-full");
+    expect(feedbackLink.className).toContain("sm:w-auto");
   });
 
   it("renders local WebP/JPEG bedroom and lounge images with lazy loading and separated residence blocks", () => {
@@ -310,6 +327,12 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     ).not.toBeInTheDocument();
     expect(within(assistance).getByText(/Peniel Front Desk directly/i)).toBeInTheDocument();
     expect(within(assistance).getByText(/Peniel Guest Care Portal/i)).toBeInTheDocument();
+    const asstLinks = within(assistance).getAllByRole("link");
+    expect(asstLinks).toHaveLength(3);
+    for (const link of asstLinks) {
+      expect(link.className).toContain("w-full");
+      expect(link.className).toContain("min-h-[56px]");
+    }
 
     // Footer keeps all 8 links at min-h-11 across all breakpoints
     const footer = screen.getByRole("contentinfo");

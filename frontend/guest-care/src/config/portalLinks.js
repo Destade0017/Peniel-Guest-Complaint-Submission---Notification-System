@@ -1,7 +1,7 @@
 export const DEFAULT_LOCAL_GUEST_PORTAL_URL = "http://localhost:5173";
 export const DEFAULT_LOCAL_STAFF_PORTAL_URL = "http://localhost:5175";
-export const DEFAULT_PROD_GUEST_PORTAL_URL = "https://guest.penielapartments.com";
-export const DEFAULT_PROD_STAFF_PORTAL_URL = "https://staff.penielapartments.com";
+export const DEFAULT_PROD_GUEST_PORTAL_URL = "https://peniel-guest-care.vercel.app";
+export const DEFAULT_PROD_STAFF_PORTAL_URL = "https://peniel-staff-portal.vercel.app";
 
 function normalizeOrigin(rawUrl, fallback) {
   const trimmed = typeof rawUrl === "string" ? rawUrl.trim() : "";
@@ -26,7 +26,7 @@ export function resolvePortalLinks(env = import.meta.env) {
     submitComplaintUrl: `${guestOrigin}/`,
     trackComplaintUrl: `${guestOrigin}/track`,
     shareFeedbackUrl: `${guestOrigin}/feedback`,
-    staffLoginUrl: `${staffOrigin}/login`,
+    staffLoginUrl: staffOrigin,
   });
 }
 

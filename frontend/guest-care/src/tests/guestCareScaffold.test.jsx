@@ -44,18 +44,18 @@ describe("Phase 2 — Peniel Guest Care scaffold", () => {
     expect(links.trackComplaintUrl).toBe("http://localhost:5173/track");
     expect(links.shareFeedbackUrl).toBe("http://localhost:5173/feedback");
     expect(links.staffOrigin).toBe(DEFAULT_LOCAL_STAFF_PORTAL_URL);
-    expect(links.staffLoginUrl).toBe("http://localhost:5175/login");
+    expect(links.staffLoginUrl).toBe("http://localhost:5175");
   });
 
   it("resolves Guest and Staff Portal destinations using production defaults when PROD is true", () => {
     const links = resolvePortalLinks({ PROD: true });
 
     expect(links.guestOrigin).toBe(DEFAULT_PROD_GUEST_PORTAL_URL);
-    expect(links.submitComplaintUrl).toBe("https://guest.penielapartments.com/");
-    expect(links.trackComplaintUrl).toBe("https://guest.penielapartments.com/track");
-    expect(links.shareFeedbackUrl).toBe("https://guest.penielapartments.com/feedback");
+    expect(links.submitComplaintUrl).toBe("https://peniel-guest-care.vercel.app/");
+    expect(links.trackComplaintUrl).toBe("https://peniel-guest-care.vercel.app/track");
+    expect(links.shareFeedbackUrl).toBe("https://peniel-guest-care.vercel.app/feedback");
     expect(links.staffOrigin).toBe(DEFAULT_PROD_STAFF_PORTAL_URL);
-    expect(links.staffLoginUrl).toBe("https://staff.penielapartments.com/login");
+    expect(links.staffLoginUrl).toBe("https://peniel-staff-portal.vercel.app");
   });
 
   it("respects VITE_GUEST_PORTAL_URL and VITE_STAFF_PORTAL_URL overrides and trims whitespace/slashes", () => {
@@ -68,7 +68,7 @@ describe("Phase 2 — Peniel Guest Care scaffold", () => {
     expect(links.submitComplaintUrl).toBe("https://preview-guest.example.com/");
     expect(links.trackComplaintUrl).toBe("https://preview-guest.example.com/track");
     expect(links.shareFeedbackUrl).toBe("https://preview-guest.example.com/feedback");
-    expect(links.staffLoginUrl).toBe("https://preview-staff.example.com/login");
+    expect(links.staffLoginUrl).toBe("https://preview-staff.example.com");
 
     render(<GuestCareApp links={links} />);
     const submitLinks = screen.getAllByRole("link", { name: /Submit a Complaint/i });
@@ -91,21 +91,21 @@ describe("Phase 2 — Peniel Guest Care scaffold", () => {
 
     expect(screen.getByRole("link", { name: "Staff Login" })).toHaveAttribute(
       "href",
-      "https://preview-staff.example.com/login"
+      "https://preview-staff.example.com"
     );
   });
 
   it("runs independently without existing backend or portal configuration", () => {
     const links = resolvePortalLinks({});
     expect(links.submitComplaintUrl).toBe("http://localhost:5173/");
-    expect(links.staffLoginUrl).toBe("http://localhost:5175/login");
+    expect(links.staffLoginUrl).toBe("http://localhost:5175");
 
     const emptyOverrideLinks = resolvePortalLinks({
       PROD: true,
       VITE_GUEST_PORTAL_URL: "   ",
       VITE_STAFF_PORTAL_URL: "",
     });
-    expect(emptyOverrideLinks.submitComplaintUrl).toBe("https://guest.penielapartments.com/");
-    expect(emptyOverrideLinks.staffLoginUrl).toBe("https://staff.penielapartments.com/login");
+    expect(emptyOverrideLinks.submitComplaintUrl).toBe("https://peniel-guest-care.vercel.app/");
+    expect(emptyOverrideLinks.staffLoginUrl).toBe("https://peniel-staff-portal.vercel.app");
   });
 });

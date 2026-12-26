@@ -27,12 +27,12 @@ export function GuestCareActionsSection({ links }) {
 
         <div className="mt-8 grid grid-cols-1 gap-6 lg:mt-10 lg:grid-cols-12 lg:gap-7">
           {/* Dominant Primary Action — Deep Peniel Pine Signature Panel */}
-          <article className="pine-surface flex flex-col justify-between rounded-[16px] border border-[var(--brand-pine-active)] bg-[var(--brand-pine)] p-6 text-[var(--bg-guest-canvas)] shadow-[var(--shadow-md)] sm:p-8 lg:col-span-7 lg:p-10">
+          <article className="pine-surface flex flex-col justify-between rounded-[16px] border border-[var(--brand-pine-active)] bg-[var(--brand-pine)] p-5 text-[var(--bg-guest-canvas)] shadow-[var(--shadow-md)] sm:p-8 lg:col-span-7 lg:p-10">
             <div>
-              <div className="flex items-center gap-3.5">
+              <div className="flex items-center gap-3 sm:gap-3.5">
                 <span
                   aria-hidden="true"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-white/15 bg-white/10 text-[var(--brand-brass-border)]"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/15 bg-white/10 text-[var(--brand-brass-border)] sm:h-10 sm:w-10"
                 >
                   <svg
                     viewBox="0 0 20 20"
@@ -49,7 +49,7 @@ export function GuestCareActionsSection({ links }) {
                     <path strokeLinecap="round" d="M7.75 7.5h4.5M7.75 10h2.75" />
                   </svg>
                 </span>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-brass-border)]">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--brand-brass-border)] min-[360px]:text-[10.5px] min-[375px]:text-[11px] min-[375px]:tracking-[0.09em] min-[412px]:tracking-[0.12em] sm:tracking-[0.16em]">
                   Primary Action · Report a Concern
                 </p>
               </div>
@@ -62,13 +62,29 @@ export function GuestCareActionsSection({ links }) {
                 is recorded securely for Management review and confirmed by email.
               </p>
 
-              <p className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-white/15 pt-5 text-[13px] text-[var(--bg-guest-canvas)]/82">
-                <span>Unique reference</span>
-                <span aria-hidden="true">·</span>
-                <span>Confirmation email</span>
-                <span aria-hidden="true">·</span>
-                <span>Personal tracking link</span>
-              </p>
+              <ul className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-white/15 pt-4 text-[13px] text-[var(--bg-guest-canvas)]/82 sm:mt-6 sm:pt-5">
+                <li className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <span
+                    aria-hidden="true"
+                    className="h-1 w-1 shrink-0 rounded-full bg-[var(--brand-brass-border)]"
+                  />
+                  <span>Unique reference</span>
+                </li>
+                <li className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <span
+                    aria-hidden="true"
+                    className="h-1 w-1 shrink-0 rounded-full bg-[var(--brand-brass-border)]"
+                  />
+                  <span>Confirmation email</span>
+                </li>
+                <li className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <span
+                    aria-hidden="true"
+                    className="h-1 w-1 shrink-0 rounded-full bg-[var(--brand-brass-border)]"
+                  />
+                  <span>Personal tracking link</span>
+                </li>
+              </ul>
             </div>
 
             <div className="mt-8">
@@ -120,7 +136,7 @@ export function GuestCareActionsSection({ links }) {
               <div className="mt-6">
                 <a
                   href={links.trackComplaintUrl}
-                  className="group inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)]/60 px-4 py-2.5 text-[14px] font-medium text-[var(--brand-pine)] transition-[border-color,background-color] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-tint)]"
+                  className="group inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-[10px] border border-[var(--brand-pine-border)] bg-[var(--brand-pine-tint)]/60 px-4 py-2.5 text-[14px] font-medium text-[var(--brand-pine)] transition-[border-color,background-color] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-tint)] sm:w-auto sm:justify-start"
                 >
                   <span>Track Complaint Status</span>
                   <ArrowIcon />
@@ -166,7 +182,7 @@ export function GuestCareActionsSection({ links }) {
               <div className="mt-5">
                 <a
                   href={links.shareFeedbackUrl}
-                  className="group inline-flex min-h-11 items-center gap-2 py-2 text-[14px] font-semibold text-[var(--brand-pine)] underline decoration-[var(--brand-brass)] decoration-[1.5px] underline-offset-4 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:decoration-[var(--brand-pine)]"
+                  className="group inline-flex min-h-11 w-full items-center justify-between gap-2 border-t border-[var(--brand-brass-border)]/75 pt-3 text-[14px] font-semibold text-[var(--brand-pine)] transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:text-[var(--brand-pine-hover)] sm:w-auto sm:justify-start sm:border-t-0 sm:py-2 sm:underline sm:decoration-[var(--brand-brass)] sm:decoration-[1.5px] sm:underline-offset-4 sm:hover:decoration-[var(--brand-pine)]"
                 >
                   <span>Share Feedback</span>
                   <ArrowIcon />

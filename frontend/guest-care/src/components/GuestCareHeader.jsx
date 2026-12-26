@@ -152,30 +152,21 @@ export function GuestCareHeader({ links }) {
               ))}
             </div>
 
-            <div className="mt-4 flex flex-col gap-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <a
-                href={links.submitComplaintUrl}
-                className="group inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-[var(--brand-pine)] px-5 py-3 text-[15px] font-medium text-[var(--text-on-brand)] transition-colors duration-[var(--duration-fast)] hover:bg-[var(--brand-pine-hover)]"
+                href={links.trackComplaintUrl}
+                className="group inline-flex min-h-11 items-center justify-between rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5 text-[14px] font-medium text-[var(--brand-pine)] transition-colors duration-[var(--duration-fast)] hover:border-[var(--border-strong)]"
               >
-                <span>Submit a Complaint</span>
+                <span>Track a Complaint</span>
                 <ArrowIcon />
               </a>
-              <div className="grid grid-cols-1 gap-1 pt-1 sm:grid-cols-2 sm:gap-2">
-                <a
-                  href={links.trackComplaintUrl}
-                  className="group inline-flex min-h-11 items-center justify-between rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5 text-[14px] font-medium text-[var(--brand-pine)] transition-colors duration-[var(--duration-fast)] hover:border-[var(--border-strong)]"
-                >
-                  <span>Track a Complaint</span>
-                  <ArrowIcon />
-                </a>
-                <a
-                  href={links.shareFeedbackUrl}
-                  className="group inline-flex min-h-11 items-center justify-between rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5 text-[14px] font-medium text-[var(--brand-pine)] transition-colors duration-[var(--duration-fast)] hover:border-[var(--border-strong)]"
-                >
-                  <span>Share Feedback</span>
-                  <ArrowIcon />
-                </a>
-              </div>
+              <a
+                href={links.shareFeedbackUrl}
+                className="group inline-flex min-h-11 items-center justify-between rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5 text-[14px] font-medium text-[var(--brand-pine)] transition-colors duration-[var(--duration-fast)] hover:border-[var(--border-strong)]"
+              >
+                <span>Share Feedback</span>
+                <ArrowIcon />
+              </a>
             </div>
           </nav>
           </div>
