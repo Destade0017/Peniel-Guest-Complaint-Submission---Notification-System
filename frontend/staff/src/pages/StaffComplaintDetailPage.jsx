@@ -21,18 +21,104 @@ import {
 } from "../api/staffComplaints.js";
 import { ComplaintDetailHeader } from "../components/complaints/ComplaintDetailHeader.jsx";
 import { ComplaintOverviewCard } from "../components/complaints/ComplaintOverviewCard.jsx";
+import { ComplaintCaseInspector } from "../components/complaints/ComplaintCaseInspector.jsx";
 import { ComplaintWorkflowActions } from "../components/complaints/ComplaintWorkflowActions.jsx";
 import { ComplaintMessagesWorkspace } from "../components/complaints/ComplaintMessagesWorkspace.jsx";
 import { ComplaintEscalationPanel } from "../components/complaints/ComplaintEscalationPanel.jsx";
 import { ComplaintTrackingControls } from "../components/complaints/ComplaintTrackingControls.jsx";
 import { ComplaintTimelinePanel } from "../components/complaints/ComplaintTimelinePanel.jsx";
-import { Alert, Button, Card, CardContent, Skeleton } from "@shared/components/ui/index.js";
+import { formatDepartmentLabel } from "./StaffDashboardPage.jsx";
+import { Alert, Button, Card, CardContent, Drawer, Skeleton } from "@shared/components/ui/index.js";
+
+function useComplaintViewportMode() {
+  const computeMode = () => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return "desktop";
+    }
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      return "mobile";
+    }
+    if (window.matchMedia("(min-width: 768px) and (max-width: 1023px)").matches) {
+      return "tablet";
+    }
+    return "desktop";
+  };
+
+  const [mode, setMode] = useState(computeMode);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return undefined;
+    }
+    const mobileMq = window.matchMedia("(max-width: 767px)");
+    const tabletMq = window.matchMedia("(min-width: 768px) and (max-width: 1023px)");
+    const sync = () => setMode(computeMode());
+    sync();
+
+    if (typeof mobileMq.addEventListener === "function") {
+      mobileMq.addEventListener("change", sync);
+      tabletMq.addEventListener("change", sync);
+      return () => {
+        mobileMq.removeEventListener("change", sync);
+        tabletMq.removeEventListener("change", sync);
+      };
+    }
+    mobileMq.addListener?.(sync);
+    tabletMq.addListener?.(sync);
+    return () => {
+      mobileMq.removeListener?.(sync);
+      tabletMq.removeListener?.(sync);
+    };
+  }, []);
+
+  return mode;
+}
+
+function getMobileStickyAction(complaint, userRole) {
+  if (!complaint) return null;
+  const status = complaint.status;
+
+  if (userRole === "MANAGEMENT") {
+    if (status === "SUBMITTED") return { label: "Review Complaint", kind: "tab" };
+    if (status === "ASSIGNED" || status === "IN_PROGRESS") {
+      const hasExistingResolutions =
+        Array.isArray(complaint.resolutions) && complaint.resolutions.length > 0;
+      return hasExistingResolutions ? null : { label: "Reassign Case", kind: "tab" };
+    }
+    if (status === "RESOLUTION_SUBMITTED") return { label: "Review Resolution", kind: "tab" };
+    if (status === "RESOLVED") {
+      const isLegacyEligible =
+        (complaint.assignments || []).length === 0 && (complaint.resolutions || []).length === 0;
+      return isLegacyEligible ? { label: "Close Legacy Case", kind: "tab" } : null;
+    }
+    return null;
+  }
+
+  if (userRole === "DEPARTMENT") {
+    if (status === "ASSIGNED") return { label: "Start Work", kind: "start-work" };
+    if (status === "IN_PROGRESS") return { label: "Submit Resolution", kind: "tab" };
+    return null;
+  }
+
+  return null;
+}
+
+function formatShortDateTime(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
 
 export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onLogout }) {
+  const viewportMode = useComplaintViewportMode();
   const [complaint, setComplaint] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [loadStatus, setLoadStatus] = useState(null);
+
+  const [inspectorDrawerOpen, setInspectorDrawerOpen] = useState(false);
+  const [mobileTab, setMobileTab] = useState("details");
 
   const [busyAction, setBusyAction] = useState("");
   const [actionError, setActionError] = useState("");
@@ -101,9 +187,10 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   }, [token, complaintId, onLogout]);
 
   useEffect(() => {
-    // Invalidate any in-flight mutation from a previously viewed complaint
     mutationGenRef.current += 1;
     busyActionRef.current = "";
+    setInspectorDrawerOpen(false);
+    setMobileTab("details");
     setBusyAction("");
     setActionError("");
     setActionSuccess("");
@@ -115,6 +202,12 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     setIsConflictError(false);
     loadComplaint();
   }, [loadComplaint]);
+
+  useEffect(() => {
+    if (viewportMode !== "tablet" && inspectorDrawerOpen) {
+      setInspectorDrawerOpen(false);
+    }
+  }, [viewportMode, inspectorDrawerOpen]);
 
   async function runMutation(
     actionKey,
@@ -226,36 +319,25 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
 
   if (loading || isMismatchedComplaint) {
     return (
-      <div aria-busy="true" aria-label="Loading complaint details" className="space-y-6">
-        <Card className="rounded-xl">
-          <CardContent className="pt-6 space-y-3">
-            <Skeleton className="h-4 w-36" />
-            <Skeleton className="h-7 w-2/3" />
+      <div
+        aria-busy="true"
+        aria-label="Loading complaint details"
+        className="overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]"
+      >
+        <div className="border-b border-[var(--border-hairline)] px-5 py-3.5">
+          <Skeleton className="h-5 w-52" />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] lg:divide-x lg:divide-[var(--border-hairline)]">
+          <div className="p-6 space-y-4">
+            <Skeleton className="h-6 w-2/3" />
             <Skeleton className="h-4 w-1/2" />
-          </CardContent>
-        </Card>
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          <div className="space-y-6 xl:col-span-7">
-            <Card className="rounded-xl">
-              <CardContent className="pt-6 space-y-3">
-                <Skeleton className="h-5 w-44" />
-                <Skeleton className="h-24 w-full" />
-              </CardContent>
-            </Card>
-            <Card className="rounded-xl">
-              <CardContent className="pt-6 space-y-3">
-                <Skeleton className="h-5 w-48" />
-                <Skeleton className="h-20 w-full" />
-              </CardContent>
-            </Card>
+            <Skeleton className="h-24 w-full" />
           </div>
-          <div className="space-y-6 xl:col-span-5">
-            <Card className="rounded-xl">
-              <CardContent className="pt-6 space-y-3">
-                <Skeleton className="h-5 w-40" />
-                <Skeleton className="h-28 w-full" />
-              </CardContent>
-            </Card>
+          <div className="p-5 space-y-3 bg-[var(--bg-subtle)]/40">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-3/4" />
           </div>
         </div>
       </div>
@@ -287,11 +369,175 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
 
   const activeComplaintId = complaint.id;
   const hasSecondaryControls = user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK";
+  const isFullReadRole = hasSecondaryControls;
+  const isAnonymised = Boolean(isFullReadRole && complaint.anonymisedAt);
+  const mobileStickyAction =
+    viewportMode === "mobile" ? getMobileStickyAction(complaint, user?.role) : null;
+  const hasMobileStickyBar = Boolean(mobileStickyAction);
 
-  return (
-    <div className="space-y-6 pb-24">
-      <ComplaintDetailHeader complaint={complaint} userRole={user?.role} onBack={onBack} />
+  const workflowActionsNode = (
+    <ComplaintWorkflowActions
+      key={`workflow-${complaint.id}`}
+      complaint={complaint}
+      userRole={user?.role}
+      busyAction={busyAction}
+      actionFieldErrors={actionFieldErrors}
+      embedded
+      onAssign={(payload) =>
+        runMutation("assign", () => assignStaffComplaint(token, activeComplaintId, payload), {
+          successMessage: "Complaint assigned to department.",
+        })
+      }
+      onReassign={(payload) =>
+        runMutation("reassign", () => reassignStaffComplaint(token, activeComplaintId, payload), {
+          successMessage: "Complaint reassigned to new department.",
+        })
+      }
+      onReject={(payload) =>
+        runMutation("reject", () => rejectStaffComplaint(token, activeComplaintId, payload), {
+          successMessage: "Complaint has been rejected.",
+        })
+      }
+      onStartWork={() =>
+        runMutation("start-work", () => startStaffComplaintWork(token, activeComplaintId), {
+          successMessage: "Work started. Complaint is now In Progress.",
+        })
+      }
+      onSubmitResolution={(payload) =>
+        runMutation(
+          "submit-resolution",
+          () => submitStaffComplaintResolution(token, activeComplaintId, payload),
+          {
+            successMessage: "Resolution submitted for Management review.",
+          }
+        )
+      }
+      onApproveResolution={(payload) =>
+        runMutation(
+          "approve",
+          () => approveStaffComplaintResolution(token, activeComplaintId, payload),
+          {
+            successMessage: "Resolution approved and complaint closed.",
+          }
+        )
+      }
+      onReturnResolution={(payload) =>
+        runMutation(
+          "return",
+          () => returnStaffComplaintResolution(token, activeComplaintId, payload),
+          {
+            successMessage: "Resolution returned to the assigned department for revision.",
+          }
+        )
+      }
+      onCloseLegacyResolved={(payload) =>
+        runMutation(
+          "legacy-close",
+          () =>
+            updateStaffComplaintStatus(token, activeComplaintId, {
+              status: "CLOSED",
+              ...(payload?.note ? { note: payload.note } : {}),
+            }),
+          {
+            successMessage: "Historical legacy complaint closed.",
+          }
+        )
+      }
+    />
+  );
 
+  const escalationNode = hasSecondaryControls ? (
+    <ComplaintEscalationPanel
+      key={`escalation-${complaint.id}`}
+      complaint={complaint}
+      userRole={user?.role}
+      busyAction={busyAction}
+      escalationFieldErrors={escalationFieldErrors}
+      embedded
+      onEscalate={(payload) =>
+        runMutation("escalate", () => escalateStaffComplaint(token, activeComplaintId, payload), {
+          successMessage: "Complaint formally escalated.",
+          target: "escalation",
+        })
+      }
+      onAcknowledgeEscalation={() =>
+        runMutation(
+          "acknowledge-escalation",
+          () => acknowledgeStaffComplaintEscalation(token, activeComplaintId),
+          {
+            successMessage: "Formal escalation acknowledged.",
+            target: "escalation",
+          }
+        )
+      }
+      onRequestManagementAttention={(payload) =>
+        runMutation(
+          "request-attention",
+          () => requestStaffManagementAttention(token, activeComplaintId, payload),
+          {
+            successMessage: (result) =>
+              result?.duplicate
+                ? "Management attention request was already recorded."
+                : "Management attention requested.",
+            target: "escalation",
+            extractDetail: (result) => result?.complaint || null,
+          }
+        )
+      }
+    />
+  ) : null;
+
+  const trackingControlsNode =
+    user?.role === "MANAGEMENT" ? (
+      <ComplaintTrackingControls
+        key={`tracking-controls-${complaint.id}`}
+        complaint={complaint}
+        userRole={user?.role}
+        busyAction={busyAction}
+        embedded
+        onRevokeTrackingToken={() =>
+          runMutation(
+            "revoke-token",
+            () => revokeStaffComplaintTrackingToken(token, activeComplaintId),
+            {
+              successMessage: "Guest tracking link revoked.",
+              refetchAfter: true,
+            }
+          )
+        }
+        onRegenerateTrackingToken={() =>
+          runMutation(
+            "regenerate-token",
+            () => regenerateStaffComplaintTrackingToken(token, activeComplaintId),
+            {
+              successMessage: "New guest tracking link generated.",
+              refetchAfter: true,
+            }
+          )
+        }
+      />
+    ) : null;
+
+  const timelineNode = (
+    <ComplaintTimelinePanel
+      key={`timeline-${complaint.id}`}
+      complaint={complaint}
+      userRole={user?.role}
+      busyAction={busyAction}
+      noteFieldErrors={noteFieldErrors}
+      embedded
+      onAddUpdate={(payload) =>
+        runMutation("add-update", () => addStaffProgressUpdate(token, activeComplaintId, payload), {
+          successMessage: "Guest-visible update posted.",
+          target: "note",
+          refetchAfter: true,
+        })
+      }
+    />
+  );
+
+  const alertsNode = (actionSuccess || refreshWarning || actionError) && (
+    <div className="space-y-2.5 border-b border-[var(--border-hairline)] px-4 py-3 sm:px-6">
       {actionSuccess && (
         <Alert
           tone="success"
@@ -304,7 +550,6 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           {actionSuccess}
         </Alert>
       )}
-
       {refreshWarning && (
         <Alert
           tone="warning"
@@ -317,7 +562,6 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           {refreshWarning}
         </Alert>
       )}
-
       {actionError && (
         <Alert
           tone="error"
@@ -333,173 +577,180 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           {actionError}
         </Alert>
       )}
+    </div>
+  );
 
-      <div className="xl:flow-root" data-testid="complaint-detail-layout">
-        {/* 1. Complaint Summary & Description */}
-        <div className="min-w-0 mb-6 xl:float-left xl:w-[calc(58.333333%-12px)]">
-          <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
-        </div>
+  return (
+    <div className={hasMobileStickyBar ? "pb-36 sm:pb-24" : "pb-24"}>
+      <div className="overflow-x-clip rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
+        <ComplaintDetailHeader
+          complaint={complaint}
+          userRole={user?.role}
+          onBack={onBack}
+          viewportMode={viewportMode}
+          inspectorOpen={inspectorDrawerOpen}
+          onOpenInspector={() => setInspectorDrawerOpen(true)}
+        />
 
-        {/* 2. Primary Workflow & Secondary Administrative Controls */}
-        <div className="min-w-0 mb-6 space-y-6 xl:mb-0 xl:float-right xl:w-[calc(41.666667%-12px)]">
-          <ComplaintWorkflowActions
-            key={`workflow-${complaint.id}`}
-            complaint={complaint}
-            userRole={user?.role}
-            busyAction={busyAction}
-            actionFieldErrors={actionFieldErrors}
-            onAssign={(payload) =>
-              runMutation("assign", () => assignStaffComplaint(token, activeComplaintId, payload), {
-                successMessage: "Complaint assigned to department.",
-              })
-            }
-            onReassign={(payload) =>
-              runMutation("reassign", () => reassignStaffComplaint(token, activeComplaintId, payload), {
-                successMessage: "Complaint reassigned to new department.",
-              })
-            }
-            onReject={(payload) =>
-              runMutation("reject", () => rejectStaffComplaint(token, activeComplaintId, payload), {
-                successMessage: "Complaint has been rejected.",
-              })
-            }
-            onStartWork={() =>
-              runMutation("start-work", () => startStaffComplaintWork(token, activeComplaintId), {
-                successMessage: "Work started. Complaint is now In Progress.",
-              })
-            }
-            onSubmitResolution={(payload) =>
-              runMutation(
-                "submit-resolution",
-                () => submitStaffComplaintResolution(token, activeComplaintId, payload),
-                {
-                  successMessage: "Resolution submitted for Management review.",
-                }
-              )
-            }
-            onApproveResolution={(payload) =>
-              runMutation(
-                "approve",
-                () => approveStaffComplaintResolution(token, activeComplaintId, payload),
-                {
-                  successMessage: "Resolution approved and complaint closed.",
-                }
-              )
-            }
-            onReturnResolution={(payload) =>
-              runMutation(
-                "return",
-                () => returnStaffComplaintResolution(token, activeComplaintId, payload),
-                {
-                  successMessage: "Resolution returned to the assigned department for revision.",
-                }
-              )
-            }
-            onCloseLegacyResolved={(payload) =>
-              runMutation(
-                "legacy-close",
-                () =>
-                  updateStaffComplaintStatus(token, activeComplaintId, {
-                    status: "CLOSED",
-                    ...(payload?.note ? { note: payload.note } : {}),
-                  }),
-                {
-                  successMessage: "Historical legacy complaint closed.",
-                }
-              )
-            }
-          />
+        {alertsNode}
 
-          {hasSecondaryControls && (
-            <>
-              <ComplaintEscalationPanel
-                key={`escalation-${complaint.id}`}
-                complaint={complaint}
-                userRole={user?.role}
-                busyAction={busyAction}
-                escalationFieldErrors={escalationFieldErrors}
-                onEscalate={(payload) =>
-                  runMutation("escalate", () => escalateStaffComplaint(token, activeComplaintId, payload), {
-                    successMessage: "Complaint formally escalated.",
-                    target: "escalation",
-                  })
-                }
-                onAcknowledgeEscalation={() =>
-                  runMutation(
-                    "acknowledge-escalation",
-                    () => acknowledgeStaffComplaintEscalation(token, activeComplaintId),
-                    {
-                      successMessage: "Formal escalation acknowledged.",
-                      target: "escalation",
-                    }
-                  )
-                }
-                onRequestManagementAttention={(payload) =>
-                  runMutation(
-                    "request-attention",
-                    () => requestStaffManagementAttention(token, activeComplaintId, payload),
-                    {
-                      successMessage: (result) =>
-                        result?.duplicate
-                          ? "Management attention request was already recorded."
-                          : "Management attention requested.",
-                      target: "escalation",
-                      extractDetail: (result) => result?.complaint || null,
-                    }
-                  )
-                }
-              />
+        {/* ─── DESKTOP (D4): Borderless 2-column workspace + Right Inspector ─── */}
+        {viewportMode === "desktop" && (
+          <div
+            data-testid="complaint-detail-layout"
+            className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_310px] xl:grid-cols-[minmax(0,1fr)_350px] lg:divide-x lg:divide-[var(--border-hairline)]"
+          >
+            {/* Left / Main Narrative & Timeline */}
+            <div className="min-w-0 space-y-6 p-5 sm:p-6 lg:p-7">
+              <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
+              {timelineNode}
+            </div>
 
-              {user?.role === "MANAGEMENT" && (
-                <ComplaintTrackingControls
-                  key={`tracking-controls-${complaint.id}`}
-                  complaint={complaint}
-                  userRole={user?.role}
-                  busyAction={busyAction}
-                  onRevokeTrackingToken={() =>
-                    runMutation(
-                      "revoke-token",
-                      () => revokeStaffComplaintTrackingToken(token, activeComplaintId),
-                      {
-                        successMessage: "Guest tracking link revoked.",
-                        refetchAfter: true,
-                      }
-                    )
-                  }
-                  onRegenerateTrackingToken={() =>
-                    runMutation(
-                      "regenerate-token",
-                      () => regenerateStaffComplaintTrackingToken(token, activeComplaintId),
-                      {
-                        successMessage: "New guest tracking link generated.",
-                        refetchAfter: true,
-                      }
-                    )
-                  }
-                />
-              )}
-            </>
-          )}
-        </div>
+            {/* Right Inspector */}
+            <aside
+              aria-label="Case Inspector"
+              className="min-w-0 divide-y divide-[var(--border-hairline)] bg-[var(--bg-subtle)]/35"
+            >
+              <ComplaintCaseInspector complaint={complaint} userRole={user?.role} />
 
-        {/* 3. Activity History */}
-        <div className="min-w-0 xl:float-left xl:clear-left xl:w-[calc(58.333333%-12px)]">
-          <ComplaintTimelinePanel
-            key={`timeline-${complaint.id}`}
-            complaint={complaint}
-            userRole={user?.role}
-            busyAction={busyAction}
-            noteFieldErrors={noteFieldErrors}
-            onAddUpdate={(payload) =>
-              runMutation("add-update", () => addStaffProgressUpdate(token, activeComplaintId, payload), {
-                successMessage: "Guest-visible update posted.",
-                target: "note",
-                refetchAfter: true,
-              })
-            }
-          />
-        </div>
+              <div className="px-5 py-4">{workflowActionsNode}</div>
+
+              {escalationNode && <div className="px-5 py-4">{escalationNode}</div>}
+
+              {trackingControlsNode && <div className="px-5 py-4">{trackingControlsNode}</div>}
+            </aside>
+          </div>
+        )}
+
+        {/* ─── TABLET (D6): Single-column canvas + Slide-over Case Details Drawer ─── */}
+        {viewportMode === "tablet" && (
+          <div data-testid="complaint-detail-layout" className="space-y-6 p-5 sm:p-6">
+            <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
+
+            <div className="border-t border-[var(--border-hairline)] pt-5">
+              {workflowActionsNode}
+            </div>
+
+            {timelineNode}
+
+            <Drawer
+              open={inspectorDrawerOpen}
+              onClose={() => setInspectorDrawerOpen(false)}
+              title="Case Details"
+              description={complaint.reference}
+              widthClass="max-w-sm"
+            >
+              <div className="-mx-5 -my-4 divide-y divide-[var(--border-hairline)]">
+                <ComplaintCaseInspector complaint={complaint} userRole={user?.role} />
+                {escalationNode && <div className="px-5 py-4">{escalationNode}</div>}
+                {trackingControlsNode && <div className="px-5 py-4">{trackingControlsNode}</div>}
+              </div>
+            </Drawer>
+          </div>
+        )}
+
+        {/* ─── MOBILE (D7): Compact header, 3-segment tabs, sticky action bar ─── */}
+        {viewportMode === "mobile" && (
+          <div data-testid="complaint-detail-layout">
+            <div className="border-b border-[var(--border-hairline)] px-4 pb-3 pt-3.5 space-y-2.5">
+              <h1 className="text-[18px] font-semibold leading-snug tracking-[-0.02em] text-[var(--text-primary)] break-words">
+                {complaint.subject}
+              </h1>
+              <p className="text-[12px] text-[var(--text-tertiary)] break-words">
+                {isAnonymised ? "Anonymised Guest" : complaint.guestName || "Guest"}
+                {!isAnonymised && complaint.roomNumber ? ` · Room ${complaint.roomNumber}` : ""}
+                {` · ${formatDepartmentLabel(complaint.departmentKey)}`}
+                {complaint.createdAt ? ` · ${formatShortDateTime(complaint.createdAt)}` : ""}
+              </p>
+
+              <div
+                role="tablist"
+                aria-label="Complaint detail sections"
+                className="grid grid-cols-3 gap-1 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1"
+              >
+                {[
+                  { id: "details", label: "Details" },
+                  { id: "actions", label: "Actions" },
+                  { id: "activity", label: "Activity" },
+                ].map((tab) => {
+                  const selected = mobileTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => setMobileTab(tab.id)}
+                      className={[
+                        "min-h-9 rounded-[8px] px-2 py-1 text-[12.5px] font-medium transition-colors duration-[var(--duration-fast)] cursor-pointer",
+                        selected
+                          ? "bg-[var(--bg-elevated)] font-semibold text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+                      ].join(" ")}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {mobileTab === "details" && (
+              <div className="divide-y divide-[var(--border-hairline)]">
+                <div className="px-4 py-4">
+                  <ComplaintOverviewCard
+                    complaint={complaint}
+                    userRole={user?.role}
+                    hideHeading
+                  />
+                </div>
+                <ComplaintCaseInspector complaint={complaint} userRole={user?.role} />
+                {escalationNode && <div className="px-4 py-4">{escalationNode}</div>}
+                {trackingControlsNode && <div className="px-4 py-4">{trackingControlsNode}</div>}
+              </div>
+            )}
+
+            {mobileTab === "actions" && (
+              <div className="divide-y divide-[var(--border-hairline)]">
+                <div className="px-4 py-4">{workflowActionsNode}</div>
+                {escalationNode && <div className="px-4 py-4">{escalationNode}</div>}
+                {trackingControlsNode && <div className="px-4 py-4">{trackingControlsNode}</div>}
+              </div>
+            )}
+
+            {mobileTab === "activity" && (
+              <div className="px-4 pb-5">{timelineNode}</div>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* Mobile role-permitted sticky primary action bar (D7) */}
+      {mobileStickyAction && (
+        <div
+          aria-label="Primary complaint action"
+          className="fixed inset-x-0 bottom-16 z-20 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5 sm:bottom-0"
+        >
+          <Button
+            type="button"
+            variant="primary"
+            className="w-full"
+            disabled={Boolean(busyAction)}
+            loading={mobileStickyAction.kind === "start-work" && busyAction === "start-work"}
+            onClick={() => {
+              if (mobileStickyAction.kind === "start-work") {
+                runMutation("start-work", () => startStaffComplaintWork(token, activeComplaintId), {
+                  successMessage: "Work started. Complaint is now In Progress.",
+                });
+              } else {
+                setMobileTab("actions");
+              }
+            }}
+          >
+            {mobileStickyAction.label}
+          </Button>
+        </div>
+      )}
 
       <ComplaintMessagesWorkspace
         key={`messages-${complaint.id}`}
@@ -508,6 +759,11 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
         userRole={user?.role}
         busyAction={busyAction}
         commFieldErrors={commFieldErrors}
+        bottomOffsetClass={
+          hasMobileStickyBar
+            ? "bottom-[8.25rem] right-4 sm:bottom-5 sm:right-5"
+            : "bottom-20 right-4 sm:bottom-5 sm:right-5"
+        }
         onLogout={onLogout}
         onSendGuestCommunication={
           user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK"

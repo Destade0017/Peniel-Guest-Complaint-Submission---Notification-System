@@ -1063,7 +1063,7 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
     ).toBe(true);
   }
 
-  it("places Category, Department (or Unassigned), and Submitted date in the header without duplicating them in overview", async () => {
+  it("renders D4 Case Details & Assignment and Guest & Privacy in the right inspector with role-gated Suggested department", async () => {
     const assigned = buildComplaint({
       status: "ASSIGNED",
       departmentKey: "FACILITY",
@@ -1092,18 +1092,16 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
     );
 
     expect(await screen.findByText("PNL-20261216-XYZ001")).toBeInTheDocument();
-    expect(screen.getAllByText("Maintenance & Facilities")).toHaveLength(1);
+    const caseDetails = screen.getByRole("region", { name: "Case Details" });
+    expect(within(caseDetails).getByText("Maintenance & Facilities")).toBeInTheDocument();
+    expect(within(caseDetails).getByText("Facility")).toBeInTheDocument();
+    expect(within(caseDetails).getByText("Assigned", { selector: "dt" })).toBeInTheDocument();
     const departmentMeta = screen.getByText(/Department:/i);
     expect(departmentMeta).toHaveTextContent("Department: Facility");
     expect(departmentMeta.parentElement).toHaveTextContent(/Submitted\s+Dec 16, 2026/i);
-    expect(screen.queryByText("Current Assignment")).not.toBeInTheDocument();
-    expect(screen.queryByText("Complaint Overview")).not.toBeInTheDocument();
-    // Preserves assignment timestamp without repeating department name
-    expect(screen.getByText("Assigned", { selector: "dt" })).toBeInTheDocument();
 
     unmount();
 
-    // Unassigned complaint: shows Unassigned in header and preserves Suggested Department for Management only
     const unassigned = buildComplaint({ status: "SUBMITTED", departmentKey: null });
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: unassigned }));
 
@@ -1118,12 +1116,13 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
     );
 
     await screen.findByText("PNL-20261216-XYZ001");
-    expect(screen.getByText("Unassigned")).toBeInTheDocument();
-    expect(screen.getByText("Suggested Department")).toBeInTheDocument();
-    expect(screen.getByText("Facility")).toBeInTheDocument();
+    const unassignedDetails = screen.getByRole("region", { name: "Case Details" });
+    expect(within(unassignedDetails).getByText("Unassigned")).toBeInTheDocument();
+    expect(within(unassignedDetails).getByText("Suggested")).toBeInTheDocument();
+    expect(within(unassignedDetails).getByText("Facility")).toBeInTheDocument();
     unmountMgmt();
 
-    // Department does not receive Suggested Department
+    // Department does not receive Suggested department
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: unassigned }));
     render(
       <StaffComplaintDetailPage
@@ -1136,10 +1135,10 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
     );
 
     await screen.findByText("PNL-20261216-XYZ001");
-    expect(screen.queryByText("Suggested Department")).not.toBeInTheDocument();
+    expect(screen.queryByText("Suggested")).not.toBeInTheDocument();
   });
 
-  it("places Complaint Description above Guest & Stay and preserves role-specific field visibility, resolution summary, and rejection reason", async () => {
+  it("places Complaint Description before Guest & Privacy and preserves role-specific field visibility, resolution summary, and rejection reason", async () => {
     const complaint = buildComplaint({
       status: "CLOSED",
       departmentKey: "FACILITY",
@@ -1165,9 +1164,10 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
     const guestStaySection = screen.getByRole("region", { name: "Guest & Stay" });
     expectPrecedes(descriptionSection, guestStaySection);
     expect(within(descriptionSection).getByText(complaint.description)).toBeInTheDocument();
-    expect(within(guestStaySection).getByText("Guest Name")).toBeInTheDocument();
+    expect(within(guestStaySection).getByText("Guest")).toBeInTheDocument();
     expect(within(guestStaySection).getByText("Room / Apartment")).toBeInTheDocument();
     expect(within(guestStaySection).getByText("Block")).toBeInTheDocument();
+    expect(within(guestStaySection).getByText("Privacy")).toBeInTheDocument();
     expect(within(guestStaySection).getByText("ngozi@example.com")).toBeInTheDocument();
     expect(within(guestStaySection).getByText("+2348012345678")).toBeInTheDocument();
     expect(screen.getByText("Thermostat replaced and tested.")).toBeInTheDocument();
@@ -1210,7 +1210,7 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
     expect(screen.queryByText("Internal-only rejection text.")).not.toBeInTheDocument();
   });
 
-  it("maintains logical DOM order (Header -> Description -> Primary Actions -> Activity History -> Secondary Controls) without CSS order classes", async () => {
+  it("renders D4 two-column desktop workspace (Narrative + Activity History left; Case Inspector right) without CSS order classes", async () => {
     // MANAGEMENT (SUBMITTED)
     const submitted = buildComplaint({ status: "SUBMITTED" });
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: submitted }));
@@ -1227,28 +1227,22 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
 
     const subject = await screen.findByRole("heading", { level: 1, name: submitted.subject });
     const description = screen.getByRole("region", { name: "Complaint Description" });
-    const approveBtn = screen.getByRole("button", { name: "Approve Complaint" });
     const activityHeading = screen.getByText("Activity History");
-    const escalationRegion = screen.getByRole("region", { name: "Formal Escalation" });
-    const trackingRegion = screen.getByRole("region", { name: "Guest Tracking Token Controls" });
+    const inspector = screen.getByRole("complementary", { name: "Case Inspector" });
+    const approveBtn = within(inspector).getByRole("button", { name: "Approve Complaint" });
+    const escalationRegion = within(inspector).getByRole("region", { name: "Formal Escalation" });
+    const trackingRegion = within(inspector).getByRole("region", {
+      name: "Guest Tracking Token Controls",
+    });
 
     expectPrecedes(subject, description);
-    expectPrecedes(description, approveBtn);
+    expectPrecedes(description, activityHeading);
+    expectPrecedes(activityHeading, inspector);
     expectPrecedes(approveBtn, escalationRegion);
     expectPrecedes(escalationRegion, trackingRegion);
-    expectPrecedes(trackingRegion, activityHeading);
 
-    // Verify independent two-column desktop flow (7/5 proportions) and zero CSS order-* overrides
     const layoutContainer = screen.getByTestId("complaint-detail-layout");
-    expect(layoutContainer).toHaveClass("xl:flow-root");
-    expect(layoutContainer.children).toHaveLength(3);
-    expect(layoutContainer.children[0]).toHaveClass("xl:float-left", "xl:w-[calc(58.333333%-12px)]");
-    expect(layoutContainer.children[1]).toHaveClass("xl:float-right", "xl:w-[calc(41.666667%-12px)]");
-    expect(layoutContainer.children[2]).toHaveClass(
-      "xl:float-left",
-      "xl:clear-left",
-      "xl:w-[calc(58.333333%-12px)]"
-    );
+    expect(layoutContainer.children).toHaveLength(2);
     for (const slot of layoutContainer.children) {
       expect(slot.className).not.toMatch(/\border-/);
     }
@@ -1268,14 +1262,8 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
       />
     );
 
-    const deptSubject = await screen.findByRole("heading", { level: 1, name: assigned.subject });
-    const deptDescription = screen.getByRole("region", { name: "Complaint Description" });
-    const startWorkBtn = screen.getByRole("button", { name: "Start Work" });
-    const deptActivity = screen.getByText("Activity History");
-
-    expectPrecedes(deptSubject, deptDescription);
-    expectPrecedes(deptDescription, startWorkBtn);
-    expectPrecedes(startWorkBtn, deptActivity);
+    const deptInspector = await screen.findByRole("complementary", { name: "Case Inspector" });
+    expect(within(deptInspector).getByRole("button", { name: "Start Work" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Formal Escalation" })).not.toBeInTheDocument();
     expect(
       screen.queryByRole("region", { name: "Guest Tracking Token Controls" })
@@ -1295,16 +1283,13 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
       />
     );
 
-    const fdSubject = await screen.findByRole("heading", { level: 1, name: submitted.subject });
-    const fdDescription = screen.getByRole("region", { name: "Complaint Description" });
-    const fdNotice = screen.getByText("Front Desk View");
-    const fdAttention = screen.getByRole("region", { name: "Management Attention" });
-    const fdActivity = screen.getByText("Activity History");
-
-    expectPrecedes(fdSubject, fdDescription);
-    expectPrecedes(fdDescription, fdNotice);
-    expectPrecedes(fdNotice, fdAttention);
-    expectPrecedes(fdAttention, fdActivity);
+    const fdInspector = await screen.findByRole("complementary", { name: "Case Inspector" });
+    expect(within(fdInspector).getByText("Front Desk View")).toBeInTheDocument();
+    expect(within(fdInspector).getByRole("region", { name: "Management Attention" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Formal Escalation" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Guest Tracking Token Controls" })
+    ).not.toBeInTheDocument();
   });
 
   it("updates CLOSED and REJECTED Management terminal copy to reference Messages instead of retired internal notes", async () => {
@@ -1826,8 +1811,7 @@ describe("Phase S4H-6F — Chromium Review Fixes (M-1, L-1 to L-4)", () => {
     expect(toggleBtn.parentElement).toHaveClass("sm:flex-row", "sm:items-start", "sm:justify-between");
   });
 
-  it("L-4: balances Guest & Stay metadata columns to avoid an isolated third row", async () => {
-    // Management with active assignment (6 fields -> 3 + 3)
+  it("L-4: renders consistent Case Details and Guest & Privacy key-value rows in the right inspector without isolated grid rows", async () => {
     const assigned = buildComplaint({
       status: "ASSIGNED",
       departmentKey: "FACILITY",
@@ -1851,34 +1835,12 @@ describe("Phase S4H-6F — Chromium Review Fixes (M-1, L-1 to L-4)", () => {
         onLogout={vi.fn()}
       />
     );
-    const emailEl1 = await screen.findByText("ngozi@example.com");
-    expect(emailEl1.parentElement).toHaveClass("sm:col-span-1");
-    expect(emailEl1.parentElement).not.toHaveClass("sm:col-span-2");
+    const guestStay1 = await screen.findByRole("region", { name: "Guest & Stay" });
+    expect(guestStay1.querySelector("dl")).toHaveClass("space-y-2.5");
+    expect(within(guestStay1).getByText("ngozi@example.com")).toBeInTheDocument();
+    expect(within(guestStay1).getByText("Privacy")).toBeInTheDocument();
     unmount1();
 
-    // Management without Assigned or Suggested Department (5 fields -> 3 + (2+1))
-    const closedNoMeta = buildComplaint({
-      status: "CLOSED",
-      departmentKey: "FACILITY",
-      suggestedDepartmentKey: null,
-      assignments: [],
-    });
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: closedNoMeta }));
-
-    const { unmount: unmount2 } = render(
-      <StaffComplaintDetailPage
-        token="mgmt-jwt"
-        user={MGMT_USER}
-        complaintId="cmp-1"
-        onBack={vi.fn()}
-        onLogout={vi.fn()}
-      />
-    );
-    const emailEl2 = await screen.findByText("ngozi@example.com");
-    expect(emailEl2.parentElement).toHaveClass("sm:col-span-2");
-    unmount2();
-
-    // Department with Assigned date (4 fields -> 2 + 2)
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: assigned }));
     render(
       <StaffComplaintDetailPage
@@ -1889,8 +1851,10 @@ describe("Phase S4H-6F — Chromium Review Fixes (M-1, L-1 to L-4)", () => {
         onLogout={vi.fn()}
       />
     );
-    const guestStay = await screen.findByRole("region", { name: "Guest & Stay" });
-    expect(guestStay.querySelector("dl")).toHaveClass("sm:grid-cols-2");
+    const guestStayDept = await screen.findByRole("region", { name: "Guest & Stay" });
+    expect(within(guestStayDept).queryByText("Guest Email")).not.toBeInTheDocument();
+    expect(within(guestStayDept).queryByText("Guest Phone")).not.toBeInTheDocument();
+    expect(within(guestStayDept).getByText("Privacy")).toBeInTheDocument();
   });
 
   it("N-1: wraps normal and unusually long guest email addresses naturally with break-words and min-w-0 without exposing them to DEPARTMENT", async () => {
@@ -1905,7 +1869,6 @@ describe("Phase S4H-6F — Chromium Review Fixes (M-1, L-1 to L-4)", () => {
       ],
     };
 
-    // Normal email address (e.g. 1280px 3-column grid)
     const normalEmail = "qa.guest1@peniel.example";
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       mockJsonResponse({
@@ -1929,13 +1892,11 @@ describe("Phase S4H-6F — Chromium Review Fixes (M-1, L-1 to L-4)", () => {
     );
 
     const normalDd = await screen.findByText(normalEmail);
-    expect(normalDd).toHaveClass("break-words");
+    expect(normalDd).toHaveClass("break-words", "min-w-0");
     expect(normalDd).not.toHaveClass("break-all");
-    expect(normalDd.parentElement).toHaveClass("min-w-0", "sm:col-span-1");
     expect(normalDd.querySelector("wbr")).toBeInTheDocument();
     unmountNormal();
 
-    // Unusually long email address
     const longEmail =
       "christopher.longname.guest.account@extraordinary-hospitality-apartments.example.com";
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
@@ -1960,13 +1921,11 @@ describe("Phase S4H-6F — Chromium Review Fixes (M-1, L-1 to L-4)", () => {
     );
 
     const longDd = await screen.findByText(longEmail);
-    expect(longDd).toHaveClass("break-words");
+    expect(longDd).toHaveClass("break-words", "min-w-0");
     expect(longDd).not.toHaveClass("break-all");
-    expect(longDd.parentElement).toHaveClass("min-w-0", "sm:col-span-1");
     expect(longDd.querySelector("wbr")).toBeInTheDocument();
     unmountLong();
 
-    // DEPARTMENT must never see guest email
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       mockJsonResponse({
         data: buildComplaint({
@@ -1991,5 +1950,130 @@ describe("Phase S4H-6F — Chromium Review Fixes (M-1, L-1 to L-4)", () => {
     await screen.findByRole("region", { name: "Guest & Stay" });
     expect(screen.queryByText(longEmail)).not.toBeInTheDocument();
     expect(screen.queryByText("Guest Email")).not.toBeInTheDocument();
+  });
+});
+
+describe("Phase 4 — Responsive D6 Tablet Drawer & D7 Mobile Workspace", () => {
+  const originalMatchMedia = window.matchMedia;
+
+  function mockViewport(mode) {
+    window.matchMedia = vi.fn((query) => ({
+      matches:
+        (mode === "mobile" && query.includes("max-width: 767px")) ||
+        (mode === "tablet" && query.includes("min-width: 768px") && query.includes("max-width: 1023px")),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+  }
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+    vi.restoreAllMocks();
+  });
+
+  it("D6 Tablet: opens Case Details slide-over Drawer with role-gated inspector sections", async () => {
+    mockViewport("tablet");
+    const user = userEvent.setup();
+    const complaint = buildComplaint({ status: "SUBMITTED" });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: complaint }));
+
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const caseDetailsBtn = await screen.findByRole("button", { name: "Case Details" });
+    expect(caseDetailsBtn).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText(/Priority/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Stay Dates/i)).not.toBeInTheDocument();
+
+    await user.click(caseDetailsBtn);
+    const drawer = await screen.findByRole("dialog");
+    expect(within(drawer).getByRole("region", { name: "Case Details" })).toBeInTheDocument();
+    expect(within(drawer).getByRole("region", { name: "Guest & Stay" })).toBeInTheDocument();
+    expect(within(drawer).getByRole("region", { name: "Formal Escalation" })).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole("region", { name: "Guest Tracking Token Controls" })
+    ).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("D7 Mobile: switches Details / Actions / Activity tabs and renders sticky primary action only for role-permitted states", async () => {
+    mockViewport("mobile");
+    const user = userEvent.setup();
+    const submitted = buildComplaint({ status: "SUBMITTED" });
+
+    // MANAGEMENT on SUBMITTED -> sticky bar shown
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: submitted }));
+    const { unmount } = render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const tablist = await screen.findByRole("tablist", { name: "Complaint detail sections" });
+    expect(within(tablist).getByRole("tab", { name: "Details" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("region", { name: "Complaint Description" })).toBeInTheDocument();
+
+    const stickyBtn = screen.getByRole("button", { name: "Review Complaint" });
+    await user.click(stickyBtn);
+    expect(within(tablist).getByRole("tab", { name: "Actions" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Approve Complaint" })).toBeInTheDocument();
+
+    await user.click(within(tablist).getByRole("tab", { name: "Activity" }));
+    expect(screen.getByText("Activity History")).toBeInTheDocument();
+    unmount();
+
+    // FRONT_DESK on SUBMITTED -> NO sticky bottom action bar
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse({ data: submitted }));
+    const { unmount: unmountFd } = render(
+      <StaffComplaintDetailPage
+        token="fd-jwt"
+        user={FRONT_DESK_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    await screen.findByRole("tablist", { name: "Complaint detail sections" });
+    expect(screen.queryByRole("button", { name: "Review Complaint" })).not.toBeInTheDocument();
+    unmountFd();
+
+    // CLOSED complaint -> NO sticky bottom action bar even for MANAGEMENT
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ data: buildComplaint({ status: "CLOSED" }) })
+    );
+    render(
+      <StaffComplaintDetailPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        complaintId="cmp-1"
+        onBack={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    await screen.findByRole("tablist", { name: "Complaint detail sections" });
+    expect(screen.queryByLabelText("Primary complaint action")).not.toBeInTheDocument();
   });
 });

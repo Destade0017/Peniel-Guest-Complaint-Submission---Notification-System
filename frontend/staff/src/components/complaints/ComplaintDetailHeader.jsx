@@ -53,20 +53,22 @@ export function ComplaintDetailHeader({
 
   if (viewportMode === "mobile") {
     return (
-      <div className="sticky top-14 z-10 flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2.5">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Back to Complaints"
-          className="inline-flex min-h-9 shrink-0 items-center gap-0.5 rounded-[8px] px-1.5 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-muted-surface)] hover:text-[var(--text-primary)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          <ChevronLeftIcon />
-          <span>Cases</span>
-        </button>
+      <div className="sticky top-14 z-10 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2.5">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back to Complaints"
+            className="inline-flex min-h-8 shrink-0 items-center gap-0.5 rounded-[8px] px-1 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-muted-surface)] hover:text-[var(--text-primary)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <ChevronLeftIcon />
+            <span>Cases</span>
+          </button>
 
-        <span className="min-w-0 truncate font-mono text-[12.5px] font-semibold tracking-tight text-[var(--text-primary)] tabular-nums">
-          {complaint.reference}
-        </span>
+          <span className="font-mono text-[12px] font-semibold tracking-tight text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+            {complaint.reference}
+          </span>
+        </div>
 
         <div className="shrink-0">
           <StatusBadge status={complaint.status} />
@@ -78,8 +80,8 @@ export function ComplaintDetailHeader({
   return (
     <div className="sticky top-14 z-10 bg-[var(--bg-elevated)]">
       {/* Desktop D4 / Tablet D6 Sticky Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3 sm:px-6">
-        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-2.5">
+      <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3 sm:px-6">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-2.5">
           <button
             type="button"
             onClick={onBack}

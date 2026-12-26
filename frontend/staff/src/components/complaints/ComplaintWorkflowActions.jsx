@@ -35,6 +35,7 @@ export function ComplaintWorkflowActions({
   onReturnResolution,
   onCloseLegacyResolved,
 }) {
+  const isBusy = Boolean(busyAction);
   const sectionShellClass = embedded
     ? "space-y-3"
     : "rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3";
@@ -132,9 +133,9 @@ export function ComplaintWorkflowActions({
       return (
         <section
           aria-label="Complaint Review Actions"
-          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)]"
+          className={sectionShellClass}
         >
-          <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+          <h2 className={headingClass}>
             Complaint Review
           </h2>
 
@@ -322,11 +323,11 @@ export function ComplaintWorkflowActions({
       return (
         <section
           aria-label="Reassign Department"
-          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3"
+          className={sectionShellClass}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+              <h2 className={headingClass}>
                 Reassign Department
               </h2>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
@@ -464,66 +465,87 @@ export function ComplaintWorkflowActions({
         }
       }
 
-      return (
-        <Card className="rounded-xl">
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-3.5">
+      const resolutionContent = (
+        <div className="space-y-4">
+          <div className="space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="text-[15px]">Review Proposed Resolution</CardTitle>
+              {embedded ? (
+                <h2 className={headingClass}>Review Proposed Resolution</h2>
+              ) : (
+                <CardTitle className="text-[15px]">Review Proposed Resolution</CardTitle>
+              )}
               <Badge tone="warning">Pending Management Review</Badge>
             </div>
-            <CardDescription>
+            <p className="text-xs text-[var(--text-secondary)]">
               Approve to permanently close this complaint, or return it to the assigned department
               for further work.
-            </CardDescription>
-          </CardHeader>
+            </p>
+          </div>
 
-          <CardContent className="pt-4 space-y-4">
-            {pendingResolution && (
-              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 p-4 space-y-1.5">
-                <p className="text-xs font-medium text-[var(--text-tertiary)]">
-                  Submitted by {pendingResolution.submittedByLabel || "Assigned Department"}
-                </p>
-                <p className="text-[14px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words">
-                  {pendingResolution.summary}
-                </p>
-              </div>
-            )}
-
-            <Textarea
-              id="resolution-review-note"
-              label="Management Review Note"
-              rows={3}
-              value={reviewNote}
-              disabled={isBusy}
-              hint="Optional when approving; required when returning a resolution for revision."
-              error={reviewErrors.reviewNote || actionFieldErrors.reviewNote}
-              placeholder="Add approval remarks or explain what needs to be revised..."
-              onChange={(e) => {
-                setReviewNote(e.target.value);
-                setReviewErrors({});
-              }}
-            />
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                variant="primary"
-                loading={busyAction === "approve"}
-                disabled={isBusy}
-                onClick={() => setApproveConfirmOpen(true)}
-              >
-                Approve &amp; Close Complaint
-              </Button>
-              <Button
-                variant="secondary"
-                loading={busyAction === "return"}
-                disabled={isBusy}
-                onClick={handleReturnClick}
-              >
-                Return Resolution
-              </Button>
+          {pendingResolution && (
+            <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 p-3 space-y-1.5">
+              <p className="text-xs font-medium text-[var(--text-tertiary)]">
+                Submitted by {pendingResolution.submittedByLabel || "Assigned Department"}
+              </p>
+              <p className="text-[13.5px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words">
+                {pendingResolution.summary}
+              </p>
             </div>
-          </CardContent>
+          )}
 
+          <Textarea
+            id="resolution-review-note"
+            label="Management Review Note"
+            rows={3}
+            value={reviewNote}
+            disabled={isBusy}
+            hint="Optional when approving; required when returning a resolution for revision."
+            error={reviewErrors.reviewNote || actionFieldErrors.reviewNote}
+            placeholder="Add approval remarks or explain what needs to be revised..."
+            onChange={(e) => {
+              setReviewNote(e.target.value);
+              setReviewErrors({});
+            }}
+          />
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="primary"
+              loading={busyAction === "approve"}
+              disabled={isBusy}
+              onClick={() => setApproveConfirmOpen(true)}
+            >
+              Approve &amp; Close Complaint
+            </Button>
+            <Button
+              variant="secondary"
+              loading={busyAction === "return"}
+              disabled={isBusy}
+              onClick={handleReturnClick}
+            >
+              Return Resolution
+            </Button>
+          </div>
+        </div>
+      );
+
+      return embedded ? (
+        <section aria-label="Review Proposed Resolution" className="space-y-3">
+          {resolutionContent}
+          <ConfirmDialog
+            open={approveConfirmOpen}
+            onClose={() => setApproveConfirmOpen(false)}
+            onConfirm={confirmApprove}
+            title="Approve resolution and close complaint?"
+            description="Closing a complaint is permanent and cannot be reopened. The approved resolution will be recorded on the complaint."
+            confirmLabel="Approve & Close"
+            confirmVariant="primary"
+            loading={busyAction === "approve"}
+          />
+        </section>
+      ) : (
+        <Card className="rounded-xl">
+          <CardContent className="pt-5">{resolutionContent}</CardContent>
           <ConfirmDialog
             open={approveConfirmOpen}
             onClose={() => setApproveConfirmOpen(false)}
@@ -619,10 +641,10 @@ export function ComplaintWorkflowActions({
       return (
         <section
           aria-label="Department Action"
-          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-3"
+          className={sectionShellClass}
         >
           <div>
-            <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+            <h2 className={headingClass}>
               Department Action
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
@@ -666,46 +688,56 @@ export function ComplaintWorkflowActions({
         }
       }
 
-      return (
-        <Card className="rounded-xl">
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-3.5">
-            <CardTitle className="text-[15px]">Submit Proposed Resolution</CardTitle>
-            <CardDescription>
+      const deptResolutionForm = (
+        <form onSubmit={handleResolutionSubmit} noValidate className="space-y-4">
+          <div className="space-y-1">
+            {embedded ? (
+              <h2 className={headingClass}>Submit Proposed Resolution</h2>
+            ) : (
+              <CardTitle className="text-[15px]">Submit Proposed Resolution</CardTitle>
+            )}
+            <p className="text-xs text-[var(--text-secondary)]">
               Describe the actions taken to resolve the issue. Management will review before closing
               the complaint.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-4">
-            <form onSubmit={handleResolutionSubmit} noValidate className="space-y-4">
-              <Textarea
-                id="department-resolution-summary"
-                label="Resolution Summary"
-                required
-                rows={4}
-                value={resolutionSummary}
-                disabled={isBusy}
-                hint="5 to 2000 characters."
-                error={
-                  resolutionErrors.summary ||
-                  actionFieldErrors.summary ||
-                  actionFieldErrors.resolutionSummary
-                }
-                placeholder="Describe what was inspected, repaired, or resolved..."
-                onChange={(e) => {
-                  setResolutionSummary(e.target.value);
-                  setResolutionErrors({});
-                }}
-              />
-              <Button
-                type="submit"
-                variant="primary"
-                loading={busyAction === "submit-resolution"}
-                disabled={isBusy}
-              >
-                Submit Resolution for Review
-              </Button>
-            </form>
-          </CardContent>
+            </p>
+          </div>
+          <Textarea
+            id="department-resolution-summary"
+            label="Resolution Summary"
+            required
+            rows={4}
+            value={resolutionSummary}
+            disabled={isBusy}
+            hint="5 to 2000 characters."
+            error={
+              resolutionErrors.summary ||
+              actionFieldErrors.summary ||
+              actionFieldErrors.resolutionSummary
+            }
+            placeholder="Describe what was inspected, repaired, or resolved..."
+            onChange={(e) => {
+              setResolutionSummary(e.target.value);
+              setResolutionErrors({});
+            }}
+          />
+          <Button
+            type="submit"
+            variant="primary"
+            loading={busyAction === "submit-resolution"}
+            disabled={isBusy}
+          >
+            Submit Resolution for Review
+          </Button>
+        </form>
+      );
+
+      return embedded ? (
+        <section aria-label="Submit Proposed Resolution" className="space-y-3">
+          {deptResolutionForm}
+        </section>
+      ) : (
+        <Card className="rounded-xl">
+          <CardContent className="pt-5">{deptResolutionForm}</CardContent>
         </Card>
       );
     }
@@ -730,9 +762,9 @@ export function ComplaintWorkflowActions({
   return (
     <section
       aria-label="Front Desk View"
-      className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-xs)] space-y-1"
+      className={sectionShellClass}
     >
-      <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">Front Desk View</h2>
+      <h2 className={headingClass}>Front Desk View</h2>
       <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
         Management oversees assignment, rejection, and closure decisions. You can post guest-visible
         tracking updates below, request Management attention, or use Messages for internal staff
