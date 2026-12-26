@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StaffFeedbackDetailPage } from "../pages/StaffFeedbackDetailPage.jsx";
+import { FeedbackDetailWorkspace } from "../components/feedback/FeedbackDetailWorkspace.jsx";
 
 const MGMT_USER = {
   id: "u-mgmt",
@@ -479,5 +480,342 @@ describe("Task 5E-3 — StaffFeedbackDetailPage", () => {
       await user.click(screen.getByRole("button", { name: "Mark as Reviewed" }));
       await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1));
     });
+  });
+});
+
+describe("Phase 6B — FeedbackDetailWorkspace Extraction & Race Hardening", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("supports embedded mode with headerActions and notifies onFeedbackUpdated after status mutations", async () => {
+    const user = userEvent.setup();
+    const initial = makeFeedback({ id: "fb-emb", status: "NEW" });
+    const reviewed = makeFeedback({ id: "fb-emb", status: "REVIEWED" });
+    const onFeedbackUpdated = vi.fn();
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJson({ data: initial }))
+      .mockResolvedValueOnce(mockJson({ data: reviewed }));
+
+    render(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-emb"
+        embedded
+        headerActions={<button type="button">Open Full View</button>}
+        onFeedbackUpdated={onFeedbackUpdated}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("PFB-20261216-XYZ999")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Full View" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Back to Feedback/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Mark as Reviewed" }));
+    expect(await screen.findByText(/Status updated to Reviewed/i)).toBeInTheDocument();
+    expect(onFeedbackUpdated).toHaveBeenCalledWith(reviewed);
+  });
+
+  it("prevents stale detail fetches, stale errors, and stale finally handlers from overwriting active feedback B", async () => {
+    let resolveA;
+    let rejectAError;
+    let callNum = 0;
+
+    const fbB = makeFeedback({
+      id: "fb-B",
+      reference: "PFB-20261216-BBBBBB",
+      message: "Active feedback B message.",
+    });
+    const fbA = makeFeedback({
+      id: "fb-A",
+      reference: "PFB-20261216-AAAAAA",
+      message: "Stale feedback A message.",
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+      callNum += 1;
+      const target = String(url);
+      if (target.endsWith("/fb-A")) {
+        if (callNum === 1) {
+          return new Promise((resolve) => {
+            resolveA = resolve;
+          });
+        }
+        return new Promise((_, reject) => {
+          rejectAError = reject;
+        });
+      }
+      if (target.endsWith("/fb-B")) {
+        return Promise.resolve(mockJson({ data: fbB }));
+      }
+      return Promise.resolve(mockJson({ data: fbB }));
+    });
+
+    const { rerender } = render(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-A"
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/Loading feedback details/i)).toBeInTheDocument();
+
+    // Switch to B before A resolves; B resolves first
+    rerender(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-B"
+        onLogout={vi.fn()}
+      />
+    );
+    expect(await screen.findByText("PFB-20261216-BBBBBB")).toBeInTheDocument();
+    expect(screen.getByText("Active feedback B message.")).toBeInTheDocument();
+
+    // Resolve stale A -> B must stay visible
+    resolveA(mockJson({ data: fbA }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByText("PFB-20261216-BBBBBB")).toBeInTheDocument();
+    expect(screen.getByText("Active feedback B message.")).toBeInTheDocument();
+    expect(screen.queryByText("PFB-20261216-AAAAAA")).not.toBeInTheDocument();
+    expect(screen.queryByText("Stale feedback A message.")).not.toBeInTheDocument();
+
+    // Also verify a stale error from A never replaces B with an error screen
+    rerender(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-A"
+        onLogout={vi.fn()}
+      />
+    );
+    rerender(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-B"
+        onLogout={vi.fn()}
+      />
+    );
+    expect(await screen.findByText("PFB-20261216-BBBBBB")).toBeInTheDocument();
+
+    rejectAError({ status: 500, message: "Stale A error should be ignored." });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByText("PFB-20261216-BBBBBB")).toBeInTheDocument();
+    expect(screen.queryByText(/Stale A error should be ignored/i)).not.toBeInTheDocument();
+  });
+
+  it("prevents a stale Internal Note POST on feedback A from overwriting feedback B or clearing B's draft", async () => {
+    const user = userEvent.setup();
+    let resolveNoteA;
+    const fbA = makeFeedback({ id: "fb-A", reference: "PFB-NOTE-AAA" });
+    const fbB = makeFeedback({ id: "fb-B", reference: "PFB-NOTE-BBB" });
+    const onFeedbackUpdated = vi.fn();
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
+      const target = String(url);
+      if (target.endsWith("/fb-A/notes") && init?.method === "POST") {
+        return new Promise((resolve) => {
+          resolveNoteA = resolve;
+        });
+      }
+      if (target.endsWith("/fb-A")) return Promise.resolve(mockJson({ data: fbA }));
+      if (target.endsWith("/fb-B")) return Promise.resolve(mockJson({ data: fbB }));
+      return Promise.resolve(mockJson({ data: fbB }));
+    });
+
+    const { rerender } = render(
+      <FeedbackDetailWorkspace
+        token="jwt-dept"
+        user={DEPT_USER}
+        feedbackId="fb-A"
+        onFeedbackUpdated={onFeedbackUpdated}
+        onLogout={vi.fn()}
+      />
+    );
+
+    await screen.findByText("PFB-NOTE-AAA");
+    await user.type(screen.getByLabelText("Internal Note"), "Draft note for feedback A");
+    await user.click(screen.getByRole("button", { name: "Add Internal Note" }));
+    await waitFor(() => expect(typeof resolveNoteA).toBe("function"));
+
+    // Switch to B and type an unsaved draft on B
+    rerender(
+      <FeedbackDetailWorkspace
+        token="jwt-dept"
+        user={DEPT_USER}
+        feedbackId="fb-B"
+        onFeedbackUpdated={onFeedbackUpdated}
+        onLogout={vi.fn()}
+      />
+    );
+    await screen.findByText("PFB-NOTE-BBB");
+    const draftInputB = screen.getByLabelText("Internal Note");
+    await user.type(draftInputB, "Unsaved draft belonging to B");
+
+    // Resolve stale note POST from A -> B's view, draft, and button must be completely untouched
+    resolveNoteA(mockJson({ data: { id: "act-stale-A" } }, 201));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByText("PFB-NOTE-BBB")).toBeInTheDocument();
+    expect(draftInputB).toHaveValue("Unsaved draft belonging to B");
+    expect(screen.queryByText("Internal note added.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add Internal Note" })).not.toBeDisabled();
+    expect(onFeedbackUpdated).not.toHaveBeenCalled();
+  });
+
+  it("prevents stale status mutation and 409 silent refresh from feedback A from affecting feedback B", async () => {
+    const user = userEvent.setup();
+    let resolveStatusA;
+    let resolveRefreshA;
+    const fbA = makeFeedback({ id: "fb-A", reference: "PFB-STAT-AAA", status: "NEW" });
+    const fbB = makeFeedback({ id: "fb-B", reference: "PFB-STAT-BBB", status: "REVIEWED" });
+    const onFeedbackUpdated = vi.fn();
+
+    let fbAGets = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
+      const target = String(url);
+      if (target.endsWith("/fb-A/status") && init?.method === "PATCH") {
+        return new Promise((resolve) => {
+          resolveStatusA = resolve;
+        });
+      }
+      if (target.endsWith("/fb-A")) {
+        fbAGets += 1;
+        if (fbAGets === 1) return Promise.resolve(mockJson({ data: fbA }));
+        return new Promise((resolve) => {
+          resolveRefreshA = resolve;
+        });
+      }
+      if (target.endsWith("/fb-B")) return Promise.resolve(mockJson({ data: fbB }));
+      return Promise.resolve(mockJson({ data: fbB }));
+    });
+
+    const { rerender } = render(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-A"
+        onFeedbackUpdated={onFeedbackUpdated}
+        onLogout={vi.fn()}
+      />
+    );
+
+    await screen.findByText("PFB-STAT-AAA");
+    await user.click(screen.getByRole("button", { name: "Mark as Reviewed" }));
+    await waitFor(() => expect(typeof resolveStatusA).toBe("function"));
+
+    // Switch to B while A's status PATCH is still in-flight
+    rerender(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-B"
+        onFeedbackUpdated={onFeedbackUpdated}
+        onLogout={vi.fn()}
+      />
+    );
+    expect(await screen.findByText("PFB-STAT-BBB")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mark as Action Required" })).toBeInTheDocument();
+
+    // Resolve stale A PATCH with 200 -> must NOT overwrite B or call onFeedbackUpdated
+    resolveStatusA(mockJson({ data: { ...fbA, status: "REVIEWED" } }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByText("PFB-STAT-BBB")).toBeInTheDocument();
+    expect(screen.queryByText(/Status updated to Reviewed/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mark as Action Required" })).toBeInTheDocument();
+    expect(onFeedbackUpdated).not.toHaveBeenCalled();
+
+    // Also guard stale 409 silent refresh from A when switching to B
+    rerender(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-A"
+        onFeedbackUpdated={onFeedbackUpdated}
+        onLogout={vi.fn()}
+      />
+    );
+    await waitFor(() => expect(typeof resolveRefreshA).toBe("function"));
+    rerender(
+      <FeedbackDetailWorkspace
+        token="jwt-mgmt"
+        user={MGMT_USER}
+        feedbackId="fb-B"
+        onFeedbackUpdated={onFeedbackUpdated}
+        onLogout={vi.fn()}
+      />
+    );
+    expect(await screen.findByText("PFB-STAT-BBB")).toBeInTheDocument();
+    resolveRefreshA(mockJson({ data: { ...fbA, status: "COMPLETED" } }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByText("PFB-STAT-BBB")).toBeInTheDocument();
+    expect(screen.queryByText("PFB-STAT-AAA")).not.toBeInTheDocument();
+    expect(onFeedbackUpdated).not.toHaveBeenCalled();
+  });
+
+  it("renders Warm Amber staff-only internal notes styling, keeps Guest Remark distinct, and hides contaminated PII for DEPARTMENT", async () => {
+    const contaminated = makeFeedback({
+      id: "fb-contam",
+      status: "ARCHIVED",
+      email: "leaked-dept-email@example.com",
+      phone: "+2349990001111",
+      activities: [
+        {
+          id: "act-note",
+          actorRole: "DEPARTMENT",
+          actorLabel: "Facility Department",
+          action: "NOTE_ADDED",
+          fromStatus: null,
+          toStatus: null,
+          note: "Staff-only inspection follow-up.",
+          createdAt: "2026-12-16T11:00:00.000Z",
+        },
+      ],
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJson({ data: contaminated }));
+
+    render(
+      <FeedbackDetailWorkspace
+        token="jwt-dept"
+        user={DEPT_USER}
+        feedbackId="fb-contam"
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("PFB-20261216-XYZ999")).toBeInTheDocument();
+    expect(screen.queryByText("leaked-dept-email@example.com")).not.toBeInTheDocument();
+    expect(screen.queryByText("+2349990001111")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Status Management" })).not.toBeInTheDocument();
+
+    const guestRemark = screen.getByRole("region", { name: "Feedback Message" });
+    expect(guestRemark.innerHTML).not.toContain("--staff-internal-");
+
+    const noteRegion = screen.getByRole("region", { name: "Add Internal Note" });
+    expect(noteRegion.innerHTML).toContain("--staff-internal-");
+    expect(noteRegion).toHaveTextContent(/INTERNAL NOTE · STAFF ONLY/i);
+    expect(screen.getByText("Staff-only inspection follow-up.").closest("li").innerHTML).toContain(
+      "--staff-internal-"
+    );
   });
 });
