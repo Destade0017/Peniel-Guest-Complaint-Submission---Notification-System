@@ -142,7 +142,9 @@ describe("Phase S4G — Guest PII Anonymisation Removed from Staff Portal", () =
     expect(screen.getByRole("button", { name: "Reassign Complaint" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Formal Escalation" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Guest Tracking Token Controls" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Messages/i })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Communications" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Internal Conversation/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Guest Email/i })).toBeInTheDocument();
     unmount();
 
     // Submitted complaint: Assign and Reject remain available

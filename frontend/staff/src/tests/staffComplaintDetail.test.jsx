@@ -1453,7 +1453,11 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     await user.keyboard("{ArrowRight}");
     expect(resolutionsTab).toHaveFocus();
     expect(resolutionsTab).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", resolutionsTab.id);
+    const activePanelId = resolutionsTab.getAttribute("aria-controls");
+    expect(document.getElementById(activePanelId)).toHaveAttribute(
+      "aria-labelledby",
+      resolutionsTab.id
+    );
 
     await user.keyboard("{End}");
     expect(auditTab).toHaveFocus();
