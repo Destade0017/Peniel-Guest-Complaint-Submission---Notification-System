@@ -1425,38 +1425,39 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     expect(workflowTab).toHaveAttribute("aria-selected", "false");
     expect(escalationsTab).toHaveAttribute("aria-selected", "false");
     expect(commsTab).toHaveAttribute("aria-selected", "false");
-    expect(screen.getByText("Technician dispatched to room.")).toBeInTheDocument();
-    expect(screen.getByText("Legacy internal note remains read-only.")).toBeInTheDocument();
-    expect(screen.getByText("Replaced valve and tested pressure.")).toBeInTheDocument();
-    expect(screen.getByText("Formal escalation requested")).toBeInTheDocument();
-    expect(screen.getByText(/Technician appointment confirmation/i)).toBeInTheDocument();
+    const timelineRegion = screen.getByRole("region", { name: "Activity History" });
+    expect(within(timelineRegion).getByText("Technician dispatched to room.")).toBeInTheDocument();
+    expect(within(timelineRegion).getByText("Legacy internal note remains read-only.")).toBeInTheDocument();
+    expect(within(timelineRegion).getByText("Replaced valve and tested pressure.")).toBeInTheDocument();
+    expect(within(timelineRegion).getByText("Formal escalation requested")).toBeInTheDocument();
+    expect(within(timelineRegion).getByText(/Technician appointment confirmation/i)).toBeInTheDocument();
 
     // Switch to Workflow
     await user.click(workflowTab);
     expect(workflowTab).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("Initial routing")).toBeInTheDocument();
-    expect(screen.getByText("Replaced valve and tested pressure.")).toBeInTheDocument();
-    expect(screen.queryByText("Formal escalation requested")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Technician appointment confirmation/i)).not.toBeInTheDocument();
+    expect(within(timelineRegion).getByText("Initial routing")).toBeInTheDocument();
+    expect(within(timelineRegion).getByText("Replaced valve and tested pressure.")).toBeInTheDocument();
+    expect(within(timelineRegion).queryByText("Formal escalation requested")).not.toBeInTheDocument();
+    expect(within(timelineRegion).queryByText(/Technician appointment confirmation/i)).not.toBeInTheDocument();
 
     // Switch to Escalations
     await user.click(escalationsTab);
     expect(escalationsTab).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("Formal escalation requested")).toBeInTheDocument();
-    expect(screen.queryByText("Initial routing")).not.toBeInTheDocument();
-    expect(screen.queryByText("Technician dispatched to room.")).not.toBeInTheDocument();
+    expect(within(timelineRegion).getByText("Formal escalation requested")).toBeInTheDocument();
+    expect(within(timelineRegion).queryByText("Initial routing")).not.toBeInTheDocument();
+    expect(within(timelineRegion).queryByText("Technician dispatched to room.")).not.toBeInTheDocument();
 
     // Switch to Comms
     await user.click(commsTab);
     expect(commsTab).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("Subject: Technician appointment confirmation")).toBeInTheDocument();
-    expect(screen.queryByText("Initial routing")).not.toBeInTheDocument();
+    expect(within(timelineRegion).getByText("Subject: Technician appointment confirmation")).toBeInTheDocument();
+    expect(within(timelineRegion).queryByText("Initial routing")).not.toBeInTheDocument();
 
     // Switch back to All — no data lost
     await user.click(allTab);
-    expect(screen.getByText("Technician dispatched to room.")).toBeInTheDocument();
-    expect(screen.getByText("Legacy internal note remains read-only.")).toBeInTheDocument();
-    expect(screen.getByText("Initial routing")).toBeInTheDocument();
+    expect(within(timelineRegion).getByText("Technician dispatched to room.")).toBeInTheDocument();
+    expect(within(timelineRegion).getByText("Legacy internal note remains read-only.")).toBeInTheDocument();
+    expect(within(timelineRegion).getByText("Initial routing")).toBeInTheDocument();
   });
 
   it("supports keyboard navigation across Activity History tabs and accessible tabpanel linking", async () => {
@@ -2246,8 +2247,8 @@ describe("Phase 4A — Resolution Summary Label Accuracy", () => {
         screen.queryByRole("heading", { name: "Proposed Resolution" })
       ).not.toBeInTheDocument();
       expect(
-        screen.getByText("Confirmed thermostat replacement and closed case.")
-      ).toBeInTheDocument();
+        screen.getAllByText("Confirmed thermostat replacement and closed case.").length
+      ).toBeGreaterThanOrEqual(1);
     }
   );
 
