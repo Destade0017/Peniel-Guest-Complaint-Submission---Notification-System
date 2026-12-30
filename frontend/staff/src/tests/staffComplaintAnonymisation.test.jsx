@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { StaffComplaintDetailPage } from "../pages/StaffComplaintDetailPage.jsx";
 
 const MGMT_USER = {
@@ -116,12 +117,23 @@ describe("Phase S4G — Guest PII Anonymisation Removed from Staff Portal", () =
   });
 
   it("preserves Management authorised operational controls on active and submitted complaints", async () => {
-    // Active complaint: Activity History, Reassign, Tracking Controls, Messages (no Formal Escalation)
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      mockJsonResponse({
-        data: buildComplaint({ status: "IN_PROGRESS", closedAt: null }),
-      })
-    );
+    // Active complaint: Activity History, Reassign, Tracking Controls, floating Messages (no Formal Escalation)
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      if (String(input).includes("/messages")) {
+        return Promise.resolve(
+          mockJsonResponse({
+            data: [],
+            pageInfo: { hasMore: false, nextCursor: null, prevCursor: null, limit: 50 },
+            permissions: { canPost: true, readOnlyReason: null },
+          })
+        );
+      }
+      return Promise.resolve(
+        mockJsonResponse({
+          data: buildComplaint({ status: "IN_PROGRESS", closedAt: null }),
+        })
+      );
+    });
 
     const { unmount } = render(
       <StaffComplaintDetailPage
@@ -133,15 +145,19 @@ describe("Phase S4G — Guest PII Anonymisation Removed from Staff Portal", () =
       />
     );
 
+    const user = userEvent.setup();
     expect(await screen.findByText("PNL-20250101-ANO001")).toBeInTheDocument();
     expectNoAnonymisationControls();
     expect(screen.getByText("Activity History")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reassign Complaint" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Formal Escalation" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Guest Tracking Token Controls" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Communications" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Internal Conversation/i })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Guest Email/i })).toBeInTheDocument();
+    const messagesBtn = screen.getByRole("button", { name: /^Messages/i });
+    expect(screen.queryByRole("dialog", { name: "Messages" })).not.toBeInTheDocument();
+    await user.click(messagesBtn);
+    const messagesDrawer = await screen.findByRole("dialog", { name: "Messages" });
+    expect(within(messagesDrawer).getByRole("tab", { name: /Internal Conversation/i })).toBeInTheDocument();
+    expect(within(messagesDrawer).getByRole("tab", { name: /Guest Email/i })).toBeInTheDocument();
     unmount();
 
     // Submitted complaint: Assign and Reject remain available

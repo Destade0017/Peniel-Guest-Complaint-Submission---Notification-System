@@ -2069,7 +2069,7 @@ describe("Phase 4 — Responsive D6 Tablet Drawer & D7 Mobile Workspace", () => 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("D7 Mobile: uses Details | Messages | Activity tabs, keeps workflow actions in Details, and renders sticky primary action only for role-permitted states", async () => {
+  it("D7 Mobile: uses Details | Activity tabs, shows floating Messages launcher, keeps workflow actions in Details, and renders sticky primary action only for role-permitted states", async () => {
     mockViewport("mobile");
     const user = userEvent.setup();
     const submitted = buildComplaint({ status: "SUBMITTED" });
@@ -2090,9 +2090,10 @@ describe("Phase 4 — Responsive D6 Tablet Drawer & D7 Mobile Workspace", () => 
 
     const tablist = await screen.findByRole("tablist", { name: "Complaint detail sections" });
     expect(within(tablist).getByRole("tab", { name: "Details" })).toHaveAttribute("aria-selected", "true");
-    expect(within(tablist).getByRole("tab", { name: "Messages" })).toBeInTheDocument();
     expect(within(tablist).getByRole("tab", { name: "Activity" })).toBeInTheDocument();
+    expect(within(tablist).queryByRole("tab", { name: "Messages" })).not.toBeInTheDocument();
     expect(within(tablist).queryByRole("tab", { name: "Actions" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Messages/i })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Complaint Description" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Approve Complaint" })).toBeInTheDocument();
     expect(fetchSpy.mock.calls.filter(([u]) => String(u).includes("/messages"))).toHaveLength(0);

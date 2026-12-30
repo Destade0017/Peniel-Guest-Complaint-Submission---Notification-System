@@ -545,11 +545,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     />
   );
 
-  const renderCommunicationsNode = ({
-    visible = true,
-    autoActivateOnVisible = false,
-    standalone = false,
-  } = {}) => (
+  const communicationsNode = (
     <ComplaintMessagesWorkspace
       key={`messages-${complaint.id}`}
       token={token}
@@ -557,9 +553,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
       userRole={user?.role}
       busyAction={busyAction}
       commFieldErrors={commFieldErrors}
-      visible={visible}
-      autoActivateOnVisible={autoActivateOnVisible}
-      standalone={standalone}
+      hasMobileStickyBar={hasMobileStickyBar}
       onLogout={onLogout}
       onSendGuestCommunication={
         user?.role === "MANAGEMENT" || user?.role === "FRONT_DESK"
@@ -627,7 +621,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   );
 
   return (
-    <div className={hasMobileStickyBar ? "pb-32 sm:pb-12" : "pb-20 sm:pb-10"}>
+    <div className={hasMobileStickyBar ? "pb-40 sm:pb-20" : "pb-28 sm:pb-20"}>
       <div className="overflow-x-clip rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
         <ComplaintDetailHeader
           complaint={complaint}
@@ -646,10 +640,9 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             data-testid="complaint-detail-layout"
             className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_310px] xl:grid-cols-[minmax(0,1fr)_350px] lg:divide-x lg:divide-[var(--border-hairline)]"
           >
-            {/* Left / Main Narrative, Inline Communications & Activity History */}
+            {/* Left / Main Narrative & Activity History */}
             <div className="min-w-0 space-y-6 p-5 sm:p-6 lg:p-7">
               <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
-              {renderCommunicationsNode({ visible: true, autoActivateOnVisible: false })}
               {timelineNode}
             </div>
 
@@ -669,12 +662,10 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           </div>
         )}
 
-        {/* ─── TABLET (D6): Single-column canvas + Inline Communications + Slide-over Case Details Drawer ─── */}
+        {/* ─── TABLET (D6): Single-column canvas + Slide-over Case Details Drawer ─── */}
         {viewportMode === "tablet" && (
           <div data-testid="complaint-detail-layout" className="space-y-6 p-5 sm:p-6">
             <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
-
-            {renderCommunicationsNode({ visible: true, autoActivateOnVisible: false })}
 
             <div className="border-t border-[var(--border-hairline)] pt-5">
               {workflowActionsNode}
@@ -698,7 +689,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           </div>
         )}
 
-        {/* ─── MOBILE (D7): Compact header, Details | Messages | Activity tabs, sticky action bar ─── */}
+        {/* ─── MOBILE (D7): Compact header, Details | Activity tabs, sticky action bar ─── */}
         {viewportMode === "mobile" && (
           <div data-testid="complaint-detail-layout">
             <div className="border-b border-[var(--border-hairline)] px-3.5 pb-2.5 pt-3 space-y-2">
@@ -715,11 +706,10 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
               <div
                 role="tablist"
                 aria-label="Complaint detail sections"
-                className="grid grid-cols-3 gap-1 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1"
+                className="grid grid-cols-2 gap-1 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1"
               >
                 {[
                   { id: "details", label: "Details" },
-                  { id: "messages", label: "Messages" },
                   { id: "activity", label: "Activity" },
                 ].map((tab) => {
                   const selected = mobileTab === tab.id;
@@ -762,20 +752,15 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
               </div>
             )}
 
-            <div hidden={mobileTab !== "messages"} className="px-3.5 py-3.5">
-              {renderCommunicationsNode({
-                visible: mobileTab === "messages",
-                autoActivateOnVisible: true,
-                standalone: true,
-              })}
-            </div>
-
             {mobileTab === "activity" && (
               <div className="px-3.5 pb-4">{timelineNode}</div>
             )}
           </div>
         )}
       </div>
+
+      {/* Floating Messages launcher + compact right-side chat drawer */}
+      {communicationsNode}
 
       {/* Mobile role-permitted sticky primary action bar (D7) */}
       {mobileStickyAction && (
