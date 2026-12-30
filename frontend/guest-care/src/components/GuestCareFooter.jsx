@@ -142,13 +142,6 @@ export function GuestCareFooter({ links }) {
 
         <div className="mt-10 flex flex-col items-start justify-between gap-2 border-t border-white/15 pt-6 text-[12px] text-[var(--bg-guest-canvas)]/75 sm:flex-row sm:items-center">
           <p>&copy; {new Date().getFullYear()} Peniel Apartments. All rights reserved.</p>
-          <a
-            href={links.staffLoginUrl}
-            rel="nofollow"
-            className="inline-flex min-h-11 items-center text-[12px] font-normal text-[var(--bg-guest-canvas)]/75 underline-offset-4 transition-colors duration-[var(--duration-fast)] hover:text-white hover:underline"
-          >
-            Staff Login
-          </a>
         </div>
       </div>
     </footer>

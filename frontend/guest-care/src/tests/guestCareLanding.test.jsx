@@ -137,7 +137,7 @@ describe("Guest Care Landing Page — Concept A (Editorial Minimalism)", () => {
     }
   });
 
-  it("places discreet Staff Login exclusively in the footer and nowhere in header or main", () => {
+  it("does not expose any Staff Login link or staff portal URL anywhere on the landing page", () => {
     render(<GuestCareApp links={PROD_LINKS} />);
 
     const banner = screen.getByRole("banner");
@@ -146,11 +146,9 @@ describe("Guest Care Landing Page — Concept A (Editorial Minimalism)", () => {
 
     expect(within(banner).queryByText(/staff/i)).not.toBeInTheDocument();
     expect(within(main).queryByText(/staff login/i)).not.toBeInTheDocument();
-
-    const staffLink = within(footer).getByRole("link", { name: "Staff Login" });
-    expect(staffLink).toHaveAttribute("href", "https://peniel-staff-portal.vercel.app");
-    expect(staffLink).toHaveAttribute("rel", "nofollow");
-    expect(staffLink).not.toHaveAttribute("target");
+    expect(within(footer).queryByRole("link", { name: /staff login/i })).not.toBeInTheDocument();
+    expect(within(footer).queryByText(/staff/i)).not.toBeInTheDocument();
+    expect(document.querySelector(`a[href="${PROD_LINKS.staffLoginUrl}"]`)).toBeNull();
   });
 
   it("makes zero fetch calls, renders zero forms, and emits zero inline style attributes", () => {
@@ -239,7 +237,7 @@ describe("Guest Care Landing Page — Concept A (Editorial Minimalism)", () => {
 
     const footer = screen.getByRole("contentinfo");
     const footerLinks = within(footer).getAllByRole("link");
-    expect(footerLinks).toHaveLength(7);
+    expect(footerLinks).toHaveLength(6);
     for (const link of footerLinks) {
       expect(link.className).toContain("min-h-11");
       expect(link.className).not.toContain("md:min-h-9");

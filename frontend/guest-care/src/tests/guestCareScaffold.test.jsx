@@ -27,10 +27,7 @@ describe("Phase 2 — Peniel Guest Care scaffold", () => {
     expect(screen.getAllByRole("link", { name: /Share Feedback/i }).length).toBeGreaterThanOrEqual(1);
 
     const footer = screen.getByRole("contentinfo");
-    expect(within(footer).getByRole("link", { name: "Staff Login" })).toHaveAttribute(
-      "rel",
-      "nofollow"
-    );
+    expect(within(footer).queryByRole("link", { name: /Staff Login/i })).not.toBeInTheDocument();
 
     expect(document.querySelector("form")).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -89,10 +86,7 @@ describe("Phase 2 — Peniel Guest Care scaffold", () => {
       expect(el).toHaveAttribute("href", "https://preview-guest.example.com/feedback");
     }
 
-    expect(screen.getByRole("link", { name: "Staff Login" })).toHaveAttribute(
-      "href",
-      "https://preview-staff.example.com"
-    );
+    expect(screen.queryByRole("link", { name: /Staff Login/i })).not.toBeInTheDocument();
   });
 
   it("runs independently without existing backend or portal configuration", () => {
