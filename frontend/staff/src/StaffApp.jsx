@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { executeStaffPasswordChange, fetchStaffMe, staffLogin } from "./api/staffAuth.js";
 import { StaffPortalHeader } from "./components/StaffPortalHeader.jsx";
 import { StaffBrandMark } from "./components/StaffBrandMark.jsx";
+import { StaffSessionLoader } from "./components/StaffSessionLoader.jsx";
 import { StaffLoginPage } from "./pages/StaffLoginPage.jsx";
 import { StaffChangePasswordPage } from "./pages/StaffChangePasswordPage.jsx";
 import { StaffSettingsPage } from "./pages/StaffSettingsPage.jsx";
@@ -12,7 +13,7 @@ import { StaffFeedbackListPage } from "./pages/StaffFeedbackListPage.jsx";
 import { StaffFeedbackDetailPage } from "./pages/StaffFeedbackDetailPage.jsx";
 import { StaffAccountsPage } from "./pages/StaffAccountsPage.jsx";
 import { StaffNotificationsPage } from "./pages/StaffNotificationsPage.jsx";
-import { Button, Card, CardContent, Skeleton } from "@shared/index.js";
+import { Button, Card, CardContent } from "@shared/index.js";
 
 const STAFF_TOKEN_KEY = "peniel_staff_token";
 
@@ -397,14 +398,7 @@ export default function StaffApp() {
 
         <main>
           {staffAuthLoading ? (
-            <Card className="mx-auto max-w-md">
-              <CardContent className="space-y-4 pt-6" aria-busy="true">
-                <p className="text-sm text-[var(--text-muted)]">Verifying session...</p>
-                <Skeleton className="h-5 w-40" />
-                <Skeleton className="h-4 w-64" />
-                <Skeleton className="h-10 w-full" />
-              </CardContent>
-            </Card>
+            <StaffSessionLoader />
           ) : !staffUser ? (
             parsed.kind === "not-found" ? (
               <Card>

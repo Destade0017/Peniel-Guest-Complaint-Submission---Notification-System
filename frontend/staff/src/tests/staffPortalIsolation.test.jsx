@@ -224,4 +224,106 @@ describe("Phase 10B-4 — Independent Staff Portal Isolation, Routing & Security
     expect(fetchMock.mock.calls[0][1].cache).toBe("no-store");
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer jwt-mgmt");
   });
+
+  it("shows branded StaffSessionLoader while /auth/me is pending without flashing Login, then transitions into the authenticated workspace", async () => {
+    window.localStorage.setItem("peniel_staff_token", "jwt-mgmt");
+
+    let resolveMe;
+    globalThis.fetch = vi.fn((url) => {
+      if (String(url).includes("/api/v1/auth/me")) {
+        return new Promise((resolve) => {
+          resolveMe = resolve;
+        });
+      }
+      if (String(url).includes("/api/v1/staff/complaints")) {
+        return Promise.resolve(
+          makeJsonResponse({
+            data: { items: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 0 } },
+          })
+        );
+      }
+      return Promise.resolve(makeJsonResponse({ data: {} }));
+    });
+
+    render(<StaffApp />);
+
+    const statusRegion = screen.getByRole("status");
+    expect(statusRegion).toHaveAttribute("aria-live", "polite");
+    expect(statusRegion).toHaveAttribute("aria-busy", "true");
+    expect(within(statusRegion).getByText("Verifying session...")).toBeInTheDocument();
+    expect(within(statusRegion).getByText("Restoring your workspace securely.")).toBeInTheDocument();
+
+    const logo = screen.getByRole("img", { name: "Peniel Apartments" });
+    expect(logo.tagName).toBe("IMG");
+    expect(logo.getAttribute("src")).toMatch(/peniel-logo|data:image\/png/);
+    expect(screen.getByText("Peniel Apartments")).toBeInTheDocument();
+    expect(screen.getByText("Staff Portal")).toBeInTheDocument();
+
+    expect(screen.queryByRole("heading", { name: "Sign in to Staff Portal" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign In" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Staff portal navigation" })).not.toBeInTheDocument();
+
+    resolveMe(makeJsonResponse({ data: MGMT_USER }));
+
+    expect(await screen.findByText("Peniel Management")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Staff portal navigation" })).toBeInTheDocument();
+    expect(screen.queryByText("Verifying session...")).not.toBeInTheDocument();
+  });
+
+  it("shows branded StaffSessionLoader on pending /auth/me and transitions cleanly to Login when session verification fails", async () => {
+    window.localStorage.setItem("peniel_staff_token", "jwt-expired");
+
+    let resolveMe;
+    globalThis.fetch = vi.fn((url) => {
+      if (String(url).includes("/api/v1/auth/me")) {
+        return new Promise((resolve) => {
+          resolveMe = resolve;
+        });
+      }
+      return Promise.resolve(makeJsonResponse({ data: {} }));
+    });
+
+    render(<StaffApp />);
+
+    expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("Verifying session...")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Sign in to Staff Portal" })).not.toBeInTheDocument();
+
+    resolveMe(makeJsonResponse({ message: "Invalid or expired session." }, 401));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Sign in to Staff Portal" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Verifying session...")).not.toBeInTheDocument();
+    expect(window.localStorage.getItem("peniel_staff_token")).toBeNull();
+  });
+
+  it("shows branded StaffSessionLoader on pending /auth/me and transitions directly to mandatory password-change when mustChangePassword is true", async () => {
+    window.localStorage.setItem("peniel_staff_token", "jwt-must-change");
+    window.history.replaceState({}, "", "/accounts");
+
+    let resolveMe;
+    globalThis.fetch = vi.fn((url) => {
+      if (String(url).includes("/api/v1/auth/me")) {
+        return new Promise((resolve) => {
+          resolveMe = resolve;
+        });
+      }
+      return Promise.resolve(makeJsonResponse({ data: {} }));
+    });
+
+    render(<StaffApp />);
+
+    expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("Verifying session...")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Sign in to Staff Portal" })).not.toBeInTheDocument();
+
+    resolveMe(makeJsonResponse({ data: { ...MGMT_USER, mustChangePassword: true } }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Password Update Required" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Verifying session...")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Staff portal navigation" })).not.toBeInTheDocument();
+  });
 });
