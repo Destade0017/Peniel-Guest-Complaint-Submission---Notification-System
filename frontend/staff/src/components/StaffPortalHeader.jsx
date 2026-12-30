@@ -567,9 +567,9 @@ export function StaffPortalHeader({
           isCompactRail ? "lg:pl-14" : "lg:pl-[220px]",
         ].join(" ")}
       >
-        <div className={`mx-auto flex h-full w-full ${contentMaxWidthClass} items-center justify-between gap-3 px-4 sm:px-6 lg:px-8`}>
+        <div className={`mx-auto flex h-full w-full ${contentMaxWidthClass} items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8`}>
           {/* Mobile & Tablet (<1024px): Accessible Drawer Trigger + Brand */}
-          <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5 lg:hidden">
             <button
               type="button"
               aria-label={drawerOpen ? "Close navigation menu" : "Open navigation menu"}
@@ -592,10 +592,10 @@ export function StaffPortalHeader({
             <button
               type="button"
               onClick={handleDashboardNav}
-              className="flex min-w-0 items-center gap-2 rounded-[8px] py-0.5 text-left cursor-pointer"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-[8px] py-0.5 text-left cursor-pointer"
             >
-              <StaffBrandMark size="sm" alt="" className="hidden sm:inline-flex" />
-              <span className="min-w-0 leading-tight">
+              <StaffBrandMark size="header" alt="" />
+              <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate text-[13px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
                   {sectionTitle}
                 </span>
@@ -606,8 +606,8 @@ export function StaffPortalHeader({
             </button>
           </div>
 
-          {/* Mobile & Tablet (<1024px): Subtle Role Badge */}
-          <div className="flex shrink-0 items-center lg:hidden">
+          {/* Mobile & Tablet (<1024px): Subtle Role Badge (omitted below 380px so title never truncates) */}
+          <div className="hidden min-[380px]:flex shrink-0 items-center lg:hidden">
             <Badge tone={roleMeta.tone} dot={false}>
               {roleMeta.label}
             </Badge>

@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../StaffApp.jsx";
 import { StaffPortalHeader } from "../components/StaffPortalHeader.jsx";
+import { StaffBrandMark } from "../components/StaffBrandMark.jsx";
 import { StaffLoginPage } from "../pages/StaffLoginPage.jsx";
 
 const MGMT_USER = {
@@ -811,5 +812,41 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
     );
     expect(document.querySelector("header > div")).toHaveClass("max-w-6xl");
     expect(document.querySelector("main").parentElement).toHaveClass("max-w-6xl");
+  });
+
+  it("renders responsive mobile header branding and avoids conflicting StaffBrandMark display utilities", () => {
+    const { rerender } = render(
+      <StaffPortalHeader
+        user={MGMT_USER}
+        activeSection="dashboard"
+        onNavigateDashboard={vi.fn()}
+        onNavigateComplaints={vi.fn()}
+        onNavigateFeedback={vi.fn()}
+        onNavigateAccounts={vi.fn()}
+        onNavigateNotifications={vi.fn()}
+        onNavigateSettings={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    const header = document.querySelector("header");
+    expect(within(header).getByRole("button", { name: "Open navigation menu" })).toBeInTheDocument();
+    expect(within(header).getAllByText("Operations Overview").length).toBeGreaterThanOrEqual(1);
+    expect(within(header).getAllByText("Peniel Staff Portal").length).toBeGreaterThanOrEqual(1);
+
+    // Responsive header brand mark renders at compact 64px width on narrow mobile and 84px on sm+
+    const headerBrandFrame = header.querySelector("span[aria-hidden='true']");
+    expect(headerBrandFrame).toHaveClass("w-[64px]", "sm:w-[84px]");
+
+    // Static role badge container hides below 380px so narrow headers never truncate titles
+    const mobileBadgeWrapper = header.querySelector(".min-\\[380px\\]\\:flex");
+    expect(mobileBadgeWrapper).toHaveClass("hidden", "min-[380px]:flex", "lg:hidden");
+    expect(within(mobileBadgeWrapper).getByText("Management")).toBeInTheDocument();
+
+    // StaffBrandMark respects caller-provided hidden utility without emitting conflicting inline-flex
+    rerender(<StaffBrandMark size="sm" alt="" className="hidden sm:inline-flex" />);
+    const markFrame = document.querySelector("span[aria-hidden='true']");
+    expect(markFrame).toHaveClass("hidden", "sm:inline-flex");
+    expect(markFrame.className.split(/\s+/).filter((c) => c === "inline-flex")).toHaveLength(0);
   });
 });

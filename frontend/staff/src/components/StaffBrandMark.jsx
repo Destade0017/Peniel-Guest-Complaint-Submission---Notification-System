@@ -5,6 +5,10 @@ const SIZE_STYLES = Object.freeze({
     frame: "h-8 w-[44px]",
     img: "h-[58px] w-auto max-w-none -translate-x-[2px]",
   },
+  header: {
+    frame: "h-8 w-[64px] sm:h-9 sm:w-[84px]",
+    img: "h-[74px] w-auto max-w-none -translate-x-[3px] sm:h-[96px] sm:-translate-x-[4px] sm:-translate-y-[1px]",
+  },
   sm: {
     frame: "h-9 w-[84px]",
     img: "h-[96px] w-auto max-w-none -translate-x-[4px] -translate-y-[1px]",
@@ -32,12 +36,17 @@ export function StaffBrandMark({
 }) {
   const cfg = SIZE_STYLES[size] || SIZE_STYLES.md;
   const isDecorative = !alt;
+  const hasBaseDisplay =
+    /(?:^|\s)(?:hidden|block|inline|inline-block|flex|inline-flex|grid|inline-grid)(?=\s|$)/.test(
+      className
+    );
 
   return (
     <span
       aria-hidden={isDecorative ? "true" : undefined}
       className={[
-        "inline-flex shrink-0 items-center justify-center overflow-hidden select-none",
+        hasBaseDisplay ? "" : "inline-flex",
+        "shrink-0 items-center justify-center overflow-hidden select-none",
         darkRail ? "rounded-[7px] bg-[var(--bg-elevated)]" : "",
         cfg.frame,
         className,
