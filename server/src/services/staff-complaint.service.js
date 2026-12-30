@@ -147,8 +147,6 @@ const FULL_STAFF_SUMMARY_SELECT = Object.freeze({
   status: true,
   awaitingGuestCommunication: true,
   lastGuestCommunicationAt: true,
-  escalationRequestedAt: true,
-  escalationAcknowledgedAt: true,
   rejectedAt: true,
   resolvedAt: true,
   closedAt: true,
@@ -162,9 +160,6 @@ const FULL_STAFF_DETAIL_SELECT = Object.freeze({
   description: true,
   resolutionSummary: true,
   rejectionReason: true,
-  escalationReason: true,
-  escalationRequestedByAccountId: true,
-  escalationAcknowledgedByAccountId: true,
   version: true,
   updates: {
     orderBy: { createdAt: "asc" },
@@ -356,8 +351,6 @@ function formatFullStaffComplaintSummary(complaint) {
     status: complaint.status,
     awaitingGuestCommunication: complaint.awaitingGuestCommunication,
     lastGuestCommunicationAt: complaint.lastGuestCommunicationAt,
-    escalationRequestedAt: complaint.escalationRequestedAt,
-    escalationAcknowledgedAt: complaint.escalationAcknowledgedAt,
     rejectedAt: complaint.rejectedAt,
     resolvedAt: complaint.resolvedAt,
     closedAt: complaint.closedAt,
@@ -373,9 +366,6 @@ function formatFullStaffComplaintDetail(complaint) {
     description: complaint.description,
     resolutionSummary: complaint.resolutionSummary,
     rejectionReason: complaint.rejectionReason,
-    escalationReason: complaint.escalationReason,
-    escalationRequestedByAccountId: complaint.escalationRequestedByAccountId,
-    escalationAcknowledgedByAccountId: complaint.escalationAcknowledgedByAccountId,
     version: complaint.version,
     updates: complaint.updates || [],
     statusHistory: complaint.statusHistory || [],
@@ -2367,16 +2357,6 @@ export async function dismissAwaitingGuestCommunication(
   return formatFullStaffComplaintDetail(result);
 }
 
-const escalateComplaintSchema = z
-  .object({
-    reason: z
-      .string({ error: "Escalation reason is required." })
-      .trim()
-      .min(3, "Escalation reason must be at least 3 characters.")
-      .max(1500, "Escalation reason must be 1500 characters or fewer."),
-  })
-  .strict();
-
 const requestManagementAttentionSchema = z
   .object({
     reason: z
@@ -2392,12 +2372,6 @@ const requestManagementAttentionSchema = z
   })
   .strict();
 
-function assertManagementOnlyForEscalation(user) {
-  if (!user || user.isActive === false || user.role !== "MANAGEMENT") {
-    throw new AppError("Only Management can perform formal complaint escalation actions.", 403);
-  }
-}
-
 function assertFrontDeskOnlyForAttention(user) {
   if (!user || user.isActive === false || user.role !== "FRONT_DESK") {
     throw new AppError("Only Front Desk can request Management attention.", 403);
@@ -2410,266 +2384,6 @@ function isDuplicateDedupeKeyError(error) {
   if (Array.isArray(driverFields) && driverFields.includes("dedupeKey")) return true;
   if (Array.isArray(error?.meta?.target) && error.meta.target.includes("dedupeKey")) return true;
   return String(error?.message || "").includes("dedupeKey");
-}
-
-export async function escalateComplaint(
-  user,
-  complaintId,
-  rawBody,
-  {
-    requestId,
-    auditRecorder = recordAuditEvent,
-    notificationCreator,
-    triggerWorker = triggerWorkerCycle,
-  } = {}
-) {
-  assertManagementOnlyForEscalation(user);
-
-  const parsed = escalateComplaintSchema.safeParse(rawBody ?? {});
-  if (!parsed.success) {
-    const errors = {};
-    for (const issue of parsed.error.issues) {
-      const field = issue.path[0] ? String(issue.path[0]) : "reason";
-      if (!errors[field]) errors[field] = issue.message;
-    }
-    throw new AppError("Please correct the highlighted fields.", 400, errors);
-  }
-
-  const { reason } = parsed.data;
-  const mgmtRecipients = resolveManagementRecipients();
-  const createNotif =
-    typeof notificationCreator === "function"
-      ? notificationCreator
-      : (client, data) => client.notification.create({ data });
-
-  const result = await prisma.$transaction(async (tx) => {
-    const lockedRows = await tx.$queryRaw`
-      SELECT "id" FROM "Complaint" WHERE "id" = ${complaintId} FOR UPDATE
-    `;
-    if (!Array.isArray(lockedRows) || lockedRows.length === 0) {
-      throw new AppError("Complaint not found.", 404);
-    }
-
-    const existing = await tx.complaint.findUnique({
-      where: { id: complaintId },
-      select: {
-        id: true,
-        reference: true,
-        status: true,
-        departmentKey: true,
-        department: {
-          select: {
-            key: true,
-            name: true,
-            isActive: true,
-            isAssignable: true,
-          },
-        },
-        assignments: {
-          where: { endedAt: null },
-          select: {
-            id: true,
-            toDepartmentKey: true,
-            endedAt: true,
-          },
-        },
-        version: true,
-        escalationRequestedAt: true,
-        escalationAcknowledgedAt: true,
-      },
-    });
-    if (!existing) {
-      throw new AppError("Complaint not found.", 404);
-    }
-
-    if (existing.escalationRequestedAt !== null && existing.escalationAcknowledgedAt === null) {
-      throw new AppError(
-        "An active unacknowledged formal escalation already exists for this complaint.",
-        409
-      );
-    }
-
-    const now = new Date();
-    const isReEscalation = existing.escalationRequestedAt !== null;
-    const nextVersion = existing.version + 1;
-
-    const updated = await tx.complaint.updateMany({
-      where: {
-        id: existing.id,
-        version: existing.version,
-      },
-      data: {
-        escalationRequestedAt: now,
-        escalationReason: reason,
-        escalationRequestedByAccountId: user.id,
-        escalationAcknowledgedAt: null,
-        escalationAcknowledgedByAccountId: null,
-        version: { increment: 1 },
-      },
-    });
-    if (updated.count !== 1) {
-      throw new AppError("Complaint was modified concurrently. Please retry.", 409);
-    }
-
-    const departmentName = existing.department?.name || existing.departmentKey || "Unassigned";
-    const versionKey = `v${nextVersion}`;
-
-    const mgmtNotification = await createNotif(tx, {
-      complaintId: existing.id,
-      type: "INTERNAL_COMPLAINT_ESCALATED",
-      dedupeKey: `escalation:${existing.id}:${versionKey}:MGMT`,
-      toEmail: mgmtRecipients.to,
-      ccEmails: mgmtRecipients.cc,
-      payload: {
-        eventKind: "FORMAL_ESCALATION",
-        audience: "MANAGEMENT",
-        escalationReason: reason,
-        escalatedByLabel: user.displayName,
-        departmentName,
-      },
-      status: "PENDING",
-    });
-
-    const activeAssignment = (existing.assignments || []).find(
-      (a) => a.endedAt === null || a.endedAt === undefined
-    );
-    const activeDepartmentKey =
-      !isTerminalComplaintStatus(existing.status) && activeAssignment?.toDepartmentKey
-        ? activeAssignment.toDepartmentKey
-        : null;
-
-    let deptNotification = null;
-    if (activeDepartmentKey && existing.department?.isActive !== false) {
-      let deptRecipients = null;
-      try {
-        deptRecipients = resolveDepartmentRecipients(activeDepartmentKey);
-      } catch {
-        deptRecipients = null;
-      }
-
-      if (deptRecipients?.to) {
-        deptNotification = await createNotif(tx, {
-          complaintId: existing.id,
-          type: "INTERNAL_COMPLAINT_ESCALATED",
-          dedupeKey: `escalation:${existing.id}:${versionKey}:DEPT`,
-          toEmail: deptRecipients.to,
-          ccEmails: deptRecipients.cc || [],
-          payload: {
-            eventKind: "FORMAL_ESCALATION",
-            audience: "DEPARTMENT",
-            escalationReason: reason,
-            escalatedByLabel: user.displayName,
-            departmentName,
-          },
-          status: "PENDING",
-        });
-      }
-    }
-
-    await auditRecorder(tx, {
-      actor: buildStaffActor(user),
-      action: AUDIT_ACTIONS.COMPLAINT_ESCALATED,
-      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
-      entityId: existing.id,
-      metadata: {
-        reference: existing.reference,
-        version: nextVersion,
-        isReEscalation,
-        notifiedDepartment: Boolean(deptNotification),
-        managementNotificationId: mgmtNotification.id,
-        departmentNotificationId: deptNotification?.id || null,
-      },
-      requestId,
-    });
-
-    return tx.complaint.findUnique({
-      where: { id: existing.id },
-      select: FULL_STAFF_DETAIL_SELECT,
-    });
-  });
-
-  try {
-    triggerWorker();
-  } catch {
-    // Non-blocking after commit
-  }
-
-  return formatFullStaffComplaintDetail(result);
-}
-
-export async function acknowledgeComplaintEscalation(
-  user,
-  complaintId,
-  { requestId, auditRecorder = recordAuditEvent } = {}
-) {
-  assertManagementOnlyForEscalation(user);
-
-  const result = await prisma.$transaction(async (tx) => {
-    const lockedRows = await tx.$queryRaw`
-      SELECT "id" FROM "Complaint" WHERE "id" = ${complaintId} FOR UPDATE
-    `;
-    if (!Array.isArray(lockedRows) || lockedRows.length === 0) {
-      throw new AppError("Complaint not found.", 404);
-    }
-
-    const existing = await tx.complaint.findUnique({
-      where: { id: complaintId },
-      select: {
-        id: true,
-        reference: true,
-        version: true,
-        escalationRequestedAt: true,
-        escalationAcknowledgedAt: true,
-      },
-    });
-    if (!existing) {
-      throw new AppError("Complaint not found.", 404);
-    }
-
-    if (existing.escalationRequestedAt === null) {
-      throw new AppError("No formal escalation exists for this complaint.", 409);
-    }
-    if (existing.escalationAcknowledgedAt !== null) {
-      throw new AppError("The current formal escalation has already been acknowledged.", 409);
-    }
-
-    const now = new Date();
-    const nextVersion = existing.version + 1;
-    const updated = await tx.complaint.updateMany({
-      where: {
-        id: existing.id,
-        version: existing.version,
-        escalationAcknowledgedAt: null,
-      },
-      data: {
-        escalationAcknowledgedAt: now,
-        escalationAcknowledgedByAccountId: user.id,
-        version: { increment: 1 },
-      },
-    });
-    if (updated.count !== 1) {
-      throw new AppError("Complaint was modified concurrently. Please retry.", 409);
-    }
-
-    await auditRecorder(tx, {
-      actor: buildStaffActor(user),
-      action: AUDIT_ACTIONS.COMPLAINT_ESCALATION_ACKNOWLEDGED,
-      entityType: AUDIT_ENTITY_TYPES.COMPLAINT,
-      entityId: existing.id,
-      metadata: {
-        reference: existing.reference,
-        version: nextVersion,
-      },
-      requestId,
-    });
-
-    return tx.complaint.findUnique({
-      where: { id: existing.id },
-      select: FULL_STAFF_DETAIL_SELECT,
-    });
-  });
-
-  return formatFullStaffComplaintDetail(result);
 }
 
 export async function requestManagementAttention(

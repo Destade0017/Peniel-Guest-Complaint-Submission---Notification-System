@@ -1,11 +1,9 @@
 import {
-  acknowledgeComplaintEscalation,
   addComplaintProgressUpdate,
   anonymiseComplaintPii,
   approveComplaintResolution,
   assignComplaintToDepartment,
   dismissAwaitingGuestCommunication,
-  escalateComplaint,
   getStaffComplaintById,
   listStaffComplaints,
   queueGuestCommunication,
@@ -119,20 +117,6 @@ export async function createGuestCommunication(req, res) {
 
 export async function dismissAwaitingCommunication(req, res) {
   const data = await dismissAwaitingGuestCommunication(req.user, req.params.id, {
-    requestId: req.id,
-  });
-  res.status(200).json({ data });
-}
-
-export async function escalate(req, res) {
-  const data = await escalateComplaint(req.user, req.params.id, req.body, {
-    requestId: req.id,
-  });
-  res.status(200).json({ data });
-}
-
-export async function acknowledgeEscalation(req, res) {
-  const data = await acknowledgeComplaintEscalation(req.user, req.params.id, {
     requestId: req.id,
   });
   res.status(200).json({ data });

@@ -552,6 +552,8 @@ export function buildNotificationEmail(notification, { timeZone = env.EMAIL_TIME
       return { subject, html, text };
     }
 
+    // Active Front Desk MANAGEMENT_ATTENTION_REQUEST emails share this notification type
+    // with deprecated historical FORMAL_ESCALATION records retained for safe retry/rendering.
     case "INTERNAL_COMPLAINT_ESCALATED": {
       const escalationReason = String(payload?.escalationReason || "").trim();
       if (!escalationReason) {

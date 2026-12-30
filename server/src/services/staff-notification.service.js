@@ -49,7 +49,7 @@ const INVALID_CONTEXT_ERROR_CODES = Object.freeze([
 const INVALID_CONTEXT_ERROR_SET = new Set(INVALID_CONTEXT_ERROR_CODES);
 
 // Strictly omits raw `payload` and `dedupeKey` at the Prisma query level so tracking URLs,
-// guest email bodies, escalation reasons, and internal identifiers are never fetched or exposed.
+// guest email bodies, attention request reasons, legacy escalation reasons, and internal identifiers are never fetched or exposed.
 const NOTIFICATION_SUMMARY_SELECT = Object.freeze({
   id: true,
   type: true,
