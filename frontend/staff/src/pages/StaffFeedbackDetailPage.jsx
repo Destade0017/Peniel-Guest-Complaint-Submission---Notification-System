@@ -3,9 +3,9 @@ import { FeedbackDetailWorkspace } from "../components/feedback/FeedbackDetailWo
 
 export function StaffFeedbackDetailPage({ token, user, feedbackId, onBack, onLogout }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5 sm:space-y-4">
       <div>
-        <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2">
+        <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2 min-h-9">
           &larr; Back to Feedback
         </Button>
       </div>

@@ -128,7 +128,7 @@ function formatShortLagosDate(isoValue) {
   }
 }
 
-function truncateMessage(message, maxLength = 96) {
+function truncateMessage(message, maxLength = 180) {
   if (!message) return "";
   const normalized = String(message).trim();
   if (normalized.length <= maxLength) return normalized;
@@ -196,6 +196,22 @@ function SlidersIcon() {
       className="h-3.5 w-3.5"
     >
       <path strokeLinecap="round" d="M4 6h12M6.5 10h7M8.5 14h3" />
+    </svg>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      className="h-4 w-4"
+    >
+      <circle cx="9" cy="9" r="5.25" />
+      <path strokeLinecap="round" d="m13 13 3.25 3.25" />
     </svg>
   );
 }
@@ -528,6 +544,10 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
     [statusFilter]
   );
 
+  const rangeStart =
+    pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.pageSize + 1;
+  const rangeEnd = Math.min(pagination.total, pagination.page * pagination.pageSize);
+
   const selectedIndex = items.findIndex((item) => item.id === selectedId);
   const canStepPrev = selectedIndex > 0;
   const canStepNext = selectedIndex >= 0 && selectedIndex < items.length - 1;
@@ -536,7 +556,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
   const showDetailPane = isDesktop || (compactDetailOpen && Boolean(selectedId));
 
   const detailHeaderActions = selectedId ? (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1.5">
       <div className="inline-flex items-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
         <button
           type="button"
@@ -563,7 +583,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
         size="sm"
         aria-label="Open full feedback view"
         onClick={() => onSelectFeedback?.(selectedId)}
-        className="h-8 px-2.5 text-xs whitespace-nowrap"
+        className="min-h-8 h-8 px-2.5 text-xs whitespace-nowrap"
       >
         Full &#8599;
       </Button>
@@ -577,35 +597,41 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
         {showListPane && (
           <div className="min-w-0 space-y-3.5 sm:space-y-4">
             {/* Heading Row */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start justify-between gap-3 sm:items-center">
               <div className="min-w-0">
-                <h1
-                  id="staff-feedback-heading"
-                  className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] sm:text-[26px]"
-                >
-                  Guest Feedback
-                </h1>
+                <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
+                  <h1
+                    id="staff-feedback-heading"
+                    className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] sm:text-[24px]"
+                  >
+                    Guest Feedback
+                  </h1>
+                  {!loading && !error && (
+                    <>
+                      <span className="hidden text-[13.5px] font-medium text-[var(--text-tertiary)] tabular-nums md:inline">
+                        {pagination.total} {pagination.total === 1 ? "entry" : "entries"}
+                      </span>
+                      <span className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-muted-surface)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--text-secondary)] tabular-nums md:hidden">
+                        {pagination.total} {pagination.total === 1 ? "entry" : "entries"}
+                      </span>
+                    </>
+                  )}
+                </div>
                 <p className="mt-0.5 text-[12.5px] leading-snug text-[var(--text-secondary)] sm:text-[13px]">
                   Review guest compliments, suggestions, and general observations.
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                {!loading && !error && (
-                  <span className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] tabular-nums">
-                    {pagination.total} {pagination.total === 1 ? "entry" : "entries"}
-                  </span>
-                )}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={loading}
-                  onClick={handleRefresh}
-                >
-                  <RefreshIcon />
-                  <span>Refresh</span>
-                </Button>
-              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={loading}
+                onClick={handleRefresh}
+                className="min-h-9 shrink-0"
+              >
+                <RefreshIcon />
+                <span>Refresh</span>
+              </Button>
             </div>
 
             {/* Segmented Server-Backed Status Summary Strip */}
@@ -623,17 +649,17 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                     type="button"
                     aria-pressed={isActive}
                     onClick={() => handleStatusChange(isActive ? "" : status)}
-                    className={`flex flex-col items-start justify-between px-3 py-3 text-left transition-colors sm:px-4 sm:py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--border-focus)] ${
+                    className={`flex flex-col items-start justify-between border-t-2 px-3 py-2.5 text-left transition-colors cursor-pointer sm:px-4 sm:py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--border-focus)] ${
                       isActive
-                        ? "bg-[var(--bg-row-selected)]"
-                        : "bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)]"
+                        ? "border-t-[var(--staff-navy)] bg-[var(--bg-row-selected)]"
+                        : "border-t-transparent bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)]"
                     }`}
                   >
-                    <span className="text-[10.5px] font-semibold uppercase leading-tight tracking-[0.05em] text-[var(--text-tertiary)] sm:text-[11px] sm:tracking-[0.06em]">
+                    <span className="text-[10px] font-semibold uppercase leading-tight tracking-[0.05em] text-[var(--text-tertiary)] sm:text-[11px] sm:tracking-[0.06em]">
                       {label}
                     </span>
                     <span
-                      className={`mt-1 text-[20px] font-semibold leading-none tracking-[-0.02em] tabular-nums sm:text-[22px] ${
+                      className={`mt-1.5 text-[20px] font-semibold leading-none tracking-[-0.02em] tabular-nums sm:text-[22px] ${
                         isActive ? "text-[var(--staff-navy)]" : "text-[var(--text-primary)]"
                       }`}
                     >
@@ -648,7 +674,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
             <div
               role="group"
               aria-label="Filter by status"
-              className="flex flex-wrap items-center gap-1.5"
+              className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0"
             >
               {STATUS_PILL_OPTIONS.map((pill) => {
                 const isActive = statusFilter === pill.value;
@@ -658,7 +684,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                     type="button"
                     aria-pressed={isActive}
                     onClick={() => handleStatusChange(pill.value)}
-                    className={`inline-flex items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] ${
+                    className={`inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer sm:min-h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] ${
                       isActive
                         ? "border-[var(--staff-navy)] bg-[var(--staff-navy)] text-white"
                         : "border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
@@ -674,11 +700,11 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
             <div
               role="region"
               aria-label="Filter feedback"
-              className="space-y-3 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3.5 shadow-[var(--shadow-xs)]"
+              className="space-y-3 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 shadow-[var(--shadow-xs)] sm:p-3.5"
             >
               <form onSubmit={handleReferenceSubmit} className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="min-w-[160px] flex-1">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="min-w-0 flex-1">
                     <Input
                       id="feedback-reference-search"
                       type="search"
@@ -687,37 +713,43 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                       onChange={(e) => setReferenceInput(e.target.value)}
                       placeholder="Search reference (FB-...)"
                       maxLength={40}
+                      startAdornment={<SearchIcon />}
+                      className="rounded-[8px] text-ellipsis text-base sm:text-[13.5px]!"
                     />
                   </div>
-                  <Button type="submit" variant="primary" size="md" disabled={loading}>
-                    Search
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="md"
-                    aria-expanded={filtersOpen}
-                    aria-controls="feedback-secondary-filters"
-                    onClick={() => setFiltersOpen((open) => !open)}
-                  >
-                    <SlidersIcon />
-                    <span>Filters</span>
-                    {secondaryFilterCount > 0 && (
-                      <span className="ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--staff-navy)] px-1 text-[10px] font-semibold text-white tabular-nums">
-                        {secondaryFilterCount}
-                      </span>
-                    )}
-                  </Button>
-                  {(hasActiveFilters || referenceInput) && (
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button type="submit" variant="primary" size="md" disabled={loading} className="min-h-9">
+                      Search
+                    </Button>
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="secondary"
                       size="md"
-                      onClick={handleClearFilters}
+                      aria-expanded={filtersOpen}
+                      aria-controls="feedback-secondary-filters"
+                      onClick={() => setFiltersOpen((open) => !open)}
+                      className="min-h-9"
                     >
-                      Clear Filters
+                      <SlidersIcon />
+                      <span>Filters</span>
+                      {secondaryFilterCount > 0 && (
+                        <span className="ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--staff-navy)] px-1 text-[10px] font-semibold text-white tabular-nums">
+                          {secondaryFilterCount}
+                        </span>
+                      )}
                     </Button>
-                  )}
+                    {(hasActiveFilters || referenceInput) && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="md"
+                        onClick={handleClearFilters}
+                        className="min-h-9"
+                      >
+                        Clear Filters
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 {filtersOpen && (
@@ -735,6 +767,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                         setTopicFilter(e.target.value);
                         setPage(1);
                       }}
+                      className="rounded-[8px] text-base sm:text-[13.5px]!"
                     >
                       <option value="">All Topics</option>
                       {FEEDBACK_TOPICS.map((topic) => (
@@ -754,6 +787,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                         setKindFilter(e.target.value);
                         setPage(1);
                       }}
+                      className="rounded-[8px] text-base sm:text-[13.5px]!"
                     >
                       <option value="">All Kinds</option>
                       {FEEDBACK_KINDS.map((kind) => (
@@ -773,6 +807,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                         setPageSize(Number(e.target.value) || DEFAULT_PAGE_SIZE);
                         setPage(1);
                       }}
+                      className="rounded-[8px] text-base sm:text-[13.5px]!"
                     >
                       {PAGE_SIZE_OPTIONS.map((size) => (
                         <option key={size} value={String(size)}>
@@ -791,6 +826,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                         setFromDate(e.target.value);
                         setPage(1);
                       }}
+                      className="rounded-[8px] text-base sm:text-[13.5px]!"
                     />
 
                     <Input
@@ -803,42 +839,97 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                         setToDate(e.target.value);
                         setPage(1);
                       }}
+                      className="rounded-[8px] text-base sm:text-[13.5px]!"
                     />
                   </div>
                 )}
 
                 {hasActiveFilters && (
                   <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-hairline)] pt-2.5 text-xs text-[var(--text-secondary)]">
-                    <span className="font-medium text-[var(--text-tertiary)]">Active filters:</span>
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)] mr-0.5">
+                      Active filters:
+                    </span>
                     {appliedReference && (
-                      <span className="inline-flex items-center rounded-md border border-[var(--staff-navy-border)] bg-[var(--staff-navy-tint)] px-2 py-0.5 font-mono font-medium text-[var(--staff-navy)]">
-                        Ref: {appliedReference}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          markQueryChanged();
+                          setReferenceInput("");
+                          setAppliedReference("");
+                          setPage(1);
+                        }}
+                        className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-[var(--staff-navy-border)] bg-[var(--staff-navy-tint)] px-2.5 py-0.5 font-mono font-medium text-[var(--staff-navy)] transition-colors hover:bg-[var(--bg-row-selected)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
+                      >
+                        <span>Ref: {appliedReference}</span>
+                        <span aria-hidden="true" className="text-[var(--staff-navy)]/70">&times;</span>
+                      </button>
                     )}
                     {statusFilter && (
-                      <span className="inline-flex items-center rounded-md border border-[var(--staff-navy-border)] bg-[var(--staff-navy-tint)] px-2 py-0.5 font-medium text-[var(--staff-navy)]">
-                        Status: {FEEDBACK_STATUS_LABELS[statusFilter] || statusFilter}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleStatusChange("")}
+                        className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-[var(--staff-navy-border)] bg-[var(--staff-navy-tint)] px-2.5 py-0.5 font-medium text-[var(--staff-navy)] transition-colors hover:bg-[var(--bg-row-selected)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
+                      >
+                        <span>Status: {FEEDBACK_STATUS_LABELS[statusFilter] || statusFilter}</span>
+                        <span aria-hidden="true" className="text-[var(--staff-navy)]/70">&times;</span>
+                      </button>
                     )}
                     {topicFilter && (
-                      <span className="inline-flex items-center rounded-md border border-[var(--staff-navy-border)] bg-[var(--staff-navy-tint)] px-2 py-0.5 font-medium text-[var(--staff-navy)]">
-                        Topic: {topicFilter}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          markQueryChanged();
+                          setTopicFilter("");
+                          setPage(1);
+                        }}
+                        className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-[var(--staff-navy-border)] bg-[var(--staff-navy-tint)] px-2.5 py-0.5 font-medium text-[var(--staff-navy)] transition-colors hover:bg-[var(--bg-row-selected)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
+                      >
+                        <span>Topic: {topicFilter}</span>
+                        <span aria-hidden="true" className="text-[var(--staff-navy)]/70">&times;</span>
+                      </button>
                     )}
                     {kindFilter && (
-                      <span className="inline-flex items-center rounded-md border border-[var(--staff-navy-border)] bg-[var(--staff-navy-tint)] px-2 py-0.5 font-medium text-[var(--staff-navy)]">
-                        Type: {FEEDBACK_KIND_LABELS[kindFilter] || kindFilter}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          markQueryChanged();
+                          setKindFilter("");
+                          setPage(1);
+                        }}
+                        className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-[var(--staff-navy-border)] bg-[var(--staff-navy-tint)] px-2.5 py-0.5 font-medium text-[var(--staff-navy)] transition-colors hover:bg-[var(--bg-row-selected)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
+                      >
+                        <span>Type: {FEEDBACK_KIND_LABELS[kindFilter] || kindFilter}</span>
+                        <span aria-hidden="true" className="text-[var(--staff-navy)]/70">&times;</span>
+                      </button>
                     )}
                     {(fromDate || toDate) && (
-                      <span className="inline-flex items-center rounded-md border border-[var(--staff-navy-border)] bg-[var(--staff-navy-tint)] px-2 py-0.5 font-medium text-[var(--staff-navy)] tabular-nums">
-                        Dates: {fromDate || "Any"} &rarr; {toDate || "Any"}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          markQueryChanged();
+                          setFromDate("");
+                          setToDate("");
+                          setPage(1);
+                        }}
+                        className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-[var(--staff-navy-border)] bg-[var(--staff-navy-tint)] px-2.5 py-0.5 font-medium text-[var(--staff-navy)] tabular-nums transition-colors hover:bg-[var(--bg-row-selected)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
+                      >
+                        <span>Dates: {fromDate || "Any"} &rarr; {toDate || "Any"}</span>
+                        <span aria-hidden="true" className="text-[var(--staff-navy)]/70">&times;</span>
+                      </button>
                     )}
                     {pageSize !== DEFAULT_PAGE_SIZE && (
-                      <span className="inline-flex items-center rounded-md border border-[var(--staff-navy-border)] bg-[var(--staff-navy-tint)] px-2 py-0.5 font-medium text-[var(--staff-navy)] tabular-nums">
-                        Rows: {pageSize}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          markQueryChanged();
+                          setPageSize(DEFAULT_PAGE_SIZE);
+                          setPage(1);
+                        }}
+                        className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-[var(--staff-navy-border)] bg-[var(--staff-navy-tint)] px-2.5 py-0.5 font-medium text-[var(--staff-navy)] tabular-nums transition-colors hover:bg-[var(--bg-row-selected)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
+                      >
+                        <span>Rows: {pageSize}</span>
+                        <span aria-hidden="true" className="text-[var(--staff-navy)]/70">&times;</span>
+                      </button>
                     )}
                   </div>
                 )}
@@ -859,33 +950,48 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
               </Alert>
             )}
 
-            {/* Selectable D5 Feedback Table/List */}
+            {/* Selectable D5 Feedback Editorial List */}
             {loading && items.length === 0 ? (
               <div
-                className="space-y-3 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow-xs)]"
+                className="overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]"
                 aria-busy="true"
               >
-                <p className="text-sm text-[var(--text-tertiary)]">Loading feedback...</p>
-                <Skeleton className="h-16 w-full" />
-                <Skeleton className="h-16 w-full" />
-                <Skeleton className="h-16 w-full" />
+                <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-4 py-2.5">
+                  <p className="text-xs font-medium text-[var(--text-tertiary)]">
+                    Loading feedback...
+                  </p>
+                </div>
+                <div className="divide-y divide-[var(--border-hairline)]">
+                  {[0, 1, 2].map((idx) => (
+                    <div key={idx} className="space-y-2.5 px-4 py-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <Skeleton className="h-4 w-44" />
+                        <Skeleton className="h-5 w-20 rounded-full" />
+                      </div>
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-3.5 w-3/5" />
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : !error && items.length === 0 ? (
-              <EmptyState
-                title={hasActiveFilters ? "No matching feedback" : "No guest feedback yet"}
-                description={
-                  hasActiveFilters
-                    ? "No feedback matches the selected filters."
-                    : "No guest feedback has been submitted yet."
-                }
-                action={
-                  hasActiveFilters ? (
-                    <Button variant="secondary" size="sm" onClick={handleClearFilters}>
-                      Clear Filters
-                    </Button>
-                  ) : null
-                }
-              />
+              <div className="rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
+                <EmptyState
+                  title={hasActiveFilters ? "No matching feedback" : "No guest feedback yet"}
+                  description={
+                    hasActiveFilters
+                      ? "No feedback matches the selected filters."
+                      : "No guest feedback has been submitted yet."
+                  }
+                  action={
+                    hasActiveFilters ? (
+                      <Button variant="secondary" size="sm" onClick={handleClearFilters}>
+                        Clear Filters
+                      </Button>
+                    ) : null
+                  }
+                />
+              </div>
             ) : (
               <div className="space-y-3">
                 {loading && (
@@ -895,15 +1001,14 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                 )}
 
                 <div className="overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
-                  {/* Column header (desktop / tablet) */}
-                  <div
-                    aria-hidden="true"
-                    className="hidden sm:grid sm:grid-cols-[minmax(0,1.6fr)_76px_minmax(0,0.9fr)_136px] sm:gap-3 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--text-tertiary)]"
-                  >
-                    <span>Guest &amp; Stay</span>
-                    <span>Rating</span>
-                    <span>Topic</span>
-                    <span className="text-right">Status</span>
+                  {/* Subtle List Utility Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-4 py-2 text-[11px] font-medium text-[var(--text-tertiary)]">
+                    <span className="tabular-nums">
+                      Showing {rangeStart}&ndash;{rangeEnd} of {pagination.total}
+                    </span>
+                    <span className="hidden xl:inline">
+                      Select an entry to inspect details
+                    </span>
                   </div>
 
                   <div className="divide-y divide-[var(--border-hairline)]">
@@ -923,78 +1028,106 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                           data-selected={isSelected ? "true" : "false"}
                           aria-pressed={isSelected}
                           onClick={() => handleSelectRow(item.id)}
-                          className={`group flex w-full flex-col gap-2.5 border-l-[3px] px-4 py-3.5 text-left cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--border-focus)] sm:grid sm:grid-cols-[minmax(0,1.6fr)_76px_minmax(0,0.9fr)_136px] sm:items-start sm:gap-3 ${
+                          className={`group flex w-full flex-col border-l-[3px] px-4 py-3.5 text-left cursor-pointer transition-colors duration-150 sm:py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--border-focus)] ${
                             isSelected
                               ? "border-l-[var(--staff-navy)] bg-[var(--bg-row-selected)]"
                               : "border-l-transparent bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)]"
                           }`}
                         >
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                              <span className="text-[13.5px] font-semibold text-[var(--text-primary)] break-words">
-                                {item.guestName || "Anonymous guest"}
-                              </span>
-                              <span className="font-mono text-[11px] font-medium text-[var(--text-tertiary)]">
+                          {/* Band 1: Reference, Category Metadata, Rating & Status */}
+                          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="inline-flex items-center rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[11.5px] font-semibold text-[var(--text-primary)] tabular-nums">
                                 {item.reference}
                               </span>
-                            </div>
-
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-[var(--text-tertiary)]">
-                              {locationParts.length > 0 && (
-                                <span>{locationParts.join(" · ")}</span>
-                              )}
-                              {locationParts.length > 0 && shortDate && (
-                                <span aria-hidden="true">&middot;</span>
-                              )}
-                              {shortDate && <span className="tabular-nums">{shortDate}</span>}
-                              <span aria-hidden="true">&middot;</span>
-                              <span>{FEEDBACK_KIND_LABELS[item.kind] || item.kind}</span>
-                            </div>
-
-                            {canViewContactInfo && (item.email || item.phone) && (
-                              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--text-secondary)] min-w-0">
-                                {item.email && <span className="break-words min-w-0">{item.email}</span>}
-                                {item.phone && <span className="tabular-nums">{item.phone}</span>}
-                              </div>
-                            )}
-
-                            {item.message && (
-                              <p className="mt-1.5 text-[12.5px] leading-snug text-[var(--text-secondary)] break-words">
-                                {truncateMessage(item.message)}
-                              </p>
-                            )}
-                          </div>
-
-                          {/* Rating */}
-                          <div className="flex items-center gap-2 sm:block sm:pt-0.5">
-                            <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)] sm:sr-only">
-                              Rating
-                            </span>
-                            {hasRating ? (
-                              <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--text-primary)] tabular-nums">
-                                <span aria-hidden="true" className="text-[var(--staff-gold)]">
-                                  &#9733;
-                                </span>
-                                <span>{item.rating}/5</span>
+                              <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+                                {FEEDBACK_KIND_LABELS[item.kind] || item.kind}
                               </span>
-                            ) : (
-                              <span className="text-[13px] text-[var(--text-tertiary)]">—</span>
-                            )}
+                              <span aria-hidden="true" className="text-[var(--text-tertiary)]">&middot;</span>
+                              <span className="text-[12px] text-[var(--text-secondary)] break-words">
+                                {item.topic}
+                              </span>
+                              {shortDate && (
+                                <>
+                                  <span aria-hidden="true" className="text-[var(--text-tertiary)]">&middot;</span>
+                                  <span className="text-[12px] text-[var(--text-tertiary)] tabular-nums">
+                                    {shortDate}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-2">
+                              {hasRating && (
+                                <span
+                                  className="inline-flex items-center gap-1 rounded-full border border-[var(--staff-gold-border)] bg-[var(--staff-gold-tint)] px-2 py-0.5 text-[11.5px] font-semibold text-[var(--staff-gold-ink)] tabular-nums"
+                                  title={`Rated ${item.rating} out of 5`}
+                                >
+                                  <span aria-hidden="true" className="text-[11px] leading-none">
+                                    &#9733;
+                                  </span>
+                                  <span>{item.rating}/5</span>
+                                </span>
+                              )}
+                              <FeedbackStatusBadge status={item.status} />
+                            </div>
                           </div>
 
-                          {/* Topic */}
-                          <div className="flex items-center gap-2 min-w-0 sm:block sm:pt-0.5">
-                            <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)] sm:sr-only">
-                              Topic
-                            </span>
-                            <span className="text-[13px] text-[var(--text-secondary)] break-words">
-                              {item.topic}
-                            </span>
-                          </div>
+                          {/* Band 2: Primary Focus — Feedback Message */}
+                          {item.message && (
+                            <p className="mt-2 line-clamp-2 text-[13.5px] font-medium leading-[1.5] text-[var(--text-primary)] break-words sm:text-[14px]">
+                              {truncateMessage(item.message)}
+                            </p>
+                          )}
 
-                          {/* Status */}
-                          <div className="flex items-center justify-between gap-2 sm:justify-end">
-                            <FeedbackStatusBadge status={item.status} />
+                          {/* Band 3: Secondary Guest & Accommodation Metadata */}
+                          <div className="mt-2 flex items-end justify-between gap-3">
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--text-secondary)]">
+                              <span
+                                className={
+                                  item.guestName
+                                    ? "font-medium text-[var(--text-primary)] break-words"
+                                    : "italic text-[var(--text-tertiary)]"
+                                }
+                              >
+                                {item.guestName || "Anonymous guest"}
+                              </span>
+                              {locationParts.length > 0 && (
+                                <>
+                                  <span aria-hidden="true" className="text-[var(--text-tertiary)]">&middot;</span>
+                                  <span className="text-[var(--text-tertiary)]">
+                                    {locationParts.join(" · ")}
+                                  </span>
+                                </>
+                              )}
+                              {canViewContactInfo && item.email && (
+                                <>
+                                  <span aria-hidden="true" className="text-[var(--text-tertiary)]">&middot;</span>
+                                  <span className="min-w-0 break-all text-[var(--text-secondary)] sm:break-words">
+                                    {item.email}
+                                  </span>
+                                </>
+                              )}
+                              {canViewContactInfo && item.phone && (
+                                <>
+                                  <span aria-hidden="true" className="text-[var(--text-tertiary)]">&middot;</span>
+                                  <span className="tabular-nums text-[var(--text-secondary)]">
+                                    {item.phone}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+
+                            <span
+                              aria-hidden="true"
+                              className={`shrink-0 transition-transform duration-150 ${
+                                isSelected
+                                  ? "text-[var(--staff-navy)]"
+                                  : "text-[var(--text-tertiary)] opacity-60 group-hover:translate-x-0.5 group-hover:text-[var(--staff-navy)] group-hover:opacity-100"
+                              }`}
+                            >
+                              <ChevronRightIcon />
+                            </span>
                           </div>
                         </button>
                       );
@@ -1019,6 +1152,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                           markQueryChanged();
                           setPage((p) => Math.max(1, p - 1));
                         }}
+                        className="min-h-9 flex-1 sm:flex-initial"
                       >
                         Previous
                       </Button>
@@ -1030,6 +1164,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                           markQueryChanged();
                           setPage((p) => p + 1);
                         }}
+                        className="min-h-9 flex-1 sm:flex-initial"
                       >
                         Next
                       </Button>
@@ -1049,6 +1184,7 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                 variant="secondary"
                 size="sm"
                 onClick={handleBackToList}
+                className="min-h-9"
               >
                 <ArrowLeftIcon />
                 <span>Back to Feedback List</span>
@@ -1068,7 +1204,23 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                   onLogout={onLogout}
                 />
               ) : (
-                <div className="flex min-h-[220px] flex-col items-center justify-center px-6 py-10 text-center">
+                <div className="flex min-h-[220px] flex-col items-center justify-center px-6 py-12 text-center">
+                  <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-tertiary)]">
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.6}
+                      className="h-5 w-5"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M3.5 5.5A1.5 1.5 0 0 1 5 4h10a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 15 14H8.5l-3.5 2.75V14H5a1.5 1.5 0 0 1-1.5-1.5v-7Z"
+                      />
+                    </svg>
+                  </div>
                   <p className="text-[15px] font-semibold text-[var(--text-primary)]">
                     Select a feedback entry
                   </p>

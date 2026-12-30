@@ -118,9 +118,11 @@ function renderRatingStars(rating) {
   if (!Number.isInteger(numeric) || numeric < 1 || numeric > 5) return null;
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full border border-[var(--staff-gold-border)] bg-[var(--staff-gold-tint)] px-2.5 py-0.5 text-xs font-semibold text-[var(--staff-gold-ink)] tabular-nums"
+      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--staff-gold-border)] bg-[var(--staff-gold-tint)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--staff-gold-ink)] tabular-nums"
     >
-      <span aria-hidden="true">{"★".repeat(numeric)}{"☆".repeat(5 - numeric)}</span>
+      <span aria-hidden="true" className="text-[11px] leading-none tracking-[0.04em]">
+        {"★".repeat(numeric)}{"☆".repeat(5 - numeric)}
+      </span>
       <span>Rating: {numeric}/5</span>
     </span>
   );
@@ -513,7 +515,7 @@ export function FeedbackDetailWorkspace({
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
           Guest Remark
         </h2>
-        <div className="whitespace-pre-wrap break-words rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 p-3.5 text-[13.5px] leading-[1.55] text-[var(--text-primary)] sm:p-4 sm:text-[14.5px] sm:leading-[1.65]">
+        <div className="whitespace-pre-wrap break-words rounded-[10px] border border-[var(--border-hairline)] border-l-[3px] border-l-[var(--staff-navy)]/30 bg-[var(--bg-subtle)]/70 p-3.5 text-[14px] leading-[1.65] text-[var(--text-primary)] sm:p-4 sm:text-[14.5px]">
           {feedback.message}
         </div>
       </section>
@@ -531,9 +533,15 @@ export function FeedbackDetailWorkspace({
             Anonymous guest (no identifying details provided).
           </p>
         ) : (
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-[13.5px] sm:grid-cols-2">
+          <dl
+            className={
+              embedded
+                ? "grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13.5px]"
+                : "grid grid-cols-1 gap-x-6 gap-y-3 text-[13.5px] sm:grid-cols-2"
+            }
+          >
             {feedback.guestName && (
-              <div className="min-w-0">
+              <div className={embedded ? "col-span-2 min-w-0" : "min-w-0"}>
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
                   Guest Name
                 </dt>
@@ -547,7 +555,7 @@ export function FeedbackDetailWorkspace({
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
                   Room / Apartment
                 </dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
+                <dd className="mt-0.5 font-medium text-[var(--text-primary)] break-words">
                   {feedback.roomNumber}
                 </dd>
               </div>
@@ -563,17 +571,17 @@ export function FeedbackDetailWorkspace({
               </div>
             )}
             {canViewContactInfo && feedback.email && (
-              <div className="min-w-0">
+              <div className={embedded ? "col-span-2 min-w-0" : "min-w-0"}>
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
                   Email
                 </dt>
-                <dd className="mt-0.5 font-medium text-[var(--text-primary)] break-words">
+                <dd className="mt-0.5 font-medium text-[var(--text-primary)] break-all sm:break-words">
                   {feedback.email}
                 </dd>
               </div>
             )}
             {canViewContactInfo && feedback.phone && (
-              <div className="min-w-0">
+              <div className={embedded ? "col-span-2 min-w-0" : "min-w-0"}>
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
                   Phone
                 </dt>
@@ -591,13 +599,20 @@ export function FeedbackDetailWorkspace({
         aria-label="Activity History"
         className="space-y-3 border-t border-[var(--border-hairline)] pt-5"
       >
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
-          Activity History
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+            Activity History
+          </h2>
+          {activities.length > 0 && (
+            <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 text-[10.5px] font-semibold text-[var(--text-tertiary)] tabular-nums">
+              {activities.length}
+            </span>
+          )}
+        </div>
         {activities.length === 0 ? (
           <p className="text-[13.5px] text-[var(--text-tertiary)]">No activity recorded yet.</p>
         ) : (
-          <ol className="space-y-3">
+          <ol className="space-y-2.5">
             {activities.map((act) => {
               const isNote = act.action === "NOTE_ADDED";
               const label = FEEDBACK_ACTIVITY_LABELS[act.action] || act.action;
@@ -608,10 +623,10 @@ export function FeedbackDetailWorkspace({
                   className={
                     isNote
                       ? "rounded-[10px] border border-[var(--staff-internal-border)] border-l-[3px] border-l-[var(--staff-internal-border-accent)] bg-[var(--staff-internal-bg)]/85 p-3.5 text-sm"
-                      : "rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/45 p-3.5 text-sm"
+                      : "rounded-[8px] border border-[var(--border-hairline)]/85 bg-[var(--bg-subtle)]/45 px-3.5 py-2.5 text-sm"
                   }
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       {isNote ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-[var(--staff-internal-border)] bg-[var(--staff-internal-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--staff-internal-text)]">
@@ -636,7 +651,7 @@ export function FeedbackDetailWorkspace({
                       )}
                     </div>
                     {act.createdAt && (
-                      <span className="text-xs text-[var(--text-tertiary)] tabular-nums">
+                      <span className="text-[11.5px] text-[var(--text-tertiary)] tabular-nums">
                         {formatLagosDate(act.createdAt)}
                       </span>
                     )}
@@ -644,7 +659,7 @@ export function FeedbackDetailWorkspace({
 
                   {actorText && (
                     <p
-                      className={`mt-1.5 text-xs ${
+                      className={`mt-1 text-xs ${
                         isNote ? "text-[var(--staff-internal-text)]/90" : "text-[var(--text-secondary)]"
                       }`}
                     >
@@ -653,7 +668,7 @@ export function FeedbackDetailWorkspace({
                   )}
 
                   {act.note && (
-                    <p className="mt-2 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-[var(--text-primary)]">
+                    <p className="mt-1.5 whitespace-pre-wrap break-words text-[13.5px] leading-[1.55] text-[var(--text-primary)]">
                       {act.note}
                     </p>
                   )}
@@ -703,6 +718,7 @@ export function FeedbackDetailWorkspace({
               }}
               aria-invalid={Boolean(transitionNoteError) || undefined}
               placeholder="Optional internal note for this status change (3–1500 characters if provided)..."
+              className="text-base sm:text-[13.5px]!"
             />
             {transitionNoteError && (
               <p role="alert" className="text-xs font-medium text-[var(--semantic-error-text)]">
@@ -711,7 +727,7 @@ export function FeedbackDetailWorkspace({
             )}
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {actions.nextStatus && (
               <Button
                 variant="primary"
@@ -865,7 +881,7 @@ export function FeedbackDetailWorkspace({
               }}
               aria-invalid={Boolean(internalNoteError) || undefined}
               placeholder="Record an internal staff note (3–1500 characters)..."
-              className="border-[var(--staff-internal-border)] hover:border-[var(--staff-internal-border-accent)] focus-visible:border-[var(--staff-internal-border-accent)]"
+              className="text-base sm:text-[13.5px]! border-[var(--staff-internal-border)] hover:border-[var(--staff-internal-border-accent)] focus-visible:border-[var(--staff-internal-border-accent)]"
             />
             {internalNoteError && (
               <p role="alert" className="text-xs font-medium text-[var(--semantic-error-text)]">
@@ -890,45 +906,49 @@ export function FeedbackDetailWorkspace({
 
   return (
     <div className={surfaceClasses}>
-      {/* Unified Header */}
+      {/* Unified Header — 3 clean tiers for both embedded and standalone views */}
       <header className="border-b border-[var(--border-hairline)] px-4 py-3.5 sm:px-6 sm:py-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+        <div className="space-y-2.5">
+          {/* Tier 1: Reference & Status + Embedded Actions */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="inline-flex items-center rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
                 {feedback.reference}
               </span>
-              <Badge tone={kindTone} dot={false}>
-                {FEEDBACK_KIND_LABELS[feedback.kind] || feedback.kind}
-              </Badge>
-              <Badge tone="neutral" dot={false}>
-                {feedback.topic}
-              </Badge>
-              {feedback.rating !== null &&
-                feedback.rating !== undefined &&
-                renderRatingStars(feedback.rating)}
+              <FeedbackStatusBadge status={feedback.status} />
             </div>
 
-            {embedded ? (
-              <h2 className="text-[17px] font-semibold leading-snug tracking-[-0.02em] text-[var(--text-primary)] sm:text-[21px] break-words">
-                {FEEDBACK_KIND_LABELS[feedback.kind] || feedback.kind} &mdash; {feedback.topic}
-              </h2>
-            ) : (
-              <h1 className="text-[17px] font-semibold leading-snug tracking-[-0.02em] text-[var(--text-primary)] sm:text-[22px] break-words">
-                {FEEDBACK_KIND_LABELS[feedback.kind] || feedback.kind} &mdash; {feedback.topic}
-              </h1>
-            )}
-
-            {feedback.createdAt && (
-              <p className="text-xs text-[var(--text-tertiary)] tabular-nums">
-                Submitted {formatLagosDate(feedback.createdAt)} (WAT)
-              </p>
+            {headerActions && (
+              <div className="flex shrink-0 items-center gap-1.5">
+                {headerActions}
+              </div>
             )}
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <FeedbackStatusBadge status={feedback.status} />
-            {headerActions}
+          {/* Tier 2: Title */}
+          {embedded ? (
+            <h2 className="text-[17px] font-semibold leading-snug tracking-[-0.02em] text-[var(--text-primary)] sm:text-[20px] break-words">
+              {FEEDBACK_KIND_LABELS[feedback.kind] || feedback.kind} &mdash; {feedback.topic}
+            </h2>
+          ) : (
+            <h1 className="text-[17px] font-semibold leading-snug tracking-[-0.02em] text-[var(--text-primary)] sm:text-[20px] break-words">
+              {FEEDBACK_KIND_LABELS[feedback.kind] || feedback.kind} &mdash; {feedback.topic}
+            </h1>
+          )}
+
+          {/* Tier 3: Secondary Metadata & Rating */}
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-tertiary)]">
+            <Badge tone={kindTone} dot={false}>
+              {FEEDBACK_KIND_LABELS[feedback.kind] || feedback.kind}
+            </Badge>
+            {feedback.rating !== null &&
+              feedback.rating !== undefined &&
+              renderRatingStars(feedback.rating)}
+            {feedback.createdAt && (
+              <span className="tabular-nums">
+                Submitted {formatLagosDate(feedback.createdAt)} (WAT)
+              </span>
+            )}
           </div>
         </div>
       </header>
