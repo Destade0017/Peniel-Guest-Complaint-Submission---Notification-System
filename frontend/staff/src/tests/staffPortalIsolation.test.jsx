@@ -57,7 +57,7 @@ describe("Phase 10B-4 — Independent Staff Portal Isolation, Routing & Security
     expect(
       await screen.findByRole("heading", { level: 1, name: "Sign in to Staff Portal" })
     ).toBeInTheDocument();
-    const logo = screen.getByRole("img", { name: "Peniel Serviced Apartments" });
+    const logo = screen.getByRole("img", { name: "Peniel Apartments" });
     expect(logo.tagName).toBe("IMG");
     expect(logo.getAttribute("src")).toMatch(/peniel-logo|data:image\/png/);
 
@@ -86,7 +86,7 @@ describe("Phase 10B-4 — Independent Staff Portal Isolation, Routing & Security
 
     render(<StaffApp />);
     expect(await screen.findByText("Peniel Management")).toBeInTheDocument();
-    const logo = screen.getByRole("img", { name: "Peniel Serviced Apartments" });
+    const logo = screen.getByRole("img", { name: "Peniel Apartments" });
     expect(logo.tagName).toBe("IMG");
     expect(logo.getAttribute("src")).toMatch(/peniel-logo|data:image\/png/);
 
@@ -150,7 +150,7 @@ describe("Phase 10B-4 — Independent Staff Portal Isolation, Routing & Security
     expect(
       await screen.findByRole("heading", { name: "Password Update Required" })
     ).toBeInTheDocument();
-    const logo = screen.getByRole("img", { name: "Peniel Serviced Apartments" });
+    const logo = screen.getByRole("img", { name: "Peniel Apartments" });
     expect(logo.tagName).toBe("IMG");
     expect(logo.getAttribute("src")).toMatch(/peniel-logo|data:image\/png/);
     expect(screen.queryByRole("navigation", { name: "Staff portal navigation" })).not.toBeInTheDocument();
@@ -172,7 +172,7 @@ describe("Phase 10B-4 — Independent Staff Portal Isolation, Routing & Security
       />
     );
 
-    const lightLogo = screen.getByRole("img", { name: "Peniel Serviced Apartments" });
+    const lightLogo = screen.getByRole("img", { name: "Peniel Apartments" });
     expect(lightLogo.tagName).toBe("IMG");
     expect(lightLogo.getAttribute("src")).toMatch(/peniel-logo|data:image\/png/);
     expect(lightLogo.parentElement.className).toContain("w-[44px]");
@@ -192,7 +192,7 @@ describe("Phase 10B-4 — Independent Staff Portal Isolation, Routing & Security
       />
     );
 
-    const darkLogo = screen.getByRole("img", { name: "Peniel Serviced Apartments" });
+    const darkLogo = screen.getByRole("img", { name: "Peniel Apartments" });
     expect(darkLogo.tagName).toBe("IMG");
     expect(darkLogo.getAttribute("src")).toMatch(/peniel-logo|data:image\/png/);
     expect(darkLogo.parentElement.className).toContain("w-[44px]");

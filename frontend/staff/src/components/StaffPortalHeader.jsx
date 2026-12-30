@@ -341,7 +341,7 @@ export function StaffPortalHeader({
             <StaffBrandMark
               size={isCompactRail ? "compact" : "sm"}
               darkRail={isDarkRail}
-              alt="Peniel Serviced Apartments"
+              alt="Peniel Apartments"
             />
             {!isCompactRail && (
               <span className="min-w-0 leading-tight">

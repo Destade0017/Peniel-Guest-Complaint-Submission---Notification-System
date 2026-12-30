@@ -385,7 +385,7 @@ export default function StaffApp() {
         >
         {isUnauthNotFound && (
           <div className="mb-6 flex flex-col items-center text-center">
-            <StaffBrandMark size="lg" alt="Peniel Serviced Apartments" />
+            <StaffBrandMark size="lg" alt="Peniel Apartments" />
             <h1 className="mt-3 text-[22px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[26px]">
               Staff Portal
             </h1>
@@ -547,7 +547,7 @@ export default function StaffApp() {
         </main>
 
         <footer className="mt-10 text-center text-xs text-[var(--text-tertiary)]">
-          &copy; {new Date().getFullYear()} Peniel Serviced Apartments
+          &copy; {new Date().getFullYear()} Peniel Apartments
         </footer>
         </div>
       </div>

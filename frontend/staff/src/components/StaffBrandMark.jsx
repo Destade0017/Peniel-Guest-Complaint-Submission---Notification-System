@@ -26,7 +26,7 @@ const SIZE_STYLES = Object.freeze({
  */
 export function StaffBrandMark({
   size = "md",
-  alt = "Peniel Serviced Apartments",
+  alt = "Peniel Apartments",
   darkRail = false,
   className = "",
 }) {

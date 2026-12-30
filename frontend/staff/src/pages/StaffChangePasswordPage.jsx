@@ -28,10 +28,10 @@ export function StaffChangePasswordPage({
       <div className="staff-card-gold-top rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-6 py-7 shadow-[var(--shadow-xs)] sm:px-8 sm:py-8">
         {mandatory && (
           <div className="mb-6 flex items-center gap-3">
-            <StaffBrandMark size="md" alt="Peniel Serviced Apartments" />
+            <StaffBrandMark size="md" alt="Peniel Apartments" />
             <div className="min-w-0 leading-tight">
               <p className="truncate text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-                Peniel Serviced Apartments
+                Peniel Apartments
               </p>
               <p className="text-[12px] text-[var(--text-tertiary)]">Account Security</p>
             </div>
