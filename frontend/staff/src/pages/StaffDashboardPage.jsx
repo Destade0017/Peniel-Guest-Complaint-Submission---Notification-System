@@ -280,24 +280,33 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
   return (
     <section aria-labelledby="complaints-dashboard-heading" className="space-y-4">
       {/* Page Header (D3 desktop / D7 mobile) */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
-          <h1
-            id="complaints-dashboard-heading"
-            className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] sm:text-[24px]"
-          >
-            Complaints
-          </h1>
-          {!loading && !error && (
-            <>
-              <span className="hidden text-[13.5px] font-medium text-[var(--text-tertiary)] tabular-nums md:inline">
-                {pagination.total} total
-              </span>
-              <span className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-muted-surface)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--text-secondary)] tabular-nums md:hidden">
-                {pagination.total} total
-              </span>
-            </>
-          )}
+      <div className="flex items-start justify-between gap-3 sm:items-center">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
+            <h1
+              id="complaints-dashboard-heading"
+              className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] sm:text-[24px]"
+            >
+              Complaints
+            </h1>
+            {!loading && !error && (
+              <>
+                <span className="hidden text-[13.5px] font-medium text-[var(--text-tertiary)] tabular-nums md:inline">
+                  {pagination.total} total
+                </span>
+                <span className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-muted-surface)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--text-secondary)] tabular-nums md:hidden">
+                  {pagination.total} total
+                </span>
+              </>
+            )}
+          </div>
+          <p className="mt-0.5 text-[12.5px] leading-snug text-[var(--text-secondary)] sm:text-[13px]">
+            {canFilterByDepartment
+              ? "Track, filter, and open guest complaints across departments."
+              : user?.departmentKey
+                ? `Assigned complaints for ${formatDepartmentLabel(user.departmentKey)}.`
+                : "Complaints assigned to your department."}
+          </p>
         </div>
 
         <Button
@@ -305,7 +314,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
           size="sm"
           disabled={loading}
           onClick={handleRetry}
-          className="shrink-0"
+          className="min-h-9 shrink-0"
         >
           <RefreshIcon />
           <span>Refresh</span>
@@ -329,7 +338,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
               disabled={loading}
               onClick={() => handleStatusChange(tab.value)}
               className={[
-                "relative -mb-px shrink-0 whitespace-nowrap border-b-2 px-0.5 pb-2.5 pt-1 text-[13px] transition-[color,border-color] duration-[var(--duration-fast)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2",
+                "relative -mb-px inline-flex min-h-10 shrink-0 items-center whitespace-nowrap border-b-2 px-0.5 pb-2.5 pt-1.5 text-[13px] transition-[color,border-color] duration-[var(--duration-fast)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2",
                 isActive
                   ? "border-[var(--staff-navy)] font-semibold text-[var(--staff-navy)]"
                   : "border-transparent font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
@@ -368,13 +377,13 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                     type="button"
                     aria-label="Clear search"
                     onClick={() => setSearchQuery("")}
-                    className="rounded-[6px] px-1.5 py-0.5 text-[12px] font-medium text-[var(--text-tertiary)] hover:bg-[var(--bg-muted-surface)] hover:text-[var(--text-primary)] cursor-pointer"
+                    className="inline-flex min-h-7 items-center rounded-[6px] px-2 py-0.5 text-[12px] font-medium text-[var(--text-tertiary)] hover:bg-[var(--bg-muted-surface)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] cursor-pointer"
                   >
                     Clear
                   </button>
                 ) : null
               }
-              className="min-h-[40px] rounded-[8px] text-base sm:text-[13.5px]!"
+              className="rounded-[8px] text-ellipsis text-base sm:text-[13.5px]!"
             />
           </div>
 
@@ -386,7 +395,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                 value={deptFilter}
                 disabled={loading}
                 onChange={(e) => handleDepartmentChange(e.target.value)}
-                className="min-h-[40px] rounded-[8px] text-base sm:text-[13.5px]!"
+                className="rounded-[8px] text-base sm:text-[13.5px]!"
               >
                 <option value="">Department: All</option>
                 {CANONICAL_DEPARTMENT_OPTIONS.map((dept) => (
@@ -430,14 +439,17 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
 
         {/* Active Filter Chips & Honest Page-Scope Notice */}
         {(hasAnyFilters || normalizedSearch) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2 text-[12px]">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
+                Active:
+              </span>
               {statusFilter && (
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => handleStatusChange("")}
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted-surface)] cursor-pointer disabled:opacity-60"
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted-surface)] cursor-pointer disabled:opacity-60"
                 >
                   <span>Status: {selectedStatusLabel}</span>
                   <span aria-hidden="true" className="text-[var(--text-tertiary)]">&times;</span>
@@ -448,7 +460,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                   type="button"
                   disabled={loading}
                   onClick={() => handleDepartmentChange("")}
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted-surface)] cursor-pointer disabled:opacity-60"
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted-surface)] cursor-pointer disabled:opacity-60"
                 >
                   <span>Department: {selectedDeptLabel}</span>
                   <span aria-hidden="true" className="text-[var(--text-tertiary)]">&times;</span>
@@ -465,7 +477,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
               type="button"
               disabled={loading && hasServerFilters}
               onClick={handleClearAll}
-              className="inline-flex min-h-8 items-center px-1 text-[12px] font-medium text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-60"
+              className="inline-flex min-h-8 shrink-0 items-center rounded-[6px] px-2 text-[12px] font-semibold text-[var(--staff-navy)] hover:bg-[var(--bg-muted-surface)] focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] cursor-pointer disabled:opacity-60"
             >
               Clear all
             </button>
@@ -529,16 +541,16 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
               <caption className="sr-only">Guest complaints queue</caption>
               <thead>
                 <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
-                  <th scope="col" className="w-[31%] px-3 py-3 lg:px-3.5 xl:w-[36%] xl:px-4 whitespace-nowrap">
+                  <th scope="col" className="w-[32%] px-3 py-3 lg:px-3.5 xl:w-[38%] xl:px-4 whitespace-nowrap">
                     Reference &amp; Issue
                   </th>
                   <th scope="col" className="w-[18%] px-2 py-3 lg:px-2.5 xl:w-[19%] xl:px-3 whitespace-nowrap">
                     Guest &amp; Suite
                   </th>
-                  <th scope="col" className="w-[16%] px-2 py-3 lg:px-2.5 xl:w-[15%] xl:px-3 whitespace-nowrap">
+                  <th scope="col" className="w-[15%] px-2 py-3 lg:px-2.5 xl:w-[14%] xl:px-3 whitespace-nowrap">
                     Department
                   </th>
-                  <th scope="col" className="w-[24%] px-2 py-3 lg:px-2.5 xl:w-[20%] xl:px-3 whitespace-nowrap">
+                  <th scope="col" className="w-[24%] px-2 py-3 lg:px-2.5 xl:w-[19%] xl:px-3 whitespace-nowrap">
                     Status
                   </th>
                   <th scope="col" className="w-[11%] px-3 py-3 lg:px-3.5 xl:w-[10%] xl:px-4 text-right whitespace-nowrap">
@@ -590,7 +602,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                             </Badge>
                           )}
                         </div>
-                        <p className="mt-1 line-clamp-2 text-[12.5px] leading-snug text-[var(--text-secondary)] group-hover:text-[var(--staff-navy)] transition-colors">
+                        <p className="mt-1.5 line-clamp-2 text-[13.5px] font-medium leading-snug text-[var(--text-primary)] group-hover:text-[var(--staff-navy)] transition-colors">
                           {c.subject}
                         </p>
                       </td>
@@ -614,7 +626,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                       </td>
 
                       <td
-                        className="px-2 py-3.5 lg:px-2.5 xl:px-3 align-top truncate text-[12.5px] text-[var(--text-secondary)]"
+                        className="px-2 py-3.5 lg:px-2.5 xl:px-3 align-top truncate text-[12.5px] font-medium text-[var(--text-secondary)]"
                         title={fullDeptLabel}
                       >
                         {compactDeptLabel}
@@ -660,6 +672,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                 <Button
                   variant="secondary"
                   size="sm"
+                  className="min-h-9"
                   disabled={loading || pagination.page <= 1}
                   onClick={() => handlePageChange(pagination.page - 1)}
                 >
@@ -668,6 +681,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                 <Button
                   variant="secondary"
                   size="sm"
+                  className="min-h-9"
                   disabled={loading || pagination.page >= pagination.totalPages}
                   onClick={() => handlePageChange(pagination.page + 1)}
                 >
@@ -704,26 +718,29 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                     <span className="rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[12px] font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                       {c.reference}
                     </span>
-                    <StatusBadge status={c.status} />
-                  </div>
-
-                  <p className="mt-2 text-[13.5px] font-semibold leading-snug text-[var(--text-primary)] break-words">
-                    {c.subject}
-                  </p>
-
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-[12px]">
-                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                      <span className="text-[var(--text-secondary)]">
-                        {[suiteText, formatCompactDepartmentLabel(c.departmentKey)]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status={c.status} />
                       {needsGuestUpdate && (
                         <Badge tone="amber" dot={false}>
                           Awaiting Update
                         </Badge>
                       )}
                     </div>
+                  </div>
+
+                  <p className="mt-2 text-[13.5px] font-semibold leading-snug text-[var(--text-primary)] break-words">
+                    {c.subject}
+                  </p>
+
+                  <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)]/60 pt-2 text-[12px]">
+                    <span className="min-w-0 truncate text-[var(--text-secondary)]">
+                      {[
+                        suiteText || (c.anonymisedAt ? "Anonymised Guest" : ""),
+                        formatCompactDepartmentLabel(c.departmentKey),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
                     <span className="inline-flex shrink-0 items-center gap-1 text-[var(--text-tertiary)] tabular-nums">
                       <span>{formatDate(c.updatedAt || c.createdAt)}</span>
                       <svg
@@ -746,27 +763,27 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
 
             <nav
               aria-label="Mobile complaints pagination"
-              className="flex flex-col gap-2.5 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3"
+              className="flex flex-col gap-2.5 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-3"
             >
-              <p className="text-[12px] font-medium text-[var(--text-secondary)] tabular-nums">
+              <p className="text-center text-[12.5px] font-medium text-[var(--text-secondary)] tabular-nums">
                 Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
               </p>
               <div className="flex items-center gap-2">
                 <Button
                   variant="secondary"
-                  size="sm"
+                  size="md"
                   disabled={loading || pagination.page <= 1}
                   onClick={() => handlePageChange(pagination.page - 1)}
-                  className="flex-1"
+                  className="min-h-10 flex-1"
                 >
                   Previous
                 </Button>
                 <Button
                   variant="secondary"
-                  size="sm"
+                  size="md"
                   disabled={loading || pagination.page >= pagination.totalPages}
                   onClick={() => handlePageChange(pagination.page + 1)}
-                  className="flex-1"
+                  className="min-h-10 flex-1"
                 >
                   Next
                 </Button>
