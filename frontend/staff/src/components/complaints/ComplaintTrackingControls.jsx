@@ -125,7 +125,7 @@ export function ComplaintTrackingControls({
       </div>
 
       {isAnonymised ? (
-        <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-3 py-2 text-xs text-[var(--text-secondary)]">
+        <div className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-3 py-2 text-xs text-[var(--text-secondary)]">
           <p className="font-medium text-[var(--text-primary)]">Tracking controls unavailable</p>
           <p className="mt-0.5">
             Tracking tokens cannot be revoked or regenerated after a complaint has been anonymised.
@@ -134,7 +134,7 @@ export function ComplaintTrackingControls({
       ) : (
         <>
           {effectiveRevokedAt && (
-            <div className="rounded-lg border border-[var(--semantic-warning-border)] bg-[var(--semantic-warning-bg)]/50 px-3 py-2 text-xs text-[var(--text-primary)] space-y-0.5">
+            <div className="rounded-[10px] border border-[var(--semantic-warning-border)] bg-[var(--semantic-warning-bg)]/50 px-3 py-2 text-xs text-[var(--text-primary)] space-y-0.5">
               <p className="font-semibold">Guest tracking access revoked</p>
               <p className="text-[var(--text-secondary)] tabular-nums">
                 Revoked {formatDateTime(effectiveRevokedAt)}. Complaint records remain intact;
@@ -144,7 +144,7 @@ export function ComplaintTrackingControls({
           )}
 
           {regeneratedInfo?.trackingUrl && (
-            <div className="rounded-xl border border-[var(--semantic-success-border)] bg-[var(--semantic-success-bg)]/60 p-3.5 space-y-2.5">
+            <div className="rounded-[10px] border border-[var(--semantic-success-border)] bg-[var(--semantic-success-bg)]/60 p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-[13px] font-semibold text-[var(--semantic-success-text)]">
@@ -192,7 +192,7 @@ export function ComplaintTrackingControls({
               </p>
 
               {isTerminal && (
-                <div className="rounded-lg border border-[var(--semantic-info-border)] bg-[var(--semantic-info-bg)]/50 px-3 py-2 text-xs text-[var(--semantic-info-text)]">
+                <div className="rounded-[10px] border border-[var(--semantic-info-border)] bg-[var(--semantic-info-bg)]/50 px-3 py-2 text-xs text-[var(--semantic-info-text)]">
                   <p className="font-semibold">Terminal complaint tracking policy</p>
                   <p className="mt-0.5">
                     This complaint is {complaint.status === "CLOSED" ? "closed" : "rejected"}. Any
@@ -201,13 +201,14 @@ export function ComplaintTrackingControls({
                 </div>
               )}
 
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   loading={busyAction === "regenerate-token"}
                   disabled={isBusy}
+                  className="w-full sm:w-auto lg:w-full"
                   onClick={() => setRegenerateConfirmOpen(true)}
                 >
                   Regenerate Tracking Link
@@ -219,6 +220,7 @@ export function ComplaintTrackingControls({
                   size="sm"
                   loading={busyAction === "revoke-token"}
                   disabled={isBusy}
+                  className="w-full sm:w-auto lg:w-full"
                   onClick={() => setRevokeConfirmOpen(true)}
                 >
                   Revoke Tracking Link

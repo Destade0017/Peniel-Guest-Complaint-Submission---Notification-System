@@ -91,7 +91,7 @@ export function ManagementAttentionPanel({
             {attentionHistory.map((item) => (
               <li
                 key={item.id}
-                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3.5 py-2.5 text-[13px] text-[var(--text-primary)]"
+                className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3 py-2.5 text-[13px] text-[var(--text-primary)]"
               >
                 <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-tertiary)]">
                   <span className="font-medium text-[var(--text-secondary)]">
@@ -180,7 +180,7 @@ export function ManagementAttentionPanel({
             {attentionHistory.map((item) => (
               <li
                 key={item.id}
-                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3.5 py-2.5 text-[13px] text-[var(--text-primary)]"
+                className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3 py-2.5 text-[13px] text-[var(--text-primary)]"
               >
                 <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-tertiary)]">
                   <span className="font-medium text-[var(--text-secondary)]">

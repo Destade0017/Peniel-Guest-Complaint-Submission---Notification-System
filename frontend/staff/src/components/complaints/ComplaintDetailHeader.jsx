@@ -50,26 +50,47 @@ export function ComplaintDetailHeader({
 
   if (viewportMode === "mobile") {
     return (
-      <div className="sticky top-14 z-10 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2.5">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Back to Complaints"
-            className="inline-flex min-h-8 shrink-0 items-center gap-0.5 rounded-[8px] px-1 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-muted-surface)] hover:text-[var(--text-primary)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            <ChevronLeftIcon />
-            <span>Cases</span>
-          </button>
+      <div className="sticky top-14 z-10 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Back to Complaints"
+              className="inline-flex min-h-8 shrink-0 items-center gap-0.5 rounded-[8px] px-1 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-muted-surface)] hover:text-[var(--text-primary)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <ChevronLeftIcon />
+              <span>Cases</span>
+            </button>
 
-          <span className="font-mono text-[12px] font-semibold tracking-tight text-[var(--text-primary)] tabular-nums whitespace-nowrap">
-            {complaint.reference}
-          </span>
+            <span aria-hidden="true" className="text-[var(--border-strong)]">
+              /
+            </span>
+
+            <span className="rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[12px] font-semibold tracking-tight text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+              {complaint.reference}
+            </span>
+          </div>
+
+          <div className="shrink-0">
+            <StatusBadge status={complaint.status} />
+          </div>
         </div>
 
-        <div className="shrink-0">
-          <StatusBadge status={complaint.status} />
-        </div>
+        {(needsGuestUpdate || isAnonymised) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {needsGuestUpdate && (
+              <Badge tone="amber" dot={false}>
+                Awaiting Guest Update
+              </Badge>
+            )}
+            {isAnonymised && (
+              <Badge tone="neutral" dot={false}>
+                Anonymised
+              </Badge>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -77,8 +98,8 @@ export function ComplaintDetailHeader({
   return (
     <div className="sticky top-14 z-10 bg-[var(--bg-elevated)]">
       {/* Desktop D4 / Tablet D6 Sticky Header Bar */}
-      <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3 sm:px-6">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-2.5">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-2.5 sm:px-6">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5">
           <button
             type="button"
             onClick={onBack}
@@ -93,7 +114,7 @@ export function ComplaintDetailHeader({
             /
           </span>
 
-          <span className="font-mono text-[13px] font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
+          <span className="rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[12.5px] font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
             {complaint.reference}
           </span>
 
@@ -129,7 +150,7 @@ export function ComplaintDetailHeader({
       {/* Tablet D6 Compact Context Strip */}
       {viewportMode === "tablet" && (
         <div className="grid grid-cols-3 divide-x divide-[var(--border-hairline)] border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55">
-          <div className="min-w-0 px-5 py-2.5">
+          <div className="min-w-0 px-4 py-2.5 sm:px-5">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
               Guest &amp; Suite
             </p>
@@ -138,7 +159,7 @@ export function ComplaintDetailHeader({
               {suitePart ? ` · ${suitePart}` : ""}
             </p>
           </div>
-          <div className="min-w-0 px-5 py-2.5">
+          <div className="min-w-0 px-4 py-2.5 sm:px-5">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
               Department
             </p>
@@ -146,7 +167,7 @@ export function ComplaintDetailHeader({
               {formatDepartmentLabel(complaint.departmentKey)}
             </p>
           </div>
-          <div className="min-w-0 px-5 py-2.5">
+          <div className="min-w-0 px-4 py-2.5 sm:px-5">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
               Category
             </p>

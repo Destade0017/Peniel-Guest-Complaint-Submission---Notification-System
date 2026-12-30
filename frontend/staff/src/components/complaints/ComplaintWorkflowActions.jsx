@@ -139,12 +139,12 @@ export function ComplaintWorkflowActions({
             Complaint Review
           </h2>
 
-          <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row lg:flex-col">
             <Button
               type="button"
               variant="primary"
               disabled={isBusy}
-              className="w-full sm:flex-1"
+              className="w-full sm:flex-1 lg:flex-none"
               onClick={() => {
                 setAssignErrors({});
                 setApproveModalOpen(true);
@@ -156,7 +156,7 @@ export function ComplaintWorkflowActions({
               type="button"
               variant="dangerSoft"
               disabled={isBusy}
-              className="w-full sm:flex-1"
+              className="w-full sm:flex-1 lg:flex-none"
               onClick={() => {
                 setRejectErrors({});
                 setRejectConfirmOpen(true);
@@ -325,7 +325,7 @@ export function ComplaintWorkflowActions({
           aria-label="Reassign Department"
           className={sectionShellClass}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch">
             <div className="min-w-0">
               <h2 className={headingClass}>
                 Reassign Department
@@ -342,6 +342,7 @@ export function ComplaintWorkflowActions({
               variant="secondary"
               size="sm"
               disabled={isBusy}
+              className="w-full sm:w-auto lg:w-full"
               onClick={() => {
                 setReassignErrors({});
                 setReassignModalOpen(true);
@@ -483,7 +484,7 @@ export function ComplaintWorkflowActions({
           </div>
 
           {pendingResolution && (
-            <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 p-3 space-y-1.5">
+            <div className="rounded-[10px] border border-[var(--border-hairline)] border-l-[3px] border-l-[var(--semantic-warning-solid)] bg-[var(--bg-subtle)]/75 p-3 space-y-1.5">
               <p className="text-xs font-medium text-[var(--text-tertiary)]">
                 Submitted by {pendingResolution.submittedByLabel || "Assigned Department"}
               </p>
@@ -508,11 +509,12 @@ export function ComplaintWorkflowActions({
             }}
           />
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
             <Button
               variant="primary"
               loading={busyAction === "approve"}
               disabled={isBusy}
+              className="w-full sm:w-auto lg:w-full"
               onClick={() => setApproveConfirmOpen(true)}
             >
               Approve &amp; Close Complaint
@@ -521,6 +523,7 @@ export function ComplaintWorkflowActions({
               variant="secondary"
               loading={busyAction === "return"}
               disabled={isBusy}
+              className="w-full sm:w-auto lg:w-full"
               onClick={handleReturnClick}
             >
               Return Resolution
@@ -653,9 +656,10 @@ export function ComplaintWorkflowActions({
           </div>
           <Button
             variant="primary"
-            size="sm"
+            size="md"
             loading={busyAction === "start-work"}
             disabled={isBusy}
+            className="w-full sm:w-auto lg:w-full"
             onClick={() => onStartWork()}
           >
             Start Work
@@ -725,6 +729,7 @@ export function ComplaintWorkflowActions({
             variant="primary"
             loading={busyAction === "submit-resolution"}
             disabled={isBusy}
+            className="w-full sm:w-auto lg:w-full"
           >
             Submit Resolution for Review
           </Button>

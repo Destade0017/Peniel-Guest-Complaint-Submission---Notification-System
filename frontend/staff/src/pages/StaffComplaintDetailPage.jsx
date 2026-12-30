@@ -527,7 +527,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
       />
     ) : null;
 
-  const timelineNode = (
+  const renderTimelineNode = ({ bordered = true } = {}) => (
     <ComplaintTimelinePanel
       key={`timeline-${complaint.id}`}
       complaint={complaint}
@@ -535,6 +535,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
       busyAction={busyAction}
       noteFieldErrors={noteFieldErrors}
       embedded
+      bordered={bordered}
       onAddUpdate={(payload) =>
         runMutation("add-update", () => addStaffProgressUpdate(token, activeComplaintId, payload), {
           successMessage: "Guest-visible update posted.",
@@ -638,22 +639,22 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
         {viewportMode === "desktop" && (
           <div
             data-testid="complaint-detail-layout"
-            className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_310px] xl:grid-cols-[minmax(0,1fr)_350px] lg:divide-x lg:divide-[var(--border-hairline)]"
+            className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_350px] lg:divide-x lg:divide-[var(--border-hairline)]"
           >
             {/* Left / Main Narrative & Activity History */}
-            <div className="min-w-0 space-y-6 p-5 sm:p-6 lg:p-7">
+            <div className="min-w-0 space-y-6 p-5 sm:p-6 lg:px-7 lg:py-6">
               <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
-              {timelineNode}
+              {renderTimelineNode({ bordered: true })}
             </div>
 
             {/* Right Inspector */}
             <aside
               aria-label="Case Inspector"
-              className="min-w-0 divide-y divide-[var(--border-hairline)] bg-[var(--bg-subtle)]/35"
+              className="min-w-0 divide-y divide-[var(--border-hairline)] bg-[var(--bg-subtle)]/40"
             >
-              <ComplaintCaseInspector complaint={complaint} userRole={user?.role} />
+              <div className="bg-[var(--bg-elevated)] px-5 py-4">{workflowActionsNode}</div>
 
-              <div className="px-5 py-4">{workflowActionsNode}</div>
+              <ComplaintCaseInspector complaint={complaint} userRole={user?.role} />
 
               {attentionNode && <div className="px-5 py-4">{attentionNode}</div>}
 
@@ -664,14 +665,14 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
 
         {/* ─── TABLET (D6): Single-column canvas + Slide-over Case Details Drawer ─── */}
         {viewportMode === "tablet" && (
-          <div data-testid="complaint-detail-layout" className="space-y-6 p-5 sm:p-6">
+          <div data-testid="complaint-detail-layout" className="space-y-5 p-5 sm:p-6">
             <ComplaintOverviewCard complaint={complaint} userRole={user?.role} />
 
-            <div className="border-t border-[var(--border-hairline)] pt-5">
+            <div className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/35 p-4">
               {workflowActionsNode}
             </div>
 
-            {timelineNode}
+            {renderTimelineNode({ bordered: true })}
 
             <Drawer
               open={inspectorDrawerOpen}
@@ -692,7 +693,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
         {/* ─── MOBILE (D7): Compact header, Details | Activity tabs, sticky action bar ─── */}
         {viewportMode === "mobile" && (
           <div data-testid="complaint-detail-layout">
-            <div className="border-b border-[var(--border-hairline)] px-3.5 pb-2.5 pt-3 space-y-2">
+            <div className="border-b border-[var(--border-hairline)] px-3.5 pt-3 pb-3 space-y-2.5">
               <h1 className="text-[17px] font-semibold leading-snug tracking-[-0.02em] text-[var(--text-primary)] break-words">
                 {complaint.subject}
               </h1>
@@ -721,7 +722,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
                       aria-selected={selected}
                       onClick={() => setMobileTab(tab.id)}
                       className={[
-                        "min-h-9 rounded-[8px] px-2 py-1 text-[12.5px] font-medium transition-colors duration-[var(--duration-fast)] cursor-pointer",
+                        "min-h-10 rounded-[8px] px-2 py-1 text-[12.5px] font-medium transition-colors duration-[var(--duration-fast)] cursor-pointer",
                         selected
                           ? "bg-[var(--bg-elevated)] font-semibold text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
                           : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
@@ -753,7 +754,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             )}
 
             {mobileTab === "activity" && (
-              <div className="px-3.5 pb-4">{timelineNode}</div>
+              <div className="px-3.5 pt-3.5 pb-4">{renderTimelineNode({ bordered: false })}</div>
             )}
           </div>
         )}

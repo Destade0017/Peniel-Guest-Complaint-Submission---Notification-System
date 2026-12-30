@@ -432,8 +432,8 @@ function TimelineEventRow({ event, isLast }) {
     switch (event.type) {
       case "complaint-submitted":
         return (
-          <span>
-            <strong className="font-medium text-[var(--text-primary)]">Complaint submitted</strong>
+          <span className="text-[var(--text-secondary)]">
+            <strong className="font-semibold text-[var(--text-primary)]">Complaint submitted</strong>
             {event.actor && event.actor !== "Guest" ? ` · ${event.actor}` : ""}
           </span>
         );
@@ -443,9 +443,9 @@ function TimelineEventRow({ event, isLast }) {
         const targetLabel = formatDepartmentLabel(event.toDepartmentKey);
         const fromLabel = isReassignment ? formatDepartmentLabel(event.fromDepartmentKey) : null;
         return (
-          <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[var(--text-secondary)]">
             <span>
-              <strong className="font-medium text-[var(--text-primary)]">{event.actor}</strong>{" "}
+              <strong className="font-semibold text-[var(--text-primary)]">{event.actor}</strong>{" "}
               {isReassignment
                 ? `reassigned from ${fromLabel} to ${targetLabel}`
                 : `assigned to ${targetLabel}`}
@@ -464,8 +464,8 @@ function TimelineEventRow({ event, isLast }) {
 
       case "status":
         return (
-          <span>
-            <strong className="font-medium text-[var(--text-primary)]">{event.actor}</strong>{" "}
+          <span className="text-[var(--text-secondary)]">
+            <strong className="font-semibold text-[var(--text-primary)]">{event.actor}</strong>{" "}
             {event.fromStatus
               ? `changed status from ${formatStatusLabel(event.fromStatus)} to ${formatStatusLabel(event.toStatus)}`
               : `set status to ${formatStatusLabel(event.toStatus)}`}
@@ -474,9 +474,9 @@ function TimelineEventRow({ event, isLast }) {
 
       case "resolution-submitted":
         return (
-          <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[var(--text-secondary)]">
             <span>
-              <strong className="font-medium text-[var(--text-primary)]">{event.actor}</strong>{" "}
+              <strong className="font-semibold text-[var(--text-primary)]">{event.actor}</strong>{" "}
               submitted a proposed resolution
             </span>
             <Badge tone={RESOLUTION_TONES[event.resolutionStatus] || "neutral"} dot={false}>
@@ -488,9 +488,9 @@ function TimelineEventRow({ event, isLast }) {
       case "resolution-reviewed": {
         const isApproved = event.resolutionStatus === "APPROVED";
         return (
-          <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[var(--text-secondary)]">
             <span>
-              <strong className="font-medium text-[var(--text-primary)]">{event.actor}</strong>{" "}
+              <strong className="font-semibold text-[var(--text-primary)]">{event.actor}</strong>{" "}
               {isApproved ? "approved resolution" : "returned resolution for revision"}
             </span>
             {event.statusTransition?.toStatus && (
@@ -504,9 +504,9 @@ function TimelineEventRow({ event, isLast }) {
 
       case "update-guest-visible":
         return (
-          <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[var(--text-secondary)]">
             <span>
-              <strong className="font-medium text-[var(--text-primary)]">{event.actor}</strong>{" "}
+              <strong className="font-semibold text-[var(--text-primary)]">{event.actor}</strong>{" "}
               posted a guest-visible update
             </span>
             <Badge
@@ -526,9 +526,9 @@ function TimelineEventRow({ event, isLast }) {
 
       case "update-internal-historical":
         return (
-          <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[var(--text-secondary)]">
             <span>
-              <strong className="font-medium text-[var(--text-primary)]">{event.actor}</strong>{" "}
+              <strong className="font-semibold text-[var(--text-primary)]">{event.actor}</strong>{" "}
               recorded a historical internal note
             </span>
             <Badge
@@ -548,9 +548,9 @@ function TimelineEventRow({ event, isLast }) {
 
       case "comm":
         return (
-          <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[var(--text-secondary)]">
             <span>
-              <strong className="font-medium text-[var(--text-primary)]">{event.actor}</strong>{" "}
+              <strong className="font-semibold text-[var(--text-primary)]">{event.actor}</strong>{" "}
               sent a guest email
             </span>
             <span className="inline-flex items-center rounded-full border border-[var(--staff-external-border)] bg-[var(--staff-external-bg)] px-2 py-0.5 text-[11px] font-medium leading-none text-[var(--staff-external-text)]">
@@ -569,28 +569,28 @@ function TimelineEventRow({ event, isLast }) {
       case "complaint-submitted":
       case "status":
         return event.note ? (
-          <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap break-words">
+          <p className="mt-1.5 max-w-[66ch] text-[13px] leading-[1.55] text-[var(--text-secondary)] whitespace-pre-wrap break-words">
             {event.note}
           </p>
         ) : null;
 
       case "assignment":
         return event.reason ? (
-          <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap break-words">
+          <p className="mt-1.5 max-w-[66ch] text-[13px] leading-[1.55] text-[var(--text-secondary)] whitespace-pre-wrap break-words">
             {event.reason}
           </p>
         ) : null;
 
       case "resolution-submitted":
         return (
-          <div className="mt-1 space-y-1">
+          <div className="mt-1.5 max-w-[66ch] space-y-1">
             {event.summary && (
-              <p className="text-[13px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap break-words">
+              <p className="text-[13px] leading-[1.55] text-[var(--text-secondary)] whitespace-pre-wrap break-words">
                 {event.summary}
               </p>
             )}
             {!event.hasSeparateReview && event.reviewNote && (
-              <p className="text-[12.5px] leading-relaxed text-[var(--text-secondary)] break-words">
+              <p className="text-[12.5px] leading-[1.55] text-[var(--text-secondary)] break-words">
                 <strong className="font-medium text-[var(--text-primary)]">
                   {event.reviewedByLabel || "Management"}:
                 </strong>{" "}
@@ -602,16 +602,16 @@ function TimelineEventRow({ event, isLast }) {
 
       case "resolution-reviewed":
         return event.reviewNote ? (
-          <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap break-words">
+          <p className="mt-1.5 max-w-[66ch] text-[13px] leading-[1.55] text-[var(--text-secondary)] whitespace-pre-wrap break-words">
             {event.reviewNote}
           </p>
         ) : null;
 
       case "update-guest-visible":
         return (
-          <div className="mt-1 space-y-1">
+          <div className="mt-1.5 max-w-[66ch] space-y-1">
             {event.message && (
-              <p className="text-[13px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap break-words">
+              <p className="text-[13px] leading-[1.55] text-[var(--text-secondary)] whitespace-pre-wrap break-words">
                 {event.message}
               </p>
             )}
@@ -623,9 +623,9 @@ function TimelineEventRow({ event, isLast }) {
 
       case "update-internal-historical":
         return (
-          <div className="mt-1 space-y-1">
+          <div className="mt-1.5 max-w-[66ch] space-y-1">
             {event.message && (
-              <p className="text-[13px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap break-words">
+              <p className="text-[13px] leading-[1.55] text-[var(--text-secondary)] whitespace-pre-wrap break-words">
                 {event.message}
               </p>
             )}
@@ -637,7 +637,7 @@ function TimelineEventRow({ event, isLast }) {
 
       case "comm":
         return event.subject ? (
-          <p className="mt-1 text-[13px] leading-relaxed text-[var(--staff-external-text)] break-words">
+          <p className="mt-1 text-[12.5px] font-medium text-[var(--staff-external-text)] break-words">
             Subject: {event.subject}
           </p>
         ) : null;
@@ -648,12 +648,12 @@ function TimelineEventRow({ event, isLast }) {
   }
 
   return (
-    <li className="relative flex items-start gap-3 py-3 first:pt-1 last:pb-1">
+    <li className="relative flex items-start gap-3 py-2.5 first:pt-1 last:pb-1">
       <div className="relative flex w-2.5 shrink-0 justify-center self-stretch">
         {!isLast && (
           <span
             aria-hidden="true"
-            className="absolute bottom-[-18px] top-[16px] w-px bg-[var(--border-hairline)]"
+            className="absolute bottom-[-14px] top-[16px] w-px bg-[var(--border-hairline)]"
           />
         )}
         <span
@@ -692,6 +692,7 @@ export function ComplaintTimelinePanel({
   busyAction,
   noteFieldErrors = {},
   embedded = false,
+  bordered = true,
   onAddUpdate,
 }) {
   const isFullReadRole = userRole === "MANAGEMENT" || userRole === "FRONT_DESK";
@@ -859,7 +860,7 @@ export function ComplaintTimelinePanel({
               tabIndex={isSelected ? 0 : -1}
               onClick={() => setActiveTab(tab.id)}
               className={[
-                "inline-flex min-h-8 items-center justify-center gap-1 rounded-full border px-3 py-1 text-[12px] font-medium leading-tight transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] cursor-pointer",
+                "inline-flex min-h-9 items-center justify-center gap-1 rounded-full border px-3 py-1 text-[12px] font-medium leading-tight transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--border-focus)] cursor-pointer",
                 isSelected
                   ? "border-[var(--staff-navy)] bg-[var(--staff-navy)] text-white"
                   : "border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted-surface)] hover:text-[var(--text-primary)]",
@@ -964,7 +965,7 @@ export function ComplaintTimelinePanel({
         ) : (
           <ol
             aria-label={`${tabs.find((t) => t.id === effectiveTab)?.label || "All"} timeline events`}
-            className="divide-y divide-[var(--border-hairline)]/60"
+            className="space-y-0.5"
           >
             {visibleEvents.map((event, index) => (
               <TimelineEventRow
@@ -983,7 +984,11 @@ export function ComplaintTimelinePanel({
     return (
       <section
         aria-label="Activity History"
-        className="isolate space-y-4 border-t border-[var(--border-hairline)] pt-6"
+        className={
+          bordered
+            ? "isolate space-y-4 border-t border-[var(--border-hairline)] pt-5"
+            : "isolate space-y-4"
+        }
       >
         <div className="space-y-1">{headerContent}</div>
         <div className="space-y-4">{bodyContent}</div>

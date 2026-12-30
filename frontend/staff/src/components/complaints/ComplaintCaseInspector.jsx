@@ -55,31 +55,31 @@ export function ComplaintCaseInspector({ complaint, userRole, showCaseDetails = 
   return (
     <>
       {showCaseDetails && (
-        <section aria-label="Case Details" className="px-5 py-4 space-y-3">
+        <section aria-label="Case Details" className="px-3.5 py-3.5 space-y-2.5 sm:px-5 sm:py-4 sm:space-y-3">
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
             Case Details &amp; Assignment
           </h2>
           <dl className="space-y-2.5 text-[13px]">
             <div className="flex items-center justify-between gap-3">
-              <dt className="shrink-0 text-[var(--text-tertiary)]">Status</dt>
+              <dt className="shrink-0 text-[12.5px] text-[var(--text-tertiary)]">Status</dt>
               <dd className="min-w-0 text-right">
                 <StatusBadge status={complaint.status} />
               </dd>
             </div>
             <div className="flex items-start justify-between gap-3">
-              <dt className="shrink-0 text-[var(--text-tertiary)]">Department</dt>
+              <dt className="shrink-0 text-[12.5px] text-[var(--text-tertiary)]">Department</dt>
               <dd className="min-w-0 text-right font-medium text-[var(--text-primary)] break-words">
                 {formatDepartmentLabel(complaint.departmentKey)}
               </dd>
             </div>
             <div className="flex items-start justify-between gap-3">
-              <dt className="shrink-0 text-[var(--text-tertiary)]">Category</dt>
+              <dt className="shrink-0 text-[12.5px] text-[var(--text-tertiary)]">Category</dt>
               <dd className="min-w-0 text-right font-medium text-[var(--text-primary)] break-words">
                 {categoryDisplay}
               </dd>
             </div>
             <div className="flex items-start justify-between gap-3">
-              <dt className="shrink-0 text-[var(--text-tertiary)]">Submitted</dt>
+              <dt className="shrink-0 text-[12.5px] text-[var(--text-tertiary)]">Submitted</dt>
               <dd className="min-w-0 text-right font-medium text-[var(--text-primary)] tabular-nums">
                 <time dateTime={complaint.createdAt || undefined}>
                   {formatDateTime(complaint.createdAt)}
@@ -88,7 +88,7 @@ export function ComplaintCaseInspector({ complaint, userRole, showCaseDetails = 
             </div>
             {showAssignedDate && (
               <div className="flex items-start justify-between gap-3">
-                <dt className="shrink-0 text-[var(--text-tertiary)]">Assigned</dt>
+                <dt className="shrink-0 text-[12.5px] text-[var(--text-tertiary)]">Assigned</dt>
                 <dd className="min-w-0 text-right font-medium text-[var(--text-primary)] tabular-nums">
                   {formatDateTime(activeAssignment.assignedAt)}
                 </dd>
@@ -96,7 +96,7 @@ export function ComplaintCaseInspector({ complaint, userRole, showCaseDetails = 
             )}
             {showSuggestedDept && (
               <div className="flex items-start justify-between gap-3">
-                <dt className="shrink-0 text-[var(--text-tertiary)]">Suggested</dt>
+                <dt className="shrink-0 text-[12.5px] text-[var(--text-tertiary)]">Suggested</dt>
                 <dd className="min-w-0 text-right font-medium text-[var(--text-secondary)] break-words">
                   {formatDepartmentLabel(complaint.suggestedDepartmentKey)}
                 </dd>
@@ -106,25 +106,25 @@ export function ComplaintCaseInspector({ complaint, userRole, showCaseDetails = 
         </section>
       )}
 
-      <section aria-label="Guest & Stay" className="px-5 py-4 space-y-3">
+      <section aria-label="Guest & Stay" className="px-3.5 py-3.5 space-y-2.5 sm:px-5 sm:py-4 sm:space-y-3">
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
           Guest &amp; Privacy
         </h2>
         <dl className="space-y-2.5 text-[13px]">
           <div className="flex items-start justify-between gap-3">
-            <dt className="shrink-0 text-[var(--text-tertiary)]">Guest</dt>
+            <dt className="shrink-0 text-[12.5px] text-[var(--text-tertiary)]">Guest</dt>
             <dd className="min-w-0 text-right font-medium text-[var(--text-primary)] break-words">
               {isAnonymised ? "Anonymised Guest" : complaint.guestName || "—"}
             </dd>
           </div>
           <div className="flex items-start justify-between gap-3">
-            <dt className="shrink-0 text-[var(--text-tertiary)]">Room / Apartment</dt>
+            <dt className="shrink-0 text-[12.5px] text-[var(--text-tertiary)]">Room / Apartment</dt>
             <dd className="min-w-0 text-right font-medium text-[var(--text-primary)]">
               {isAnonymised ? "—" : complaint.roomNumber || "—"}
             </dd>
           </div>
           <div className="flex items-start justify-between gap-3">
-            <dt className="shrink-0 text-[var(--text-tertiary)]">Block</dt>
+            <dt className="shrink-0 text-[12.5px] text-[var(--text-tertiary)]">Block</dt>
             <dd className="min-w-0 text-right font-medium text-[var(--text-primary)]">
               {isAnonymised ? "—" : formatBlock(complaint.block)}
             </dd>
@@ -133,13 +133,13 @@ export function ComplaintCaseInspector({ complaint, userRole, showCaseDetails = 
           {isFullReadRole && (
             <>
               <div className="flex items-start justify-between gap-3">
-                <dt className="shrink-0 text-[var(--text-tertiary)]">Guest Email</dt>
+                <dt className="shrink-0 text-[12.5px] text-[var(--text-tertiary)]">Guest Email</dt>
                 <dd className="min-w-0 flex-1 text-right font-medium text-[var(--text-primary)] break-words">
                   {isAnonymised ? "Anonymised" : renderWrappableEmail(complaint.email)}
                 </dd>
               </div>
               <div className="flex items-start justify-between gap-3">
-                <dt className="shrink-0 text-[var(--text-tertiary)]">Guest Phone</dt>
+                <dt className="shrink-0 text-[12.5px] text-[var(--text-tertiary)]">Guest Phone</dt>
                 <dd className="min-w-0 text-right font-medium text-[var(--text-primary)] tabular-nums">
                   {isAnonymised ? "Anonymised" : complaint.phone || "—"}
                 </dd>
@@ -148,7 +148,7 @@ export function ComplaintCaseInspector({ complaint, userRole, showCaseDetails = 
           )}
 
           <div className="flex items-start justify-between gap-3">
-            <dt className="shrink-0 text-[var(--text-tertiary)]">Privacy</dt>
+            <dt className="shrink-0 text-[12.5px] text-[var(--text-tertiary)]">Privacy</dt>
             <dd className="min-w-0 text-right font-medium text-[var(--text-primary)]">
               {isAnonymised ? "Anonymised" : "Standard"}
             </dd>
