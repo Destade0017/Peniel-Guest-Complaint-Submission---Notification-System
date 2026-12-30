@@ -128,7 +128,7 @@ function formatShortLagosDate(isoValue) {
   }
 }
 
-function truncateMessage(message, maxLength = 180) {
+function truncateMessage(message, maxLength = 280) {
   if (!message) return "";
   const normalized = String(message).trim();
   if (normalized.length <= maxLength) return normalized;
@@ -975,24 +975,22 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
                 </div>
               </div>
             ) : !error && items.length === 0 ? (
-              <div className="rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
-                <EmptyState
-                  title={hasActiveFilters ? "No matching feedback" : "No guest feedback yet"}
-                  description={
-                    hasActiveFilters
-                      ? "No feedback matches the selected filters."
-                      : "No guest feedback has been submitted yet."
-                  }
-                  action={
-                    hasActiveFilters ? (
-                      <Button variant="secondary" size="sm" onClick={handleClearFilters}>
-                        Clear Filters
-                      </Button>
-                    ) : null
-                  }
-                />
-              </div>
-            ) : (
+              <EmptyState
+                title={hasActiveFilters ? "No matching feedback" : "No guest feedback yet"}
+                description={
+                  hasActiveFilters
+                    ? "No feedback matches the selected filters."
+                    : "No guest feedback has been submitted yet."
+                }
+                action={
+                  hasActiveFilters ? (
+                    <Button variant="secondary" size="sm" onClick={handleClearFilters}>
+                      Clear Filters
+                    </Button>
+                  ) : null
+                }
+              />
+            ) : items.length === 0 ? null : (
               <div className="space-y-3">
                 {loading && (
                   <p className="text-xs font-medium text-[var(--text-tertiary)]">
