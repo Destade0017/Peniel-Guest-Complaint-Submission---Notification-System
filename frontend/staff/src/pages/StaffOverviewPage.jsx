@@ -289,7 +289,8 @@ export function StaffOverviewPage({
           value: totalComplaints,
           caption: "All recorded cases",
           valueClass: "text-[var(--text-primary)]",
-          topAccentClass: "bg-[var(--staff-navy)]",
+          topAccentClass:
+            "before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-[var(--staff-navy)]",
         },
         {
           label: "Pending Review",
@@ -304,7 +305,10 @@ export function StaffOverviewPage({
             pendingReviewCount > 0
               ? "text-[var(--staff-gold-ink)]"
               : "text-[var(--text-primary)]",
-          topAccentClass: pendingReviewCount > 0 ? "bg-[var(--staff-gold)]" : "",
+          topAccentClass:
+            pendingReviewCount > 0
+              ? "before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-[var(--staff-gold)]"
+              : "",
         },
         {
           label: "Awaiting Triage",
@@ -332,7 +336,8 @@ export function StaffOverviewPage({
           value: totalComplaints,
           caption: departmentLabel || "Assigned scope",
           valueClass: "text-[var(--text-primary)]",
-          topAccentClass: "bg-[var(--staff-navy)]",
+          topAccentClass:
+            "before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-[var(--staff-navy)]",
         },
         {
           label: "Awaiting Start",
@@ -478,9 +483,7 @@ export function StaffOverviewPage({
                   key={card.label}
                   className={[
                     "relative flex min-w-0 flex-col justify-between px-3.5 py-3.5 min-[380px]:px-4 min-[380px]:py-4 sm:px-5 sm:py-5 border-[var(--border-hairline)]",
-                    card.topAccentClass
-                      ? `before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:${card.topAccentClass}`
-                      : "",
+                    card.topAccentClass,
                     idx < 2 ? "border-b lg:border-b-0" : "",
                     idx % 2 === 0 ? "border-r" : "",
                     idx < 3 ? "lg:border-r" : "lg:border-r-0",
