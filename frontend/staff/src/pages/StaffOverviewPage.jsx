@@ -432,7 +432,7 @@ export function StaffOverviewPage({
                   key={idx}
                   aria-hidden="true"
                   className={[
-                    "relative px-4 py-4 sm:px-5 sm:py-5 border-[var(--border-hairline)]",
+                    "relative px-3.5 py-3.5 min-[380px]:px-4 min-[380px]:py-4 sm:px-5 sm:py-5 border-[var(--border-hairline)]",
                     idx === 0
                       ? "before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-[var(--staff-navy)]"
                       : "",
@@ -450,7 +450,7 @@ export function StaffOverviewPage({
                 <div
                   key={card.label}
                   className={[
-                    "relative min-w-0 px-4 py-4 sm:px-5 sm:py-5 border-[var(--border-hairline)]",
+                    "relative min-w-0 px-3.5 py-3.5 min-[380px]:px-4 min-[380px]:py-4 sm:px-5 sm:py-5 border-[var(--border-hairline)]",
                     idx === 0
                       ? "before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-[var(--staff-navy)]"
                       : "",
@@ -467,7 +467,7 @@ export function StaffOverviewPage({
                   >
                     {card.value}
                   </p>
-                  <p className="mt-2 truncate text-[12px] text-[var(--text-tertiary)]">
+                  <p className="mt-2 text-[11.5px] leading-snug text-[var(--text-tertiary)] break-words min-[380px]:text-[12px]">
                     {card.caption}
                   </p>
                 </div>

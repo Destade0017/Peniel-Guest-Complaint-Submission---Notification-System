@@ -211,7 +211,10 @@ describe("Phase 3 — Operations Overview, Complaints Queue & URL Routing", () =
     expect(await within(metrics).findByText("42")).toBeInTheDocument();
     expect(within(metrics).getByText("Total Complaints")).toBeInTheDocument();
     expect(within(metrics).getByText("Pending Review")).toBeInTheDocument();
-    expect(within(metrics).getByText("Resolution submitted")).toBeInTheDocument();
+    const pendingCaption = within(metrics).getByText("Resolution submitted");
+    expect(pendingCaption).toBeInTheDocument();
+    expect(pendingCaption).not.toHaveClass("truncate");
+    expect(pendingCaption).toHaveClass("break-words");
     expect(within(metrics).getByText("4")).toBeInTheDocument();
     expect(within(metrics).queryByText("Escalated")).not.toBeInTheDocument();
     expect(within(metrics).getByText("Awaiting Triage")).toBeInTheDocument();
