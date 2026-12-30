@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import StaffApp from "../StaffApp.jsx";
+import { StaffPortalHeader } from "../components/StaffPortalHeader.jsx";
 import * as staffAuthApi from "../api/staffAuth.js";
 import * as staffComplaintsApi from "../api/staffComplaints.js";
 import * as staffFeedbackApi from "../api/staffFeedback.js";
@@ -56,7 +57,9 @@ describe("Phase 10B-4 — Independent Staff Portal Isolation, Routing & Security
     expect(
       await screen.findByRole("heading", { level: 1, name: "Sign in to Staff Portal" })
     ).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Peniel Serviced Apartments" })).toBeInTheDocument();
+    const logo = screen.getByRole("img", { name: "Peniel Serviced Apartments" });
+    expect(logo.tagName).toBe("IMG");
+    expect(logo.getAttribute("src")).toMatch(/peniel-logo|data:image\/png/);
 
     expect(screen.queryByRole("button", { name: /Guest Portal/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Guest Portal/i })).not.toBeInTheDocument();
@@ -83,7 +86,9 @@ describe("Phase 10B-4 — Independent Staff Portal Isolation, Routing & Security
 
     render(<StaffApp />);
     expect(await screen.findByText("Peniel Management")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Peniel Serviced Apartments" })).toBeInTheDocument();
+    const logo = screen.getByRole("img", { name: "Peniel Serviced Apartments" });
+    expect(logo.tagName).toBe("IMG");
+    expect(logo.getAttribute("src")).toMatch(/peniel-logo|data:image\/png/);
 
     // Open desktop account menu -> verify no Guest Portal link
     await user.click(screen.getByRole("button", { name: /Peniel Management/i }));
@@ -145,7 +150,53 @@ describe("Phase 10B-4 — Independent Staff Portal Isolation, Routing & Security
     expect(
       await screen.findByRole("heading", { name: "Password Update Required" })
     ).toBeInTheDocument();
+    const logo = screen.getByRole("img", { name: "Peniel Serviced Apartments" });
+    expect(logo.tagName).toBe("IMG");
+    expect(logo.getAttribute("src")).toMatch(/peniel-logo|data:image\/png/);
     expect(screen.queryByRole("navigation", { name: "Staff portal navigation" })).not.toBeInTheDocument();
+  });
+
+  it("renders official Peniel logo inside compact rail-light and rail-dark variants with light contrast surface on dark rail", () => {
+    const noop = () => {};
+    const { rerender } = render(
+      <StaffPortalHeader
+        user={MGMT_USER}
+        activeSection="complaints"
+        shellVariant="rail-light"
+        onNavigateComplaints={noop}
+        onNavigateFeedback={noop}
+        onNavigateAccounts={noop}
+        onNavigateNotifications={noop}
+        onNavigateSettings={noop}
+        onLogout={noop}
+      />
+    );
+
+    const lightLogo = screen.getByRole("img", { name: "Peniel Serviced Apartments" });
+    expect(lightLogo.tagName).toBe("IMG");
+    expect(lightLogo.getAttribute("src")).toMatch(/peniel-logo|data:image\/png/);
+    expect(lightLogo.parentElement.className).toContain("w-[44px]");
+    expect(lightLogo.parentElement.className).not.toContain("bg-[var(--bg-elevated)]");
+
+    rerender(
+      <StaffPortalHeader
+        user={MGMT_USER}
+        activeSection="feedback"
+        shellVariant="rail-dark"
+        onNavigateComplaints={noop}
+        onNavigateFeedback={noop}
+        onNavigateAccounts={noop}
+        onNavigateNotifications={noop}
+        onNavigateSettings={noop}
+        onLogout={noop}
+      />
+    );
+
+    const darkLogo = screen.getByRole("img", { name: "Peniel Serviced Apartments" });
+    expect(darkLogo.tagName).toBe("IMG");
+    expect(darkLogo.getAttribute("src")).toMatch(/peniel-logo|data:image\/png/);
+    expect(darkLogo.parentElement.className).toContain("w-[44px]");
+    expect(darkLogo.parentElement.className).toContain("bg-[var(--bg-elevated)]");
   });
 
   it("exports zero guest-only API functions across all staff API modules", () => {

@@ -664,4 +664,76 @@ describe("Phase 9C-5A — Management Staff Account Directory & Account Creation"
     await user.selectOptions(within(filterRegion).getByLabelText("Filter by status"), "false");
     expect(await within(filterRegion).findByText("Status: Inactive")).toBeInTheDocument();
   });
+
+  it("removes Rows per page selector while preserving server-driven pagination at default pageSize=20", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = new URL(String(input), "http://localhost");
+      const reqPage = Number(url.searchParams.get("page") || "1");
+      const reqPageSize = Number(url.searchParams.get("pageSize") || "20");
+      return mockJsonResponse({
+        data: {
+          items: SAMPLE_ACCOUNTS,
+          pagination: {
+            page: reqPage,
+            pageSize: reqPageSize,
+            total: 25,
+            totalPages: 2,
+          },
+        },
+      });
+    });
+
+    render(
+      <StaffAccountsPage
+        token="mgmt-jwt"
+        user={MGMT_USER}
+        selectedAccountId=""
+        onSelectAccount={vi.fn()}
+        onBackToDirectory={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("Page 1 of 2 (25 total)")).toBeInTheDocument();
+    expect(screen.queryByText(/Rows per page/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Accounts per page/i)).not.toBeInTheDocument();
+
+    const firstUrl = new URL(String(fetchSpy.mock.calls[0][0]), "http://localhost");
+    expect(firstUrl.searchParams.get("page")).toBe("1");
+    expect(firstUrl.searchParams.get("pageSize")).toBe("20");
+
+    const paginationNav1 = screen.getByRole("navigation", { name: "Staff accounts pagination" });
+    expect(within(paginationNav1).getByRole("button", { name: "Previous" })).toBeDisabled();
+    expect(within(paginationNav1).getByRole("button", { name: "Next" })).not.toBeDisabled();
+
+    // Go to page 2
+    await user.click(within(paginationNav1).getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Page 2 of 2 (25 total)")).toBeInTheDocument();
+    const secondUrl = new URL(String(fetchSpy.mock.calls.at(-1)[0]), "http://localhost");
+    expect(secondUrl.searchParams.get("page")).toBe("2");
+    expect(secondUrl.searchParams.get("pageSize")).toBe("20");
+    const paginationNav2 = screen.getByRole("navigation", { name: "Staff accounts pagination" });
+    expect(within(paginationNav2).getByRole("button", { name: "Next" })).toBeDisabled();
+    expect(within(paginationNav2).getByRole("button", { name: "Previous" })).not.toBeDisabled();
+
+    // Go back to page 1 via Previous
+    await user.click(within(paginationNav2).getByRole("button", { name: "Previous" }));
+    expect(await screen.findByText("Page 1 of 2 (25 total)")).toBeInTheDocument();
+    const thirdUrl = new URL(String(fetchSpy.mock.calls.at(-1)[0]), "http://localhost");
+    expect(thirdUrl.searchParams.get("page")).toBe("1");
+    expect(thirdUrl.searchParams.get("pageSize")).toBe("20");
+
+    // Advance to page 2 again, then change role filter -> resets to page 1 with pageSize=20
+    const paginationNav3 = screen.getByRole("navigation", { name: "Staff accounts pagination" });
+    await user.click(within(paginationNav3).getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Page 2 of 2 (25 total)")).toBeInTheDocument();
+    const filterRegion = screen.getByRole("region", { name: "Filter staff accounts" });
+    await user.selectOptions(within(filterRegion).getByLabelText("Filter by role"), "DEPARTMENT");
+    expect(await screen.findByText("Page 1 of 2 (25 total)")).toBeInTheDocument();
+    const filteredUrl = new URL(String(fetchSpy.mock.calls.at(-1)[0]), "http://localhost");
+    expect(filteredUrl.searchParams.get("role")).toBe("DEPARTMENT");
+    expect(filteredUrl.searchParams.get("page")).toBe("1");
+    expect(filteredUrl.searchParams.get("pageSize")).toBe("20");
+  });
 });

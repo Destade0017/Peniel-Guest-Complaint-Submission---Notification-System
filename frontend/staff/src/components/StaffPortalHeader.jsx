@@ -328,7 +328,7 @@ export function StaffPortalHeader({
         <div
           className={[
             "flex h-14 shrink-0 items-center border-b",
-            isCompactRail ? "justify-center px-2" : "px-4",
+            isCompactRail ? "justify-center px-1.5" : "px-4",
             isDarkRail ? "border-white/10" : "border-[var(--border-hairline)]",
           ].join(" ")}
         >
@@ -339,7 +339,7 @@ export function StaffPortalHeader({
             className="flex min-w-0 items-center gap-2.5 rounded-[8px] py-0.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <StaffBrandMark
-              size="sm"
+              size={isCompactRail ? "compact" : "sm"}
               darkRail={isDarkRail}
               alt="Peniel Serviced Apartments"
             />

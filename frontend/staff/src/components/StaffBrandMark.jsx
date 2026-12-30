@@ -1,25 +1,28 @@
+import penielLogoUrl from "@shared/assets/peniel-logo.png";
+
 const SIZE_STYLES = Object.freeze({
+  compact: {
+    frame: "h-8 w-[44px]",
+    img: "h-[58px] w-auto max-w-none -translate-x-[2px]",
+  },
   sm: {
-    box: "h-8 w-8 rounded-[8px]",
-    letter: "text-[16px] leading-none",
-    bar: "h-[2px] w-3.5 mt-[2px]",
+    frame: "h-9 w-[84px]",
+    img: "h-[96px] w-auto max-w-none -translate-x-[4px] -translate-y-[1px]",
   },
   md: {
-    box: "h-10 w-10 rounded-[9px]",
-    letter: "text-[20px] leading-none",
-    bar: "h-[2px] w-4 mt-[2px]",
+    frame: "h-11 w-[104px]",
+    img: "h-[118px] w-auto max-w-none -translate-x-[5px] -translate-y-[1px]",
   },
   lg: {
-    box: "h-11 w-11 rounded-[10px]",
-    letter: "text-[22px] leading-none",
-    bar: "h-[2px] w-5 mt-[3px]",
+    frame: "h-16 w-[156px]",
+    img: "h-[176px] w-auto max-w-none -translate-x-[7px] -translate-y-[2px]",
   },
 });
 
 /**
- * Staff-specific Peniel Navy "P" monogram with Muted Gold underline,
- * matching the approved New ui designs/ Staff Portal references (D1–D5).
- * Leaves shared BrandLogo.jsx and peniel-logo.png untouched for Guest Portal and Guest Care.
+ * Staff Portal brand mark rendering the official Peniel logo asset
+ * (frontend/shared/src/assets/peniel-logo.png) at calibrated framing scales
+ * for the desktop sidebar, 56px compact rail, tablet top bar, and auth screens.
  */
 export function StaffBrandMark({
   size = "md",
@@ -32,26 +35,21 @@ export function StaffBrandMark({
 
   return (
     <span
-      role={isDecorative ? undefined : "img"}
-      aria-label={isDecorative ? undefined : alt}
       aria-hidden={isDecorative ? "true" : undefined}
       className={[
-        "inline-flex shrink-0 flex-col items-center justify-center bg-[var(--staff-navy,#162b49)] font-semibold text-white select-none",
-        darkRail
-          ? "border border-white/20"
-          : "border border-[var(--staff-gold-ink,#7a5612)]/45 shadow-[var(--shadow-xs)]",
-        cfg.box,
+        "inline-flex shrink-0 items-center justify-center overflow-hidden select-none",
+        darkRail ? "rounded-[7px] bg-[var(--bg-elevated)]" : "",
+        cfg.frame,
         className,
       ]
         .filter(Boolean)
         .join(" ")}
     >
-      <span aria-hidden="true" className={["tracking-[-0.02em]", cfg.letter].join(" ")}>
-        P
-      </span>
-      <span
-        aria-hidden="true"
-        className={["rounded-full bg-[var(--staff-gold,#9a6e1c)]", cfg.bar].join(" ")}
+      <img
+        src={penielLogoUrl}
+        alt={isDecorative ? "" : alt}
+        decoding="async"
+        className={["shrink-0 object-contain select-none", cfg.img].join(" ")}
       />
     </span>
   );

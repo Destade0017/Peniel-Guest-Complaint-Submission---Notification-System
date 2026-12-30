@@ -43,7 +43,7 @@ const ROLE_BADGE_MAP = Object.freeze({
   DEPARTMENT: { label: "Department", tone: "info" },
 });
 
-const PAGE_SIZE_OPTIONS = Object.freeze([10, 20, 50]);
+const DEFAULT_PAGE_SIZE = 20;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validateTemporaryPassword(password) {
@@ -112,7 +112,7 @@ export function StaffAccountsPage({
   const [accounts, setAccounts] = useState([]);
   const [pagination, setPagination] = useState({
     page: 1,
-    pageSize: 20,
+    pageSize: DEFAULT_PAGE_SIZE,
     total: 0,
     totalPages: 0,
   });
@@ -120,7 +120,6 @@ export function StaffAccountsPage({
   const [statusFilter, setStatusFilter] = useState("");
   const [deptFilter, setDeptFilter] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState("");
   const [successNotice, setSuccessNotice] = useState("");
@@ -170,7 +169,7 @@ export function StaffAccountsPage({
         isActive: statusFilter === "" ? undefined : statusFilter,
         departmentKey: deptFilter || undefined,
         page,
-        pageSize,
+        pageSize: DEFAULT_PAGE_SIZE,
       });
       if (listReqIdRef.current !== reqId) return;
       setAccounts(items);
@@ -188,7 +187,7 @@ export function StaffAccountsPage({
         setListLoading(false);
       }
     }
-  }, [isManagement, token, roleFilter, statusFilter, deptFilter, page, pageSize, onLogout]);
+  }, [isManagement, token, roleFilter, statusFilter, deptFilter, page, onLogout]);
 
   const loadDetail = useCallback(async () => {
     if (!isManagement || !selectedAccountId) return;
@@ -702,7 +701,7 @@ export function StaffAccountsPage({
 
       <Card className="rounded-xl" role="region" aria-label="Filter staff accounts">
         <CardContent className="pt-5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_150px_auto] lg:items-end">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
             <Select
               id="accounts-role-filter"
               label="Role"
@@ -756,27 +755,6 @@ export function StaffAccountsPage({
               {CANONICAL_DEPARTMENT_OPTIONS.map((d) => (
                 <option key={d.value} value={d.value}>
                   {d.label}
-                </option>
-              ))}
-            </Select>
-
-            <Select
-              id="accounts-page-size"
-              label="Rows per page"
-              aria-label="Accounts per page"
-              value={String(pageSize)}
-              disabled={listLoading}
-              onChange={(e) => {
-                if (listLoadingRef.current) return;
-                const parsed = Number(e.target.value);
-                if (!PAGE_SIZE_OPTIONS.includes(parsed)) return;
-                setPageSize(parsed);
-                setPage(1);
-              }}
-            >
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <option key={size} value={String(size)}>
-                  {size} per page
                 </option>
               ))}
             </Select>
