@@ -20,20 +20,26 @@ describe("Guest Care Landing Page — Concept A (Editorial Minimalism)", () => {
     const banner = screen.getByRole("banner");
     expect(within(banner).getByRole("link", { name: /Submit a Complaint/i })).toBeInTheDocument();
 
-    // 2. Compact editorial hero with reserved photography placeholder
+    // 2. Full-width editorial photographic hero
     const heroSection = document.getElementById("hero");
     expect(heroSection).not.toBeNull();
     expect(within(heroSection).getByText("Peniel Guest Care")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 1, name: "How may we assist you today?" })
     ).toBeInTheDocument();
-    const placeholder = within(heroSection).getByTestId("hero-media-placeholder");
-    expect(placeholder).toHaveAttribute(
-      "aria-label",
-      "Reserved space for Peniel Apartments photography"
-    );
-    expect(heroSection.querySelector("img")).toBeNull();
-    expect(heroSection.querySelector("picture")).toBeNull();
+    const heroPicture = heroSection.querySelector("picture");
+    expect(heroPicture).not.toBeNull();
+    const heroWebp = heroPicture.querySelector('source[type="image/webp"]');
+    expect(heroWebp).not.toBeNull();
+    expect(heroWebp.getAttribute("srcset") || "").not.toMatch(/^https?:\/\//i);
+    expect(heroWebp.getAttribute("srcset") || "").toMatch(/\.webp(\?.*)?$|data:image\/webp/i);
+    const heroImg = heroPicture.querySelector("img");
+    expect(heroImg).not.toBeNull();
+    expect(heroImg).toHaveAttribute("loading", "eager");
+    expect(heroImg.getAttribute("src") || "").not.toMatch(/^https?:\/\//i);
+    expect(heroImg.getAttribute("src") || "").toMatch(/\.jpe?g(\?.*)?$|data:image\/jpeg/i);
+    expect(heroImg.getAttribute("alt")).toBeTruthy();
+    expect(heroImg.getAttribute("alt")).not.toMatch(/peniel/i);
 
     // 3. Three primary guest actions
     const actionsSection = document.getElementById("care-actions");
@@ -278,15 +284,20 @@ describe("Guest Care Landing Page — Concept A (Editorial Minimalism)", () => {
     expect(feedbackLink.className).toContain("sm:w-auto");
   });
 
-  it("renders zero external or stock property photographs anywhere on the landing page", () => {
+  it("renders only local brand logos and the single temporary hero photograph with zero external images", () => {
     render(<GuestCareApp links={PROD_LINKS} />);
 
     const allImages = Array.from(document.querySelectorAll("img"));
-    // Only the Peniel Apartments brand logo appears in header and footer
-    expect(allImages).toHaveLength(2);
+    expect(allImages).toHaveLength(3);
     for (const img of allImages) {
-      expect(img.getAttribute("alt")).toBe("Peniel Apartments");
       expect(img.getAttribute("src") || "").not.toMatch(/^https?:\/\//i);
     }
+
+    const logoImages = allImages.filter((img) => img.getAttribute("alt") === "Peniel Apartments");
+    expect(logoImages).toHaveLength(2);
+
+    const heroImages = allImages.filter((img) => img.getAttribute("alt") !== "Peniel Apartments");
+    expect(heroImages).toHaveLength(1);
+    expect(heroImages[0].getAttribute("alt")).not.toMatch(/peniel/i);
   });
 });
