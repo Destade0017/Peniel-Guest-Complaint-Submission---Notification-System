@@ -9,4 +9,6 @@ coverage/
 *.log
 /generated/prisma
 peniel-staff-ui-review/
+peniel-staff-ui-review-v2/
 new-ui-design/
+
