@@ -223,6 +223,11 @@ describe("Phase 3 — Operations Overview, Complaints Queue & URL Routing", () =
     expect(within(metrics).getByText("6")).toBeInTheDocument();
 
     // Needs Attention shows open items only (excludes CLOSED cmp-103) and no Escalated badges
+    const needsAttentionHeading = screen.getByRole("heading", { name: "Needs Attention" });
+    const needsAttentionHeader = needsAttentionHeading.parentElement.parentElement;
+    expect(needsAttentionHeader).toHaveClass("flex-col", "min-[380px]:flex-row");
+    expect(within(needsAttentionHeader).getByText("Latest 20 cases")).toBeInTheDocument();
+
     const attentionTable = screen.getByRole("table", { name: "Complaints needing attention" });
     expect(within(attentionTable).getByText("PNL-20261216-AAA101")).toBeInTheDocument();
     expect(within(attentionTable).getByText("PNL-20261215-BBB202")).toBeInTheDocument();

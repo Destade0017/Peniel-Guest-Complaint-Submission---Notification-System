@@ -480,7 +480,7 @@ export function StaffOverviewPage({
         <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
           {/* Left: Needs Attention */}
           <div className="overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3.5 sm:px-5">
+            <div className="flex flex-col items-start gap-2 border-b border-[var(--border-hairline)] px-4 py-3.5 min-[380px]:flex-row min-[380px]:items-center min-[380px]:justify-between min-[380px]:gap-3 sm:px-5">
               <div className="flex items-center gap-2 min-w-0">
                 <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
                   Needs Attention
@@ -491,7 +491,7 @@ export function StaffOverviewPage({
                   </span>
                 )}
               </div>
-              <span className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
+              <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
                 {isMultiPage ? "Latest 20 cases" : "Open queue"}
               </span>
             </div>
