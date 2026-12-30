@@ -367,7 +367,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                   </button>
                 ) : null
               }
-              className="min-h-[40px] rounded-[8px] text-base sm:text-[13.5px]"
+              className="min-h-[40px] rounded-[8px] text-base sm:text-[13.5px]!"
             />
           </div>
 
@@ -379,7 +379,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                 value={deptFilter}
                 disabled={loading}
                 onChange={(e) => handleDepartmentChange(e.target.value)}
-                className="min-h-[40px] rounded-[8px] text-base sm:text-[13.5px]"
+                className="min-h-[40px] rounded-[8px] text-base sm:text-[13.5px]!"
               >
                 <option value="">Department: All</option>
                 {CANONICAL_DEPARTMENT_OPTIONS.map((dept) => (

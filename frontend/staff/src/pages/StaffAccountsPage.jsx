@@ -463,7 +463,7 @@ export function StaffAccountsPage({
         </div>
 
         <Card className="rounded-xl">
-          <CardHeader className="border-b border-[var(--border-hairline)] px-4 pt-4 pb-4 sm:px-6 sm:pt-6 sm:pb-5">
+          <CardHeader className="border-b border-[var(--border-hairline)] max-sm:px-4! max-sm:pt-4! max-sm:pb-4! sm:px-6 sm:pt-6 sm:pb-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -493,14 +493,14 @@ export function StaffAccountsPage({
         <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-12 xl:items-start">
           <div className="min-w-0 space-y-4 sm:space-y-6 xl:col-span-7">
             <Card className="rounded-xl">
-              <CardHeader className="border-b border-[var(--border-hairline)] px-4 pt-4 pb-3.5 sm:px-6 sm:pt-6 sm:pb-4">
-                <CardTitle className="text-[15px] leading-snug sm:text-[18px]">Account Overview</CardTitle>
-                <CardDescription className="text-[12.5px] leading-snug sm:text-[14px] sm:leading-relaxed">
+              <CardHeader className="border-b border-[var(--border-hairline)] max-sm:px-4! max-sm:pt-4! max-sm:pb-3.5! sm:px-6 sm:pt-6 sm:pb-4">
+                <CardTitle className="max-sm:text-[15px]! leading-snug sm:text-[18px]">Account Overview</CardTitle>
+                <CardDescription className="max-sm:text-[12.5px]! leading-snug sm:text-[14px] sm:leading-relaxed">
                   Account identity, role scope, and authentication lifecycle timestamps.
                 </CardDescription>
               </CardHeader>
 
-              <CardContent className="px-4 pt-4 pb-4 space-y-4 sm:px-6 sm:pt-5 sm:pb-6 sm:space-y-5">
+              <CardContent className="max-sm:px-4! max-sm:pt-4! max-sm:pb-4! space-y-4 sm:px-6 sm:pt-5 sm:pb-6 sm:space-y-5">
                 <dl className="grid grid-cols-1 gap-3 text-[13px] sm:grid-cols-2 sm:gap-4 sm:text-[14px]">
                   <div>
                     <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
@@ -668,7 +668,7 @@ export function StaffAccountsPage({
       </div>
 
       <Card className="rounded-xl" role="region" aria-label="Filter staff accounts">
-        <CardContent className="px-4 pt-4 pb-4 sm:px-6 sm:pt-5 sm:pb-6">
+        <CardContent className="max-sm:px-4! max-sm:pt-4! max-sm:pb-4! sm:px-6 sm:pt-5 sm:pb-6">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
             <Select
               id="accounts-role-filter"
