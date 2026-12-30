@@ -39,10 +39,15 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(screen.getByRole("heading", { level: 3, name: "Track an Existing Complaint" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "Share Guest Feedback" })).toBeInTheDocument();
 
-    // 4. Hospitality Introduction with Elim, Bethany, Ebenezer
+    // 4. Hospitality Introduction
     const hospitalitySection = document.getElementById("hospitality");
     expect(hospitalitySection).not.toBeNull();
-    expect(within(hospitalitySection).getByText(/Elim · Bethany · Ebenezer/)).toBeInTheDocument();
+    expect(
+      within(hospitalitySection).getByRole("heading", {
+        level: 2,
+        name: "Thoughtful hospitality includes listening when something falls short.",
+      })
+    ).toBeInTheDocument();
 
     // 5. Guest Care Commitments
     expect(screen.getByRole("heading", { level: 3, name: "Attentive Listening" })).toBeInTheDocument();
@@ -63,6 +68,8 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(fullText).not.toMatch(/approves every/i);
     expect(fullText).not.toMatch(/within \d+ (minute|hour)/i);
     expect(fullText).not.toMatch(/tel:|mailto:/i);
+    expect(fullText).not.toMatch(/\b(elim|bethany|ebenezer)\b/i);
+    expect(fullText).not.toMatch(/our residence blocks/i);
   });
 
   it("enforces exactly one H1, semantic landmarks, and skip-to-content link", () => {
@@ -277,7 +284,7 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(feedbackLink.className).toContain("sm:w-auto");
   });
 
-  it("renders local WebP/JPEG bedroom and lounge images with lazy loading and separated residence blocks", () => {
+  it("renders local WebP/JPEG bedroom and lounge images with lazy loading", () => {
     render(<GuestCareApp links={PROD_LINKS} />);
 
     // Hospitality showcase bedroom
@@ -296,9 +303,7 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(
       within(hFigure).queryByText(/Not a photograph of Peniel (Serviced )?Apartments/i)
     ).not.toBeInTheDocument();
-    // Residence blocks remain outside <figure> so the photo is not implied to depict them
-    expect(within(hFigure).queryByText(/Elim · Bethany · Ebenezer/)).not.toBeInTheDocument();
-    expect(within(hospitality).getByText(/Elim · Bethany · Ebenezer/)).toBeInTheDocument();
+    expect(within(hospitality).queryByText(/elim|bethany|ebenezer|our residence blocks/i)).not.toBeInTheDocument();
 
     // Commitments editorial numbered list
     const commitments = document.getElementById("commitments");

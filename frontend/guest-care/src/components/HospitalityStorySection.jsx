@@ -49,15 +49,6 @@ export function HospitalityStorySection() {
               follow-up.
             </p>
           </div>
-
-          <div className="mt-8 border-t border-[var(--border-strong)]/80 pt-5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-tertiary)]">
-              Our Residence Blocks
-            </p>
-            <p className="mt-1.5 text-[15px] font-medium tracking-[-0.01em] text-[var(--text-primary)]">
-              Elim · Bethany · Ebenezer
-            </p>
-          </div>
         </div>
       </div>
     </section>

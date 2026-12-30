@@ -22,9 +22,6 @@ export function GuestCareFooter({ links }) {
             <p className="font-editorial mt-4 text-[1.375rem] italic leading-snug text-[var(--brand-pine)] sm:text-[1.5rem]">
               We make a home for you.
             </p>
-            <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--text-tertiary)]">
-              Elim · Bethany · Ebenezer
-            </p>
           </div>
 
           <nav aria-label="Guest Care" className="md:col-span-3">

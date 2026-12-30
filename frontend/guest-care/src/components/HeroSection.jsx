@@ -26,7 +26,7 @@ export function HeroSection({ links }) {
 
       <div aria-hidden="true" className="hero-editorial-scrim pointer-events-none absolute inset-0" />
 
-      <div className="relative z-10 mx-auto flex min-h-[450px] max-w-[1200px] flex-col justify-end px-4 pt-14 pb-5 min-[360px]:pt-22 sm:min-h-[540px] sm:justify-between sm:px-6 sm:pt-12 sm:pb-9 md:min-h-[580px] lg:min-h-[630px] lg:px-8 lg:pt-14 lg:pb-10 xl:min-h-[670px]">
+      <div className="relative z-10 mx-auto flex min-h-[450px] max-w-[1200px] flex-col justify-end px-4 pt-14 pb-7 min-[360px]:pt-20 min-[360px]:pb-8 sm:min-h-[540px] sm:justify-center sm:px-6 sm:py-16 md:min-h-[580px] lg:min-h-[630px] lg:px-8 lg:py-20 xl:min-h-[670px]">
         <div className="flex items-center gap-2.5 sm:gap-3">
           <span
             aria-hidden="true"
@@ -37,7 +37,7 @@ export function HeroSection({ links }) {
           </p>
         </div>
 
-        <div className="mt-3 max-w-[38rem] sm:mt-10 lg:mt-16">
+        <div className="mt-3 max-w-[38rem] sm:mt-5 lg:mt-6">
           <h1
             id="hero-heading"
             className="font-editorial max-w-[13ch] text-[2rem] leading-[1.06] font-normal tracking-[-0.025em] text-[var(--text-on-brand)] min-[360px]:text-[2.25rem] sm:text-[3.125rem] lg:text-[3.875rem] xl:text-[4.125rem]"
@@ -67,12 +67,6 @@ export function HeroSection({ links }) {
               <ArrowIcon />
             </a>
           </div>
-        </div>
-
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-white/15 pt-3.5 min-[360px]:mt-7 min-[360px]:pt-4 sm:mt-10">
-          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--bg-guest-canvas)]/80">
-            Elim · Bethany · Ebenezer
-          </p>
         </div>
       </div>
     </section>
