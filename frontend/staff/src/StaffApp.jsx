@@ -3,6 +3,7 @@ import { executeStaffPasswordChange, fetchStaffMe, staffLogin } from "./api/staf
 import { StaffPortalHeader } from "./components/StaffPortalHeader.jsx";
 import { StaffBrandMark } from "./components/StaffBrandMark.jsx";
 import { StaffSessionLoader } from "./components/StaffSessionLoader.jsx";
+import { ToastProvider, useToast } from "./components/toast/index.js";
 import { StaffLoginPage } from "./pages/StaffLoginPage.jsx";
 import { StaffChangePasswordPage } from "./pages/StaffChangePasswordPage.jsx";
 import { StaffSettingsPage } from "./pages/StaffSettingsPage.jsx";
@@ -109,7 +110,8 @@ function isSafeStaffReturnPath(path) {
   );
 }
 
-export default function StaffApp() {
+function StaffAppInner() {
+  const toast = useToast();
   const [route, setRoute] = useState(getRouteFromLocation);
   const [staffToken, setStaffToken] = useState(getStoredToken);
   const [staffUser, setStaffUser] = useState(null);
@@ -221,9 +223,10 @@ export default function StaffApp() {
       setStaffUser(null);
       setStaffAuthLoading(false);
       setStaffLoginNotice(typeof notice === "string" ? notice : "");
+      toast.clearAll();
       navigate("/login");
     },
-    [navigate]
+    [navigate, toast]
   );
 
   async function handlePasswordChanged({ newPassword, stayOnCurrentRoute = false }) {
@@ -283,6 +286,7 @@ export default function StaffApp() {
     setStaffAuthLoading(false);
 
     if (wasMandatory) {
+      toast.success("Password updated successfully.");
       navigate("/");
       return true;
     }
@@ -291,6 +295,7 @@ export default function StaffApp() {
       return true;
     }
 
+    toast.success("Password updated successfully.");
     if (routeChangeGenRef.current !== navGen) {
       return true;
     }
@@ -546,5 +551,13 @@ export default function StaffApp() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function StaffApp() {
+  return (
+    <ToastProvider>
+      <StaffAppInner />
+    </ToastProvider>
   );
 }
