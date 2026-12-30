@@ -4,6 +4,17 @@
 
 :root {
   --font-editorial: "Newsreader", Georgia, "Times New Roman", serif;
+
+  /* Concept A — Editorial Minimalism (Guest Care scoped tokens) */
+  --bg-guest-canvas: #faf9f6;
+  --brand-pine: #163a2e;
+  --brand-pine-hover: #122e24;
+  --brand-pine-active: #122e24;
+  --brand-brass: #8f5f1f;
+  --brand-brass-ink: #7a5019;
+  --brand-brass-on-dark: #e2c89b;
+  --bg-subtle: #f3f1ec;
+  --border-focus: #163a2e;
 }
 
 @layer base {
@@ -20,69 +31,8 @@
 }
 
 .pine-surface :focus-visible {
-  outline: 2px solid var(--brand-brass-border);
+  outline: 2px solid var(--brand-brass-on-dark);
   outline-offset: 2px;
-}
-
-.hero-editorial-scrim {
-  background: linear-gradient(
-    180deg,
-    rgba(17, 33, 28, 0.16) 0%,
-    rgba(17, 33, 28, 0.44) 24%,
-    rgba(17, 33, 28, 0.74) 46%,
-    rgba(17, 33, 28, 0.88) 74%,
-    rgba(17, 33, 28, 0.94) 100%
-  );
-}
-
-@media (min-width: 640px) {
-  .hero-editorial-scrim {
-    background:
-      linear-gradient(
-        90deg,
-        rgba(17, 33, 28, 0.86) 0%,
-        rgba(17, 33, 28, 0.72) 48%,
-        rgba(17, 33, 28, 0.28) 82%,
-        rgba(17, 33, 28, 0.24) 100%
-      ),
-      linear-gradient(
-        180deg,
-        rgba(17, 33, 28, 0.34) 0%,
-        rgba(17, 33, 28, 0.08) 32%,
-        rgba(17, 33, 28, 0.14) 68%,
-        rgba(17, 33, 28, 0.64) 100%
-      );
-  }
-}
-
-@media (min-width: 1024px) {
-  .hero-editorial-scrim {
-    background:
-      linear-gradient(
-        90deg,
-        rgba(17, 33, 28, 0.88) 0%,
-        rgba(17, 33, 28, 0.78) 34%,
-        rgba(17, 33, 28, 0.44) 56%,
-        rgba(17, 33, 28, 0.14) 78%,
-        rgba(17, 33, 28, 0.22) 100%
-      ),
-      linear-gradient(
-        180deg,
-        rgba(17, 33, 28, 0.22) 0%,
-        rgba(17, 33, 28, 0) 28%,
-        rgba(17, 33, 28, 0) 68%,
-        rgba(17, 33, 28, 0.58) 100%
-      );
-  }
-}
-
-.lounge-evening-vignette {
-  background: linear-gradient(
-    180deg,
-    rgba(17, 33, 28, 0.08) 0%,
-    rgba(17, 33, 28, 0) 35%,
-    rgba(17, 33, 28, 0.28) 100%
-  );
 }
 
 .skip-link {
@@ -103,7 +53,7 @@
 
 .skip-link:focus-visible {
   transform: translateY(0);
-  outline: 2px solid var(--brand-brass-border);
+  outline: 2px solid var(--brand-brass-on-dark);
   outline-offset: 2px;
 }
 

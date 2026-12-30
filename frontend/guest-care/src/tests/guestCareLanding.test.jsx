@@ -8,61 +8,78 @@ import { resolvePortalLinks } from "../config/portalLinks.js";
 
 const PROD_LINKS = resolvePortalLinks({ PROD: true });
 
-describe("Phase 3 — Peniel Guest Care Landing Page", () => {
+describe("Guest Care Landing Page — Concept A (Editorial Minimalism)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("renders all seven approved sections with Phase 1B copy and zero prohibited claims", () => {
+  it("renders the four purposeful sections with approved copy and zero prohibited claims", () => {
     render(<GuestCareApp links={PROD_LINKS} />);
 
-    // 1. Navigation header
+    // 1. Minimal header
     const banner = screen.getByRole("banner");
     expect(within(banner).getByRole("link", { name: /Submit a Complaint/i })).toBeInTheDocument();
 
-    // 2. Cinematic Hero with locally hosted media
+    // 2. Compact editorial hero with reserved photography placeholder
     const heroSection = document.getElementById("hero");
     expect(heroSection).not.toBeNull();
+    expect(within(heroSection).getByText("Peniel Guest Care")).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { level: 1, name: "Every stay deserves quiet attention." })
+      screen.getByRole("heading", { level: 1, name: "How may we assist you today?" })
     ).toBeInTheDocument();
-    expect(
-      within(heroSection).getByRole("link", { name: "Submit a Complaint" })
-    ).toHaveAttribute("href", "https://peniel-guest-care.vercel.app/");
-    expect(
-      within(heroSection).getByRole("link", { name: "Track a Complaint" })
-    ).toHaveAttribute("href", "https://peniel-guest-care.vercel.app/track");
+    const placeholder = within(heroSection).getByTestId("hero-media-placeholder");
+    expect(placeholder).toHaveAttribute(
+      "aria-label",
+      "Reserved space for Peniel Apartments photography"
+    );
+    expect(heroSection.querySelector("img")).toBeNull();
+    expect(heroSection.querySelector("picture")).toBeNull();
 
-    // 3. Guest Care Actions
-    expect(screen.getByRole("heading", { level: 2, name: "How Can We Assist You?" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Submit a Complaint" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Track an Existing Complaint" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Share Guest Feedback" })).toBeInTheDocument();
-
-    // 4. Hospitality Introduction
-    const hospitalitySection = document.getElementById("hospitality");
-    expect(hospitalitySection).not.toBeNull();
+    // 3. Three primary guest actions
+    const actionsSection = document.getElementById("care-actions");
+    expect(actionsSection).not.toBeNull();
     expect(
-      within(hospitalitySection).getByRole("heading", {
+      within(actionsSection).getByRole("heading", {
         level: 2,
-        name: "Thoughtful hospitality includes listening when something falls short.",
+        name: "Direct Pathways for Your Stay",
       })
     ).toBeInTheDocument();
+    expect(
+      within(actionsSection).getByRole("heading", { level: 3, name: "Submit a Complaint" })
+    ).toBeInTheDocument();
+    expect(
+      within(actionsSection).getByRole("heading", { level: 3, name: "Track a Complaint" })
+    ).toBeInTheDocument();
+    expect(
+      within(actionsSection).getByRole("heading", { level: 3, name: "Share Feedback" })
+    ).toBeInTheDocument();
 
-    // 5. Guest Care Commitments
-    expect(screen.getByRole("heading", { level: 3, name: "Attentive Listening" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Structured Assistance" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Continuous Improvement" })).toBeInTheDocument();
+    // 4. Unified Warm Stone assistance strip + Editorial Dark Pine footer
+    const main = screen.getByRole("main");
+    const assistanceSection = document.getElementById("assistance");
+    expect(assistanceSection).not.toBeNull();
+    expect(main).toContainElement(assistanceSection);
+    expect(
+      within(assistanceSection).getByRole("heading", {
+        level: 2,
+        name: /In-Stay & Online Support/i,
+      })
+    ).toBeInTheDocument();
+    expect(within(assistanceSection).getByText(/Peniel Front Desk directly/i)).toBeInTheDocument();
+    expect(within(assistanceSection).getByText(/Peniel Guest Care Portal/i)).toBeInTheDocument();
 
-    // 6. Additional Assistance
-    expect(screen.getByRole("heading", { level: 2, name: /In-Stay & Online Support/i })).toBeInTheDocument();
-    expect(screen.getByText(/Peniel Front Desk directly/i)).toBeInTheDocument();
-
-    // 7. Footer with official motto
     const footer = screen.getByRole("contentinfo");
+    expect(footer.className).toContain("bg-[var(--brand-pine-active)]");
     expect(within(footer).getByText("We make a home for you.")).toBeInTheDocument();
+    expect(
+      within(footer).getByText(new RegExp(`©\\s*${new Date().getFullYear()}\\s*Peniel Apartments`))
+    ).toBeInTheDocument();
 
-    // Prohibited / corrected phrases absent
+    // Removed standalone sections absent
+    expect(document.getElementById("hospitality")).toBeNull();
+    expect(document.getElementById("commitments")).toBeNull();
+
+    // Prohibited / obsolete phrases absent
     const fullText = document.body.textContent || "";
     expect(fullText).not.toMatch(/permanent record/i);
     expect(fullText).not.toMatch(/approves every/i);
@@ -70,6 +87,7 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(fullText).not.toMatch(/tel:|mailto:/i);
     expect(fullText).not.toMatch(/\b(elim|bethany|ebenezer)\b/i);
     expect(fullText).not.toMatch(/our residence blocks/i);
+    expect(fullText).not.toMatch(/Not a photograph of Peniel (Serviced )?Apartments/i);
   });
 
   it("enforces exactly one H1, semantic landmarks, and skip-to-content link", () => {
@@ -89,12 +107,12 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     render(<GuestCareApp links={PROD_LINKS} />);
 
     const submitLinks = screen.getAllByRole("link", { name: /Submit a Complaint/i });
-    const trackLinks = screen.getAllByRole("link", { name: /Track (an existing complaint|Complaint Status|Your Complaint|a Complaint)/i });
+    const trackLinks = screen.getAllByRole("link", { name: /Track a Complaint/i });
     const feedbackLinks = screen.getAllByRole("link", { name: /Share Feedback/i });
 
-    expect(submitLinks.length).toBeGreaterThanOrEqual(4);
-    expect(trackLinks.length).toBeGreaterThanOrEqual(4);
-    expect(feedbackLinks.length).toBeGreaterThanOrEqual(3);
+    expect(submitLinks).toHaveLength(3);
+    expect(trackLinks).toHaveLength(2);
+    expect(feedbackLinks).toHaveLength(2);
 
     for (const el of submitLinks) {
       expect(el.tagName).toBe("A");
@@ -138,7 +156,7 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
 
-  it("supports accessible mobile navigation disclosure with Escape dismissal and focus return", async () => {
+  it("supports accessible minimal mobile navigation disclosure with Escape and backdrop dismissal", async () => {
     const user = userEvent.setup();
     render(<GuestCareApp links={PROD_LINKS} />);
 
@@ -154,50 +172,49 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     const panel = document.getElementById("mobile-guest-care-nav");
     expect(panel).not.toBeNull();
     expect(within(panel).queryByText(/staff/i)).not.toBeInTheDocument();
-    expect(within(panel).queryByRole("link", { name: "Submit a Complaint" })).not.toBeInTheDocument();
-    expect(within(panel).queryByRole("link", { name: "Track a Complaint" })).not.toBeInTheDocument();
-    expect(within(panel).queryByRole("link", { name: "Share Feedback" })).not.toBeInTheDocument();
     const mobileLinks = within(panel).getAllByRole("link");
-    expect(mobileLinks).toHaveLength(3);
-    expect(mobileLinks[0]).toHaveAccessibleName("Guest Care");
+    expect(mobileLinks).toHaveLength(2);
+    expect(mobileLinks[0]).toHaveAccessibleName("Services");
     expect(mobileLinks[0]).toHaveAttribute("href", "#care-actions");
-    expect(mobileLinks[1]).toHaveAccessibleName("Our Approach");
-    expect(mobileLinks[1]).toHaveAttribute("href", "#commitments");
-    expect(mobileLinks[2]).toHaveAccessibleName("Assistance");
-    expect(mobileLinks[2]).toHaveAttribute("href", "#assistance");
+    expect(mobileLinks[1]).toHaveAccessibleName("Assistance");
+    expect(mobileLinks[1]).toHaveAttribute("href", "#assistance");
 
-    // Press Escape -> closes and restores focus to toggle button
+    // Escape closes and restores focus to toggle
     await user.keyboard("{Escape}");
     expect(document.getElementById("mobile-guest-care-nav")).toBeNull();
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveFocus();
 
-    // Re-open -> backdrop tap dismisses, constrains dynamic viewport height, and restores focus
+    // Backdrop tap dismisses, keeps dynamic viewport height constraint, and restores focus
     await user.click(toggle);
     const reopenedPanel = document.getElementById("mobile-guest-care-nav");
     expect(reopenedPanel).not.toBeNull();
     expect(reopenedPanel.className).toContain("max-h-[calc(100dvh-3.5rem)]");
     expect(reopenedPanel.className).toContain("overflow-y-auto");
-    const backdrop = screen.getByTestId("mobile-nav-backdrop");
-    expect(backdrop).toBeInTheDocument();
-    await user.click(backdrop);
+    await user.click(screen.getByTestId("mobile-nav-backdrop"));
     expect(document.getElementById("mobile-guest-care-nav")).toBeNull();
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveFocus();
   });
 
-  it("declares prefers-reduced-motion support and uses solid alabaster header without glass-nav", () => {
+  it("uses Concept A tokens, reduced-motion support, and zero CSS gradients or glass-nav", () => {
     render(<GuestCareApp links={PROD_LINKS} />);
     const banner = screen.getByRole("banner");
     expect(banner.className).toContain("bg-[var(--bg-guest-canvas)]");
     expect(banner.className).not.toContain("glass-nav");
 
     const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
+    expect(css).toContain("--bg-guest-canvas: #faf9f6;");
+    expect(css).toContain("--brand-pine: #163a2e;");
+    expect(css).toContain("--brand-pine-active: #122e24;");
+    expect(css).toContain("--brand-brass: #8f5f1f;");
+    expect(css).toContain("--bg-subtle: #f3f1ec;");
+    expect(css).not.toMatch(/linear-gradient|radial-gradient/i);
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
     expect(css).toContain("scroll-behavior: auto");
   });
 
-  it("uses deliberate narrow-screen header identity without truncation and keeps footer touch targets >= 44px through tablet breakpoints", () => {
+  it("uses non-truncating header identity and maintains >=44px footer touch targets across breakpoints", () => {
     render(<GuestCareApp links={PROD_LINKS} />);
 
     const banner = screen.getByRole("banner");
@@ -216,64 +233,41 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
 
     const footer = screen.getByRole("contentinfo");
     const footerLinks = within(footer).getAllByRole("link");
-    expect(footerLinks.length).toBe(8);
+    expect(footerLinks).toHaveLength(7);
     for (const link of footerLinks) {
       expect(link.className).toContain("min-h-11");
       expect(link.className).not.toContain("md:min-h-9");
       expect(link.className).not.toContain("sm:min-h-8");
+      expect(link.className).not.toContain("xl:min-h-9");
     }
   });
 
-  it("renders the local WebP hero with JPEG fallback, eager loading, and differentiated Guest Care Actions", () => {
+  it("styles Submit a Complaint as Deep Pine primary card and Track/Feedback as clean white secondary cards", () => {
     render(<GuestCareApp links={PROD_LINKS} />);
 
-    const heroSection = document.getElementById("hero");
-    const picture = heroSection.querySelector("picture");
-    expect(picture).not.toBeNull();
-
-    const webpSource = picture.querySelector('source[type="image/webp"]');
-    expect(webpSource).not.toBeNull();
-    const webpSrc = webpSource.getAttribute("srcset") || "";
-    expect(webpSrc).not.toMatch(/^https?:\/\//i);
-    expect(webpSrc).toMatch(/\.webp(\?.*)?$|data:image\/webp/i);
-
-    const img = picture.querySelector("img");
-    expect(img).not.toBeNull();
-    const imgSrc = img.getAttribute("src") || "";
-    expect(imgSrc).not.toMatch(/^https?:\/\//i);
-    expect(imgSrc).toMatch(/\.jpe?g(\?.*)?$|data:image\/jpeg/i);
-    expect(img).toHaveAttribute("loading", "eager");
-    expect(img.getAttribute("alt")).toBeTruthy();
-    expect(img.getAttribute("alt")).not.toMatch(/peniel/i);
-    expect(
-      within(heroSection).queryByText(/Not a photograph of Peniel (Serviced )?Apartments/i)
-    ).not.toBeInTheDocument();
-
-    // Guest Care Actions hierarchy and touch targets
     const actionsSection = document.getElementById("care-actions");
     const primaryCard = within(actionsSection)
       .getByRole("heading", { level: 3, name: "Submit a Complaint" })
       .closest("article");
     const trackCard = within(actionsSection)
-      .getByRole("heading", { level: 3, name: "Track an Existing Complaint" })
+      .getByRole("heading", { level: 3, name: "Track a Complaint" })
       .closest("article");
     const feedbackCard = within(actionsSection)
-      .getByRole("heading", { level: 3, name: "Share Guest Feedback" })
+      .getByRole("heading", { level: 3, name: "Share Feedback" })
       .closest("article");
 
     expect(primaryCard.className).toContain("bg-[var(--brand-pine)]");
     expect(trackCard.className).toContain("bg-[var(--bg-elevated)]");
-    expect(feedbackCard.className).toContain("bg-[var(--bg-subtle)]");
+    expect(feedbackCard.className).toContain("bg-[var(--bg-elevated)]");
 
     expect(within(primaryCard).getByRole("link", { name: "Submit a Complaint" }).className).toContain(
       "min-h-12"
     );
     const primaryList = primaryCard.querySelector("ul");
     expect(primaryList).not.toBeNull();
-    expect(primaryList.textContent).not.toContain("·");
     expect(within(primaryList).getAllByRole("listitem")).toHaveLength(3);
 
-    const trackLink = within(trackCard).getByRole("link", { name: "Track Complaint Status" });
+    const trackLink = within(trackCard).getByRole("link", { name: "Track a Complaint" });
     expect(trackLink.className).toContain("min-h-11");
     expect(trackLink.className).toContain("w-full");
     expect(trackLink.className).toContain("sm:w-auto");
@@ -284,66 +278,15 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(feedbackLink.className).toContain("sm:w-auto");
   });
 
-  it("renders local WebP/JPEG bedroom and lounge images with lazy loading", () => {
+  it("renders zero external or stock property photographs anywhere on the landing page", () => {
     render(<GuestCareApp links={PROD_LINKS} />);
 
-    // Hospitality showcase bedroom
-    const hospitality = document.getElementById("hospitality");
-    const hFigure = hospitality.querySelector("figure");
-    expect(hFigure).not.toBeNull();
-    const hWebp = hFigure.querySelector('source[type="image/webp"]');
-    expect(hWebp).not.toBeNull();
-    expect(hWebp.getAttribute("srcset") || "").not.toMatch(/^https?:\/\//i);
-    expect(hWebp.getAttribute("srcset") || "").toMatch(/\.webp(\?.*)?$|data:image\/webp/i);
-    const hImg = hFigure.querySelector("img");
-    expect(hImg).toHaveAttribute("loading", "lazy");
-    expect(hImg.getAttribute("src") || "").not.toMatch(/^https?:\/\//i);
-    expect(hImg.getAttribute("alt")).toBeTruthy();
-    expect(hImg.getAttribute("alt")).not.toMatch(/peniel/i);
-    expect(
-      within(hFigure).queryByText(/Not a photograph of Peniel (Serviced )?Apartments/i)
-    ).not.toBeInTheDocument();
-    expect(within(hospitality).queryByText(/elim|bethany|ebenezer|our residence blocks/i)).not.toBeInTheDocument();
-
-    // Commitments editorial numbered list
-    const commitments = document.getElementById("commitments");
-    const principleList = commitments.querySelector("ol");
-    expect(principleList).not.toBeNull();
-    expect(within(principleList).getAllByRole("listitem")).toHaveLength(3);
-
-    // Assistance dark Pine lounge showcase
-    const assistance = document.getElementById("assistance");
-    expect(assistance.className).toContain("bg-[var(--brand-pine-active)]");
-    const aFigure = assistance.querySelector("figure");
-    expect(aFigure).not.toBeNull();
-    const aWebp = aFigure.querySelector('source[type="image/webp"]');
-    expect(aWebp).not.toBeNull();
-    expect(aWebp.getAttribute("srcset") || "").not.toMatch(/^https?:\/\//i);
-    expect(aWebp.getAttribute("srcset") || "").toMatch(/\.webp(\?.*)?$|data:image\/webp/i);
-    const aImg = aFigure.querySelector("img");
-    expect(aImg).toHaveAttribute("loading", "lazy");
-    expect(aImg.getAttribute("src") || "").not.toMatch(/^https?:\/\//i);
-    expect(aImg.getAttribute("alt")).toBeTruthy();
-    expect(aImg.getAttribute("alt")).not.toMatch(/peniel/i);
-    expect(
-      within(aFigure).queryByText(/Not a photograph of Peniel (Serviced )?Apartments/i)
-    ).not.toBeInTheDocument();
-    expect(within(assistance).getByText(/Peniel Front Desk directly/i)).toBeInTheDocument();
-    expect(within(assistance).getByText(/Peniel Guest Care Portal/i)).toBeInTheDocument();
-    const asstLinks = within(assistance).getAllByRole("link");
-    expect(asstLinks).toHaveLength(3);
-    for (const link of asstLinks) {
-      expect(link.className).toContain("w-full");
-      expect(link.className).toContain("min-h-[56px]");
-    }
-
-    // Footer keeps all 8 links at min-h-11 across all breakpoints
-    const footer = screen.getByRole("contentinfo");
-    const footerLinks = within(footer).getAllByRole("link");
-    expect(footerLinks).toHaveLength(8);
-    for (const link of footerLinks) {
-      expect(link.className).toContain("min-h-11");
-      expect(link.className).not.toContain("xl:min-h-9");
+    const allImages = Array.from(document.querySelectorAll("img"));
+    // Only the Peniel Apartments brand logo appears in header and footer
+    expect(allImages).toHaveLength(2);
+    for (const img of allImages) {
+      expect(img.getAttribute("alt")).toBe("Peniel Apartments");
+      expect(img.getAttribute("src") || "").not.toMatch(/^https?:\/\//i);
     }
   });
 });

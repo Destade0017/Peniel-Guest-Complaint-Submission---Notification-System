@@ -3,8 +3,7 @@ import { BrandLogo } from "@shared/components/BrandLogo.jsx";
 import { ArrowIcon } from "./ArrowIcon.jsx";
 
 const SECTION_LINKS = Object.freeze([
-  { href: "#care-actions", label: "Guest Care" },
-  { href: "#commitments", label: "Our Approach" },
+  { href: "#care-actions", label: "Services" },
   { href: "#assistance", label: "Assistance" },
 ]);
 
@@ -40,7 +39,7 @@ export function GuestCareHeader({ links }) {
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-guest-canvas)] shadow-[var(--shadow-xs)]">
+    <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-guest-canvas)]">
       <div className="relative z-20 mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-4 bg-[var(--bg-guest-canvas)] px-4 sm:px-6 lg:h-16 lg:px-8">
         <a
           href="#top"
@@ -65,22 +64,22 @@ export function GuestCareHeader({ links }) {
           </span>
         </a>
 
-        <nav aria-label="Primary" className="hidden items-center gap-8 lg:flex">
-          {SECTION_LINKS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="inline-flex min-h-11 items-center text-[14px] font-medium text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:text-[var(--text-primary)]"
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
+        <div className="hidden items-center gap-8 lg:flex">
+          <nav aria-label="Primary" className="flex items-center gap-7">
+            {SECTION_LINKS.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="inline-flex min-h-11 items-center text-[14px] font-medium text-[var(--text-secondary)] transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--border-focus)] rounded-md"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
 
-        <div className="hidden items-center lg:flex">
           <a
             href={links.submitComplaintUrl}
-            className="group inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-[var(--brand-pine)] px-4.5 py-2 text-[14px] font-medium text-[var(--text-on-brand)] transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:bg-[var(--brand-pine-hover)] active:scale-[0.985]"
+            className="group inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-[var(--brand-pine)] px-4.5 py-2 text-[14px] font-medium text-[var(--text-on-brand)] transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:bg-[var(--brand-pine-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--border-focus)]"
           >
             <span>Submit a Complaint</span>
             <ArrowIcon />
@@ -94,7 +93,7 @@ export function GuestCareHeader({ links }) {
           aria-controls="mobile-guest-care-nav"
           aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
           onClick={() => setMenuOpen((prev) => !prev)}
-          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-guest-canvas)] text-[var(--text-primary)] transition-colors duration-[var(--duration-fast)] hover:bg-[var(--bg-subtle)] lg:hidden cursor-pointer"
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-guest-canvas)] text-[var(--text-primary)] transition-colors duration-[var(--duration-fast)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--border-focus)] lg:hidden cursor-pointer"
         >
           {menuOpen ? (
             <svg
@@ -128,30 +127,30 @@ export function GuestCareHeader({ links }) {
             data-testid="mobile-nav-backdrop"
             aria-hidden="true"
             onClick={handleCloseMenu}
-            className="guest-care-fade animate-peniel-fade fixed inset-x-0 top-14 bottom-0 z-10 bg-[rgba(17,33,28,0.42)] lg:hidden"
+            className="guest-care-fade animate-peniel-fade fixed inset-x-0 top-14 bottom-0 z-10 bg-[rgba(18,46,36,0.42)] lg:hidden"
           />
           <div
             id="mobile-guest-care-nav"
             className="guest-care-fade animate-peniel-fade relative z-20 max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-[var(--border-hairline)] bg-[var(--bg-guest-canvas)] shadow-[var(--shadow-md)] lg:hidden"
           >
-          <nav
-            aria-label="Mobile navigation"
-            className="mx-auto flex max-w-[1200px] flex-col px-4 py-4 sm:px-6"
-          >
-            <div className="flex flex-col divide-y divide-[var(--border-hairline)]">
-              {SECTION_LINKS.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={handleCloseMenu}
-                  className="flex min-h-11 items-center justify-between py-2.5 text-[15px] font-medium text-[var(--text-primary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--brand-pine)]"
-                >
-                  <span>{item.label}</span>
-                  <ArrowIcon className="text-[var(--text-tertiary)]" />
-                </a>
-              ))}
-            </div>
-          </nav>
+            <nav
+              aria-label="Mobile navigation"
+              className="mx-auto flex max-w-[1200px] flex-col px-4 py-3 sm:px-6"
+            >
+              <div className="flex flex-col divide-y divide-[var(--border-hairline)]">
+                {SECTION_LINKS.map((item) => (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    onClick={handleCloseMenu}
+                    className="flex min-h-11 items-center justify-between py-2.5 text-[15px] font-medium text-[var(--text-primary)] transition-colors duration-[var(--duration-fast)] hover:text-[var(--brand-pine)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--border-focus)]"
+                  >
+                    <span>{item.label}</span>
+                    <ArrowIcon className="text-[var(--text-tertiary)]" />
+                  </a>
+                ))}
+              </div>
+            </nav>
           </div>
         </>
       )}
