@@ -47,8 +47,6 @@ function buildComplaint(overrides = {}) {
     resolutionSummary: null,
     rejectionReason: null,
     awaitingGuestCommunication: false,
-    escalationRequestedAt: null,
-    escalationAcknowledgedAt: null,
     anonymisedAt: null,
     version: 1,
     createdAt: "2026-12-16T08:00:00.000Z",
@@ -124,20 +122,18 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(screen.getByText("ngozi@example.com")).toBeInTheDocument();
     expect(screen.getByText("+2348012345678")).toBeInTheDocument();
     expect(screen.getByText("Duplicate submission of existing ticket.")).toBeInTheDocument();
-    expect(screen.getByText("Escalated")).toBeInTheDocument();
+    expect(screen.queryByText("Escalated")).not.toBeInTheDocument();
     expect(screen.getByText("Awaiting Guest Update")).toBeInTheDocument();
     // Inspect chronological Activity History tabs for Management
     const user = userEvent.setup();
     const timelineTabs = screen.getByRole("tablist", { name: "Activity history views" });
     expect(within(timelineTabs).getByRole("tab", { name: /^All\b/i })).toBeInTheDocument();
     expect(within(timelineTabs).getByRole("tab", { name: /^Workflow\b/i })).toBeInTheDocument();
-    expect(within(timelineTabs).getByRole("tab", { name: /^Escalations\b/i })).toBeInTheDocument();
+    expect(within(timelineTabs).queryByRole("tab", { name: /^Escalations\b/i })).not.toBeInTheDocument();
     expect(within(timelineTabs).getByRole("tab", { name: /^Comms\b/i })).toBeInTheDocument();
     await user.click(within(timelineTabs).getByRole("tab", { name: /^Workflow\b/i }));
     expect(screen.getByText(/assigned to Facility/i)).toBeInTheDocument();
     expect(screen.getByText("Initial routing")).toBeInTheDocument();
-    await user.click(within(timelineTabs).getByRole("tab", { name: /^Escalations\b/i }));
-    expect(screen.getByText("Formal escalation requested")).toBeInTheDocument();
   });
 
   it("renders Front Desk view with guest contacts and guest-visible update option, without Management or Department workflow actions", async () => {
@@ -982,7 +978,7 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(getCount).toBe(3);
   });
 
-  it("Phase S5B–S5D: consolidates Activity History, distinguishes historical INTERNAL notes from GUEST_VISIBLE updates, and keeps attention requests only in Formal Escalation", async () => {
+  it("Phase S5B–S5D: consolidates Activity History, distinguishes historical INTERNAL notes from GUEST_VISIBLE updates, and keeps attention requests only in Management Attention", async () => {
     const complaintWithMixedUpdates = buildComplaint({
       status: "IN_PROGRESS",
       departmentKey: "FACILITY",
@@ -1040,11 +1036,11 @@ describe("Phase 9C-4B — Core Staff Complaint Detail Experience", () => {
     expect(screen.getByText("Guest Visible")).toBeInTheDocument();
     expect(screen.getByText("Visible on guest tracking page")).toBeInTheDocument();
 
-    // Management Attention Request appears ONLY inside Formal Escalation, not duplicated in Activity History
+    // Management Attention Request appears ONLY inside Management Attention, not duplicated in Activity History
     expect(screen.getAllByText(/Guest asked for duty manager callback/i)).toHaveLength(1);
-    const escalationRegion = screen.getByRole("region", { name: "Formal Escalation" });
-    expect(escalationRegion).toHaveTextContent("Front Desk Attention Requests (1)");
-    expect(escalationRegion).toHaveTextContent("Guest asked for duty manager callback.");
+    const attentionRegion = screen.getByRole("region", { name: "Management Attention" });
+    expect(attentionRegion).toHaveTextContent("Front Desk Attention Requests (1)");
+    expect(attentionRegion).toHaveTextContent("Guest asked for duty manager callback.");
 
     // Composer is collapsed by default; expand to verify it is strictly guest-visible with no Visibility select
     const user = userEvent.setup();
@@ -1241,7 +1237,6 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
     const activityHeading = screen.getByText("Activity History");
     const inspector = screen.getByRole("complementary", { name: "Case Inspector" });
     const approveBtn = within(inspector).getByRole("button", { name: "Approve Complaint" });
-    const escalationRegion = within(inspector).getByRole("region", { name: "Formal Escalation" });
     const trackingRegion = within(inspector).getByRole("region", {
       name: "Guest Tracking Token Controls",
     });
@@ -1249,8 +1244,9 @@ describe("Phase S4H-6A — Complaint Detail Layout Hierarchy & Responsive Action
     expectPrecedes(subject, description);
     expectPrecedes(description, activityHeading);
     expectPrecedes(activityHeading, inspector);
-    expectPrecedes(approveBtn, escalationRegion);
-    expectPrecedes(escalationRegion, trackingRegion);
+    expectPrecedes(approveBtn, trackingRegion);
+    expect(screen.queryByRole("region", { name: "Formal Escalation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Management Attention" })).not.toBeInTheDocument();
 
     const layoutContainer = screen.getByTestId("complaint-detail-layout");
     expect(layoutContainer.children).toHaveLength(2);
@@ -1340,7 +1336,7 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     vi.restoreAllMocks();
   });
 
-  it("renders All, Workflow, Escalations, and Comms tabs with counts and switches views cleanly for Management", async () => {
+  it("renders All, Workflow, and Comms tabs with counts and switches views cleanly for Management (no Escalations tab)", async () => {
     const user = userEvent.setup();
     const complaint = buildComplaint({
       status: "IN_PROGRESS",
@@ -1415,21 +1411,20 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     );
 
     const tablist = await screen.findByRole("tablist", { name: "Activity history views" });
-    const allTab = within(tablist).getByRole("tab", { name: /^All.*\(7\)/i });
+    const allTab = within(tablist).getByRole("tab", { name: /^All.*\(6\)/i });
     const workflowTab = within(tablist).getByRole("tab", { name: /^Workflow.*\(5\)/i });
-    const escalationsTab = within(tablist).getByRole("tab", { name: /^Escalations.*\(1\)/i });
     const commsTab = within(tablist).getByRole("tab", { name: /^Comms.*\(1\)/i });
 
     // All tab is selected by default
     expect(allTab).toHaveAttribute("aria-selected", "true");
     expect(workflowTab).toHaveAttribute("aria-selected", "false");
-    expect(escalationsTab).toHaveAttribute("aria-selected", "false");
+    expect(within(tablist).queryByRole("tab", { name: /^Escalations\b/i })).not.toBeInTheDocument();
     expect(commsTab).toHaveAttribute("aria-selected", "false");
     const timelineRegion = screen.getByRole("region", { name: "Activity History" });
     expect(within(timelineRegion).getByText("Technician dispatched to room.")).toBeInTheDocument();
     expect(within(timelineRegion).getByText("Legacy internal note remains read-only.")).toBeInTheDocument();
     expect(within(timelineRegion).getByText("Replaced valve and tested pressure.")).toBeInTheDocument();
-    expect(within(timelineRegion).getByText("Formal escalation requested")).toBeInTheDocument();
+    expect(within(timelineRegion).queryByText("Formal escalation requested")).not.toBeInTheDocument();
     expect(within(timelineRegion).getByText(/Technician appointment confirmation/i)).toBeInTheDocument();
 
     // Switch to Workflow
@@ -1437,15 +1432,7 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     expect(workflowTab).toHaveAttribute("aria-selected", "true");
     expect(within(timelineRegion).getByText("Initial routing")).toBeInTheDocument();
     expect(within(timelineRegion).getByText("Replaced valve and tested pressure.")).toBeInTheDocument();
-    expect(within(timelineRegion).queryByText("Formal escalation requested")).not.toBeInTheDocument();
     expect(within(timelineRegion).queryByText(/Technician appointment confirmation/i)).not.toBeInTheDocument();
-
-    // Switch to Escalations
-    await user.click(escalationsTab);
-    expect(escalationsTab).toHaveAttribute("aria-selected", "true");
-    expect(within(timelineRegion).getByText("Formal escalation requested")).toBeInTheDocument();
-    expect(within(timelineRegion).queryByText("Initial routing")).not.toBeInTheDocument();
-    expect(within(timelineRegion).queryByText("Technician dispatched to room.")).not.toBeInTheDocument();
 
     // Switch to Comms
     await user.click(commsTab);
@@ -1603,7 +1590,7 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     expect(screen.queryByText("Historical pipe inspection note.")).not.toBeInTheDocument();
   });
 
-  it("displays clear empty states across All, Workflow, Escalations, and Comms", async () => {
+  it("displays clear empty states across All, Workflow, and Comms", async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       mockJsonResponse({
@@ -1633,9 +1620,6 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
 
     await user.click(screen.getByRole("tab", { name: /^Workflow.*\(0\)/i }));
     expect(screen.getByText("No workflow events recorded yet.")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("tab", { name: /^Escalations.*\(0\)/i }));
-    expect(screen.getByText("No formal escalation events recorded yet.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /^Comms.*\(0\)/i }));
     expect(screen.getByText("No guest emails sent yet.")).toBeInTheDocument();
@@ -1689,8 +1673,8 @@ describe("Phase S4H-6C — Activity History Tabs & Guest Update Disclosure", () 
     expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByLabelText(/Guest-Visible Tracking Update/i)).not.toBeInTheDocument();
 
-    // Switch to Escalations before opening composer
-    await user.click(screen.getByRole("tab", { name: /^Escalations\b/i }));
+    // Switch to Comms before opening composer
+    await user.click(screen.getByRole("tab", { name: /^Comms\b/i }));
     await user.click(toggleBtn);
     expect(toggleBtn).toHaveTextContent("Cancel");
     expect(toggleBtn).toHaveAttribute("aria-expanded", "true");
@@ -2072,7 +2056,8 @@ describe("Phase 4 — Responsive D6 Tablet Drawer & D7 Mobile Workspace", () => 
     const drawer = await screen.findByRole("dialog");
     expect(within(drawer).getByRole("region", { name: "Case Details" })).toBeInTheDocument();
     expect(within(drawer).getByRole("region", { name: "Guest & Stay" })).toBeInTheDocument();
-    expect(within(drawer).getByRole("region", { name: "Formal Escalation" })).toBeInTheDocument();
+    expect(within(drawer).queryByRole("region", { name: "Formal Escalation" })).not.toBeInTheDocument();
+    expect(within(drawer).queryByRole("region", { name: "Management Attention" })).not.toBeInTheDocument();
     expect(
       within(drawer).getByRole("region", { name: "Guest Tracking Token Controls" })
     ).toBeInTheDocument();
@@ -2479,8 +2464,6 @@ describe("Phase 5C — Chronological Activity Timeline & Role-Scoped Filters", (
     expect(ids).toEqual([
       "resolution-review-res-2",
       "resolution-submit-res-2",
-      "escalation-acknowledged-cmp-1-2026-12-16T10:45:00.000Z",
-      "escalation-requested-cmp-1-2026-12-16T10:30:00.000Z",
       "resolution-submit-res-1",
       "comm-c-1",
       "update-u-guest", // priority 45 > status priority 30 at 09:00:00
@@ -2602,13 +2585,12 @@ describe("Phase 5C — Chronological Activity Timeline & Role-Scoped Filters", (
     expect(within(timelineSection).queryByText(/Technician arrives at 14:00/i)).not.toBeInTheDocument();
   });
 
-  it("renders Escalations separately from Front Desk Management Attention Requests", async () => {
-    const user = userEvent.setup();
+  it("excludes both legacy formal escalation fields and Front Desk Management Attention Requests from Activity History", async () => {
     const complaint = buildComplaint({
       status: "IN_PROGRESS",
       departmentKey: "FACILITY",
       escalationRequestedAt: "2026-12-16T11:00:00.000Z",
-      escalationReason: "Formal duty manager escalation.",
+      escalationReason: "Legacy formal escalation.",
       escalationAcknowledgedAt: "2026-12-16T11:20:00.000Z",
       updates: [
         {
@@ -2636,12 +2618,15 @@ describe("Phase 5C — Chronological Activity Timeline & Role-Scoped Filters", (
     );
 
     const timelineSection = await screen.findByRole("region", { name: "Activity History" });
-    await user.click(within(timelineSection).getByRole("tab", { name: /^Escalations.*\(2\)/i }));
-    expect(within(timelineSection).getByText("Formal escalation acknowledged")).toBeInTheDocument();
-    expect(within(timelineSection).getByText("Formal escalation requested")).toBeInTheDocument();
-    expect(within(timelineSection).getByText("Formal duty manager escalation.")).toBeInTheDocument();
+    expect(within(timelineSection).queryByRole("tab", { name: /^Escalations\b/i })).not.toBeInTheDocument();
+    expect(within(timelineSection).queryByText("Formal escalation acknowledged")).not.toBeInTheDocument();
+    expect(within(timelineSection).queryByText("Formal escalation requested")).not.toBeInTheDocument();
+    expect(within(timelineSection).queryByText("Legacy formal escalation.")).not.toBeInTheDocument();
     expect(
       within(timelineSection).queryByText(/Guest called front desk twice/i)
     ).not.toBeInTheDocument();
+
+    const attentionRegion = screen.getByRole("region", { name: "Management Attention" });
+    expect(within(attentionRegion).getByText("Guest called front desk twice.")).toBeInTheDocument();
   });
 });

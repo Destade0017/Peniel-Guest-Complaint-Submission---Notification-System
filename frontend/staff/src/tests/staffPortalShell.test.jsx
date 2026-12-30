@@ -692,7 +692,6 @@ describe("Phase 9C-2 — Staff Portal Shell & Navigation", () => {
             updatedAt: "2026-12-26T08:00:00.000Z",
             timeline: [],
             internalNotes: [],
-            escalations: [],
           },
         });
       }

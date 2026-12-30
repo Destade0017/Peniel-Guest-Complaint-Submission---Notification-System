@@ -172,6 +172,12 @@ describe("Phase 3 — Operations Overview, Complaints Queue & URL Routing", () =
             pagination: { page: 1, pageSize: 1, total: 7, totalPages: 7 },
           });
         }
+        if (url.searchParams.get("status") === "RESOLUTION_SUBMITTED") {
+          return mockJsonResponse({
+            data: [],
+            pagination: { page: 1, pageSize: 1, total: 4, totalPages: 4 },
+          });
+        }
         return mockJsonResponse({
           data: SAMPLE_COMPLAINTS,
           pagination: { page: 1, pageSize: 20, total: 42, totalPages: 3 },
@@ -204,19 +210,21 @@ describe("Phase 3 — Operations Overview, Complaints Queue & URL Routing", () =
     const metrics = await screen.findByRole("region", { name: "Operations overview metrics" });
     expect(await within(metrics).findByText("42")).toBeInTheDocument();
     expect(within(metrics).getByText("Total Complaints")).toBeInTheDocument();
-    expect(within(metrics).getByText("Escalated")).toBeInTheDocument();
-    expect(within(metrics).getByText("Unacknowledged (latest 20)")).toBeInTheDocument();
+    expect(within(metrics).getByText("Pending Review")).toBeInTheDocument();
+    expect(within(metrics).getByText("Resolution submitted")).toBeInTheDocument();
+    expect(within(metrics).getByText("4")).toBeInTheDocument();
+    expect(within(metrics).queryByText("Escalated")).not.toBeInTheDocument();
     expect(within(metrics).getByText("Awaiting Triage")).toBeInTheDocument();
     expect(within(metrics).getByText("7")).toBeInTheDocument();
     expect(within(metrics).getByText("New Feedback")).toBeInTheDocument();
     expect(within(metrics).getByText("6")).toBeInTheDocument();
 
-    // Needs Attention shows open items only (excludes CLOSED cmp-103)
+    // Needs Attention shows open items only (excludes CLOSED cmp-103) and no Escalated badges
     const attentionTable = screen.getByRole("table", { name: "Complaints needing attention" });
     expect(within(attentionTable).getByText("PNL-20261216-AAA101")).toBeInTheDocument();
     expect(within(attentionTable).getByText("PNL-20261215-BBB202")).toBeInTheDocument();
     expect(within(attentionTable).queryByText("PNL-20261214-CCC303")).not.toBeInTheDocument();
-    expect(within(attentionTable).getByText("Escalated")).toBeInTheDocument();
+    expect(within(attentionTable).queryByText("Escalated")).not.toBeInTheDocument();
 
     // Recent Records shows real records without fake staff names or priority badges
     const recentAside = screen.getByRole("complementary", { name: "Recent Records" });
@@ -235,7 +243,7 @@ describe("Phase 3 — Operations Overview, Complaints Queue & URL Routing", () =
     expect(onSelectFeedback).toHaveBeenCalledWith("fb-201");
   });
 
-  it("renders department-scoped Operations Overview without Escalated or Awaiting Triage metrics", async () => {
+  it("renders department-scoped Operations Overview without Pending Review or Awaiting Triage metrics", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = new URL(String(input));
       if (url.pathname === "/api/v1/staff/complaints") {
@@ -286,6 +294,7 @@ describe("Phase 3 — Operations Overview, Complaints Queue & URL Routing", () =
     expect(within(metrics).getByText("Awaiting Start")).toBeInTheDocument();
     expect(within(metrics).getByText("In Progress")).toBeInTheDocument();
     expect(within(metrics).queryByText("Escalated")).not.toBeInTheDocument();
+    expect(within(metrics).queryByText("Pending Review")).not.toBeInTheDocument();
     expect(within(metrics).queryByText("Awaiting Triage")).not.toBeInTheDocument();
     expect(screen.queryByText(/chidi@example\.com/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/\+2348011122233/)).not.toBeInTheDocument();
@@ -349,7 +358,7 @@ describe("Phase 3 — Operations Overview, Complaints Queue & URL Routing", () =
 
     expect(await screen.findAllByText("PNL-20261216-AAA101")).not.toHaveLength(0);
     expect(screen.getByLabelText("Filter by department")).toBeInTheDocument();
-    expect(screen.getAllByText("Escalated").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("Escalated")).not.toBeInTheDocument();
     expect(screen.getAllByText("Awaiting Update").length).toBeGreaterThanOrEqual(1);
   });
 

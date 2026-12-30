@@ -124,7 +124,7 @@ Categories **suggest** a department only; they never auto-assign. Management ret
 - **[C]** Separate, authenticated area. No staff links or data in the Guest Portal.
 - **[C]** Dashboards: Management, Front Desk, department, feedback, guest communication, reporting and administration.
 - Management dashboard **[C]**: review queue (SUBMITTED), resolutions awaiting approval, all complaints, feedback, accounts, configuration.
-- Front Desk dashboard **[C]**: all complaints, internal notifications of departmental updates, complaints awaiting guest communication, last communication date, communication history, escalation requests.
+- Front Desk dashboard **[C]**: all complaints, internal notifications of departmental updates, complaints awaiting guest communication, last communication date, communication history, and Management attention requests.
 - Department dashboard **[C]**: complaints currently assigned to the department; feedback.
 - Reporting **[C, Q-7]** (Management): complaints by status, department, block, and age; feedback volume, topics, and status distribution; date-range filtering; and CSV export. Excludes advanced analytics, staff performance rankings, and automated SLA reporting in v1.
 
@@ -143,7 +143,7 @@ Categories **suggest** a department only; they never auto-assign. Management ret
 - **[C]** Departments cannot email guests.
 - **[C]** Internal rejection reasons are private; guest-facing explanations must be written separately as guest-visible updates or guest communications (**Q-18**).
 - **[C]** The system tracks `lastGuestCommunicationAt` and an `awaitingGuestCommunication` flag visible to Front Desk and Management (**Q-8**): meaningful progress updates or resolution events can trigger it; **ordinary internal notes must not trigger it**; successful guest communication clears it; Front Desk or Management can dismiss it when unnecessary (audited).
-- **[C]** No formal Peniel complaint-resolution SLA exists (**Q-9**). Complaints needing attention can be flagged for Management review via Management-controlled escalation; Management receives escalation notifications. No automatic reassignment, disciplinary action, invented deadlines, or guest-facing resolution promises. Any configurable internal escalation threshold must remain configurable and never be presented as an approved SLA.
+- **[C, ESC-REMOVE]** No formal Peniel complaint-resolution SLA exists, and Management formal escalation/acknowledgement has been removed (**`ESC-REMOVE`**, superseding **Q-9**). Front Desk may send **Management Attention Requests** as an internal intervention mechanism (not a status or priority change), notifying Management without automatic reassignment, disciplinary action, invented deadlines, or guest-facing resolution promises. Historical `Complaint.escalation*` database fields and `INTERNAL_COMPLAINT_ESCALATED` notification records remain retained non-destructively as deprecated history.
 - **[R]** Sends are idempotent (one email per compose action), use the existing outbox with retries, and show *queued / sent / failed*, never "delivered".
 
 ### 10.2 Automatic guest emails **[C]**
@@ -165,7 +165,7 @@ Categories **suggest** a department only; they never auto-assign. Management ret
   1. **Internal Conversation (`ComplaintMessage`):** Sole channel for new staff-to-staff complaint discussion inside the floating **Messages** workspace.
   2. **Historical private internal notes (`ComplaintUpdate`, `INTERNAL`):** Creation is retired (**COMM-7**) in both UI and `addComplaintProgressUpdate()`. Existing historical rows remain preserved read-only under existing privacy boundaries.
   3. **Guest-visible tracking updates (`ComplaintUpdate`, `GUEST_VISIBLE`):** Active for `MANAGEMENT` and `FRONT_DESK` only (including `CLOSED`/`REJECTED` per **WF-4** and **Q-18** rejection explanations); shown on the guest tracking page without sending an automatic email.
-  4. **Management Attention Requests:** Active Front Desk → Management escalation notes created via `requestManagementAttention()` (`[Management Attention Request]` prefix), displayed solely inside `ComplaintEscalationPanel` for `MANAGEMENT` and `FRONT_DESK`.
+  4. **Management Attention Requests:** Active Front Desk → Management internal intervention notes created via `requestManagementAttention()` (`[Management Attention Request]` prefix), displayed solely inside `ManagementAttentionPanel` for `MANAGEMENT` and `FRONT_DESK`. Separate from removed formal escalation.
   5. **Guest Email (`GuestCommunication`):** Separate section inside the floating **Messages** panel; strictly `MANAGEMENT` and `FRONT_DESK` only.
   6. **Feedback internal notes (`FeedbackActivity`):** Separate feedback feature; completely unaffected by **COMM-7**.
 - **[C, COMM-5]** **Guest Email:** Remains a separate section inside the same floating panel, reusing existing composition, history, validation, idempotency, and outbox notification behaviour. Accessible strictly to `MANAGEMENT` and `FRONT_DESK`; `DEPARTMENT` never sees Guest Email controls, history, or guest contact information (**Q-14b**).
@@ -184,7 +184,7 @@ Categories **suggest** a department only; they never auto-assign. Management ret
 ## 12. Audit history and data retention
 
 - **[C]** Audit records identify the **shared account and role**, the action, the record and the timestamp. They never claim to identify an individual employee.
-- **[C]** Covered actions: submission, review, assignment and reassignment, status transitions, internal notes, proposed resolutions, approvals and returns, rejections, guest emails, escalation requests, feedback actions, account administration and login events.
+- **[C]** Covered actions: submission, review, assignment and reassignment, status transitions, internal notes, proposed resolutions, approvals and returns, rejections, guest emails, Management attention requests (and historical escalation records), feedback actions, account administration and login events.
 - **[C]** Audit records are never exposed to guests.
 - **[C]** No ordinary hard deletion and no automatic deletion or anonymisation in v1 (**Q-13**). Controlled PII anonymisation remains supported at the backend/database policy level while preserving audit records and operational history *(not exposed as a Staff Portal UI control per Phase S4G)*.
 - **[C]** Audit records are protected against ordinary modification and deletion via **both application-level and PostgreSQL-level safeguards** (tested), without claiming database triggers prevent privileged database administrators from modifying records (**PERM-5 / C8**).
@@ -209,6 +209,6 @@ Summarised here; normative detail is in `ARCHITECTURE.md` and `ACCEPTANCE_CRITER
 | MIG-2 (Redaction) | Dry-run audit of historical `Notification.payload` rows is approved; actual redaction requires review and explicit approval of the dry-run report | Historical payload redaction |
 | TECH-2 | Inspect existing frontend routing first; adopt `react-router-dom` only if a documented technical need justifies it | Phase 7/8 frontend routing |
 | PROD-ENV | Production email addresses for the 10 assignable departments and read-only production DB preflight | Production launch |
-| ESCALATION-THRESHOLD | Optional configurable internal escalation threshold (no value set; never presented as an approved SLA) | Optional Phase 4/6 config |
+| ESCALATION-THRESHOLD | *(Superseded by `ESC-REMOVE`)* Formal escalation removed; no internal escalation threshold planned | — |
 | ALERT-MECHANISM | Technical choice of email outbox vs `StaffAlert` table (or both) for internal Front Desk / Management notifications | Phase 4/6 notification design |
 | COMM-S3-DESIGN | Technical design of `ComplaintMessage` (assignment-period linkage, reassignment-history filtering incl. legacy complaints, idempotency, retention/audit, terminal-state rules, and polling endpoint design) | Phase S3 backend & schema design |

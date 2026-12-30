@@ -40,7 +40,7 @@ Labels: **[C]** confirmed · **[E]** existing · **[R]** recommended (not approv
 | Close complaint | ✅ (via approval only) | ❌ | ❌ | C |
 | Compose / send guest email (incl. post-close/reject) | ✅ | ✅ | ❌ | C (WF-4) |
 | Dismiss `awaitingGuestCommunication` flag (audited) | ✅ | ✅ | ❌ | C (Q-8) |
-| Flag complaint for Management escalation | ✅ | ✅ | ❌ (R) | C (Q-9) |
+| Submit Front Desk Management Attention Request (internal intervention; not status/priority change) | ❌ (views history) | ✅ | ❌ | C (ESC-REMOVE) |
 | Regenerate / revoke guest tracking token | ✅ | ❌ | ❌ | C (PERM-4, Phase S4H-2) |
 | Access after reassignment away | ✅ (all) | ✅ (all) | ❌ (Q-14c) | C |
 

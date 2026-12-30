@@ -46,7 +46,7 @@ Each criterion must be proven by an automated test unless marked **(manual)**. "
 5. Management receives new complaint notifications upon submission; the assigned department is notified only after Management approves assignment (**Q-11**).
 6. **(manual)** One real email per release is received in a real inbox from the staging environment.
 7. Failed notifications are visible to Management and can be manually retried by Management only (**PERM-5**); automatic worker retries remain active.
-8. Management receives escalation notifications when a complaint is flagged for escalation, with no automatic reassignment or invented SLA deadlines (**Q-9**).
+8. Management receives internal notifications when Front Desk submits a Management Attention Request (with no automatic reassignment, status/priority change, or invented SLA deadlines). Formal Management escalation endpoints and UI are removed (**`ESC-REMOVE`**), while historical database records remain intact.
 
 ## AC-7 Authentication & accounts
 1. No public registration endpoint exists.
