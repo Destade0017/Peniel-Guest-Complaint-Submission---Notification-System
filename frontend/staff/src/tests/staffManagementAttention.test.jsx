@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ToastProvider } from "../components/toast/index.js";
+
+const render = (ui, options) => rtlRender(ui, { wrapper: ToastProvider, ...options });
 import userEvent from "@testing-library/user-event";
 import { StaffComplaintDetailPage } from "../pages/StaffComplaintDetailPage.jsx";
 

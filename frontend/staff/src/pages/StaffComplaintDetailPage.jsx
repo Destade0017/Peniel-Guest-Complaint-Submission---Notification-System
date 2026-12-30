@@ -28,6 +28,7 @@ import {
 } from "../components/complaints/ManagementAttentionPanel.jsx";
 import { ComplaintTrackingControls } from "../components/complaints/ComplaintTrackingControls.jsx";
 import { ComplaintTimelinePanel } from "../components/complaints/ComplaintTimelinePanel.jsx";
+import { useToast } from "../components/toast/index.js";
 import { formatDepartmentLabel } from "./StaffDashboardPage.jsx";
 import { Alert, Button, Card, CardContent, Drawer, Skeleton } from "@shared/components/ui/index.js";
 
@@ -112,6 +113,7 @@ function formatShortDateTime(iso) {
 }
 
 export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onLogout }) {
+  const toast = useToast();
   const viewportMode = useComplaintViewportMode();
   const [complaint, setComplaint] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -124,7 +126,6 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   const [busyAction, setBusyAction] = useState("");
   const [actionError, setActionError] = useState("");
   const [isConflictError, setIsConflictError] = useState(false);
-  const [actionSuccess, setActionSuccess] = useState("");
   const [refreshWarning, setRefreshWarning] = useState("");
   const [actionFieldErrors, setActionFieldErrors] = useState({});
   const [noteFieldErrors, setNoteFieldErrors] = useState({});
@@ -195,7 +196,6 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     setMobileTab("details");
     setBusyAction("");
     setActionError("");
-    setActionSuccess("");
     setRefreshWarning("");
     setActionFieldErrors({});
     setNoteFieldErrors({});
@@ -214,7 +214,13 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   async function runMutation(
     actionKey,
     fn,
-    { successMessage, target = "workflow", refetchAfter = false, extractDetail } = {}
+    {
+      successMessage,
+      successVariant = "success",
+      target = "workflow",
+      refetchAfter = false,
+      extractDetail,
+    } = {}
   ) {
     if (busyActionRef.current) return { ok: false };
 
@@ -229,7 +235,6 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     busyActionRef.current = actionKey;
     setBusyAction(actionKey);
     setActionError("");
-    setActionSuccess("");
     setRefreshWarning("");
     setIsConflictError(false);
     setActionFieldErrors({});
@@ -243,13 +248,17 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
 
       const resolvedSuccessMessage =
         typeof successMessage === "function" ? successMessage(result) : successMessage;
+      const resolvedVariant =
+        typeof successVariant === "function" ? successVariant(result) : successVariant;
 
       if (refetchAfter) {
         try {
           const refreshed = await fetchStaffComplaintDetail(token, targetComplaintId);
           if (!isCurrent()) return { ok: false };
           setComplaint(refreshed);
-          if (resolvedSuccessMessage) setActionSuccess(resolvedSuccessMessage);
+          if (resolvedSuccessMessage) {
+            toast.add({ variant: resolvedVariant, message: resolvedSuccessMessage });
+          }
         } catch (refetchErr) {
           if (!isCurrent()) return { ok: false };
           if (refetchErr instanceof ApiError && refetchErr.status === 401) {
@@ -279,7 +288,9 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           setComplaint(refreshed);
         }
       }
-      if (resolvedSuccessMessage) setActionSuccess(resolvedSuccessMessage);
+      if (resolvedSuccessMessage) {
+        toast.add({ variant: resolvedVariant, message: resolvedSuccessMessage });
+      }
       return { ok: true, data: result };
     } catch (err) {
       if (!isCurrent()) return { ok: false, hasFieldErrors: false };
@@ -291,6 +302,8 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
         }
         if (err.status === 409) {
           setIsConflictError(true);
+          setActionError(err.message || "Could not complete this action.");
+          return { ok: false, hasFieldErrors: false };
         }
         if (err.status === 400 && err.errors && typeof err.errors === "object") {
           hasFieldErrors = true;
@@ -303,10 +316,15 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
           } else {
             setActionFieldErrors(err.errors);
           }
+          return { ok: false, hasFieldErrors: true };
         }
-        setActionError(err.message || "Could not complete this action.");
+        toast.error(err.message || "Could not complete this action.", {
+          title: "Action Could Not Be Completed",
+        });
       } else {
-        setActionError("We could not reach the server. Please try again.");
+        toast.error("We could not reach the server. Please try again.", {
+          title: "Action Could Not Be Completed",
+        });
       }
       return { ok: false, hasFieldErrors };
     } finally {
@@ -469,6 +487,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
               result?.duplicate
                 ? "Management attention request was already recorded."
                 : "Management attention requested.",
+            successVariant: (result) => (result?.duplicate ? "info" : "success"),
             target: "attention",
             extractDetail: (result) => result?.complaint || null,
           }
@@ -553,6 +572,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
                     result?.duplicate
                       ? "Guest communication was already queued for this request."
                       : "Guest communication queued for email delivery.",
+                  successVariant: (result) => (result?.duplicate ? "info" : "success"),
                   target: "guest-comm",
                   refetchAfter: true,
                 }
@@ -574,20 +594,8 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     />
   );
 
-  const alertsNode = (actionSuccess || refreshWarning || actionError) && (
+  const alertsNode = (refreshWarning || actionError) && (
     <div className="space-y-2.5 border-b border-[var(--border-hairline)] px-4 py-3 sm:px-6">
-      {actionSuccess && (
-        <Alert
-          tone="success"
-          action={
-            <Button variant="ghost" size="sm" onClick={() => setActionSuccess("")}>
-              Dismiss
-            </Button>
-          }
-        >
-          {actionSuccess}
-        </Alert>
-      )}
       {refreshWarning && (
         <Alert
           tone="warning"

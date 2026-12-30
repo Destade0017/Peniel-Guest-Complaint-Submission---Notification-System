@@ -110,12 +110,12 @@ export function ToastViewport({ toasts = [], onDismiss, onPause, onResume }) {
             aria-live={isAssertive ? "assertive" : "polite"}
             aria-atomic="true"
             data-toast-variant={toast.variant}
-            onMouseEnter={() => onPause?.(toast.id)}
-            onMouseLeave={() => onResume?.(toast.id)}
-            onFocus={() => onPause?.(toast.id)}
+            onMouseEnter={() => onPause?.(toast.id, "hover")}
+            onMouseLeave={() => onResume?.(toast.id, "hover")}
+            onFocus={() => onPause?.(toast.id, "focus")}
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget)) {
-                onResume?.(toast.id);
+                onResume?.(toast.id, "focus");
               }
             }}
             onKeyDown={(event) => {

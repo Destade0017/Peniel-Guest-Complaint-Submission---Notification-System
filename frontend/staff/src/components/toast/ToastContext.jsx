@@ -88,42 +88,40 @@ export function ToastProvider({ children }) {
         remainingMs: duration,
         startedAt,
         duration,
-        paused: false,
+        pauseReasons: new Set(),
       });
     },
     [clearTimer, dismiss]
   );
 
-  const pause = useCallback((id) => {
+  const pause = useCallback((id, reason = "hover") => {
     const entry = timersRef.current.get(id);
-    if (!entry || entry.paused) return;
-    if (entry.timerId !== null) {
-      window.clearTimeout(entry.timerId);
+    if (!entry) return;
+    if (entry.pauseReasons.has(reason)) return;
+    const wasPaused = entry.pauseReasons.size > 0;
+    entry.pauseReasons.add(reason);
+    if (!wasPaused) {
+      if (entry.timerId !== null) {
+        window.clearTimeout(entry.timerId);
+      }
+      const elapsed = Date.now() - entry.startedAt;
+      entry.remainingMs = Math.max(250, entry.remainingMs - elapsed);
+      entry.timerId = null;
     }
-    const elapsed = Date.now() - entry.startedAt;
-    const remainingMs = Math.max(250, entry.remainingMs - elapsed);
-    timersRef.current.set(id, {
-      ...entry,
-      timerId: null,
-      remainingMs,
-      paused: true,
-    });
   }, []);
 
   const resume = useCallback(
-    (id) => {
+    (id, reason = "hover") => {
       const entry = timersRef.current.get(id);
-      if (!entry || !entry.paused || entry.remainingMs <= 0) return;
-      const startedAt = Date.now();
-      const timerId = window.setTimeout(() => {
+      if (!entry) return;
+      entry.pauseReasons.delete(reason);
+      if (entry.pauseReasons.size > 0 || entry.timerId !== null || entry.remainingMs <= 0) {
+        return;
+      }
+      entry.startedAt = Date.now();
+      entry.timerId = window.setTimeout(() => {
         dismiss(id);
       }, entry.remainingMs);
-      timersRef.current.set(id, {
-        ...entry,
-        timerId,
-        startedAt,
-        paused: false,
-      });
     },
     [dismiss]
   );

@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { ToastProvider } from "../components/toast/index.js";
+
+const render = (ui, options) => rtlRender(ui, { wrapper: ToastProvider, ...options });
 import userEvent from "@testing-library/user-event";
 import { StaffComplaintDetailPage } from "../pages/StaffComplaintDetailPage.jsx";
 
@@ -188,6 +191,7 @@ describe("Phase 9C-4C-3A — Guest Tracking Token Controls", () => {
     // Copy link works
     await user.click(within(section).getByRole("button", { name: "Copy Tracking Link" }));
     expect(writeTextSpy).toHaveBeenCalledWith(regeneratedUrl);
+    expect(await screen.findByText("Tracking link copied to clipboard.")).toBeInTheDocument();
 
     // Raw URL/token must NEVER appear in storage, URL, history state, or console logs
     expect(JSON.stringify(memoryStorage._snapshot())).not.toContain(rawToken);

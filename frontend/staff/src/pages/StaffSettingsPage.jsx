@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { ChangePasswordForm } from "../components/account/ChangePasswordForm.jsx";
+import { useToast } from "../components/toast/index.js";
 import { formatDepartmentLabel } from "./StaffDashboardPage.jsx";
 import {
   Badge,
@@ -125,7 +126,7 @@ export function StaffSettingsPage({
   onNavigateAccounts,
   onNavigateNotifications,
 }) {
-  const [passwordSuccessMessage, setPasswordSuccessMessage] = useState("");
+  const toast = useToast();
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -151,10 +152,9 @@ export function StaffSettingsPage({
     : null;
 
   async function handlePasswordSubmit(payload) {
-    setPasswordSuccessMessage("");
     const result = await onSubmitPasswordChange?.(payload);
     if (isMountedRef.current && result?.ok) {
-      setPasswordSuccessMessage(
+      toast.success(
         "Password updated successfully. All other active sessions using this shared account have been signed out."
       );
     }
@@ -287,7 +287,6 @@ export function StaffSettingsPage({
               idPrefix="settings"
               mandatory={false}
               onSubmit={handlePasswordSubmit}
-              successMessage={passwordSuccessMessage}
             />
           </CardContent>
         </Card>

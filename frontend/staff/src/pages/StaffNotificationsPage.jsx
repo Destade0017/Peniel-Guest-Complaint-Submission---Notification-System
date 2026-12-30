@@ -6,6 +6,7 @@ import {
   fetchStaffNotifications,
   retryStaffNotification,
 } from "../api/staffNotifications.js";
+import { useToast } from "../components/toast/index.js";
 import {
   Alert,
   Badge,
@@ -197,6 +198,7 @@ export function StaffNotificationsPage({
   onOpenFeedback,
   onLogout,
 }) {
+  const toast = useToast();
   const isManagement = user?.role === "MANAGEMENT";
 
   // Stats state
@@ -234,8 +236,6 @@ export function StaffNotificationsPage({
   // Manual retry state
   const [retryConfirmOpen, setRetryConfirmOpen] = useState(false);
   const [retrying, setRetrying] = useState(false);
-  const [retryError, setRetryError] = useState("");
-  const [retrySuccess, setRetrySuccess] = useState("");
 
   const mountedRef = useRef(true);
   const statsReqIdRef = useRef(0);
@@ -372,8 +372,6 @@ export function StaffNotificationsPage({
     retryBusyRef.current = false;
     setRetrying(false);
     setRetryConfirmOpen(false);
-    setRetryError("");
-    setRetrySuccess("");
 
     if (selectedNotificationId) {
       setDetail((prev) => (prev && prev.id === selectedNotificationId ? prev : null));
@@ -409,15 +407,13 @@ export function StaffNotificationsPage({
 
     retryBusyRef.current = true;
     setRetrying(true);
-    setRetryError("");
-    setRetrySuccess("");
 
     try {
       const updated = await retryStaffNotification(token, targetId);
       if (!isCurrent()) return;
       setDetail(updated);
       setRetryConfirmOpen(false);
-      setRetrySuccess(
+      toast.success(
         "Manual retry scheduled. The notification has been queued for immediate delivery."
       );
     } catch (err) {
@@ -428,13 +424,17 @@ export function StaffNotificationsPage({
           onLogout?.("Your session has expired. Please sign in again.");
           return;
         }
-        setRetryError(err.message || "Could not schedule manual retry.");
+        toast.error(err.message || "Could not schedule manual retry.", {
+          title: "Manual retry could not be scheduled",
+        });
         if (err.status === 409) {
           // Re-sync authoritative state after conflict rejection
           loadDetail();
         }
       } else {
-        setRetryError("We could not reach the server. Please try again.");
+        toast.error("We could not reach the server. Please try again.", {
+          title: "Manual retry could not be scheduled",
+        });
       }
     } finally {
       if (isCurrent()) {
@@ -523,25 +523,6 @@ export function StaffNotificationsPage({
             <span>Refresh Notification</span>
           </Button>
         </div>
-
-        {retrySuccess && (
-          <Alert
-            tone="success"
-            action={
-              <Button variant="ghost" size="sm" onClick={() => setRetrySuccess("")}>
-                Dismiss
-              </Button>
-            }
-          >
-            {retrySuccess}
-          </Alert>
-        )}
-
-        {retryError && (
-          <Alert tone="error" title="Manual retry could not be scheduled">
-            {retryError}
-          </Alert>
-        )}
 
         {/* Header */}
         <header className="rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-5 shadow-[var(--shadow-xs)] sm:px-6">

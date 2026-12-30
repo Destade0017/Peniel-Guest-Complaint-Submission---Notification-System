@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { act, render as rtlRender, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { ToastProvider } from "../components/toast/index.js";
+
+const render = (ui, options) => rtlRender(ui, { wrapper: ToastProvider, ...options });
 import userEvent from "@testing-library/user-event";
 import {
   fetchStaffComplaintMessages,
@@ -222,12 +225,18 @@ describe("Phase S4C — Internal Conversation API & Workspace Integration", () =
     await user.click(loadBtn);
     expect(await screen.findByText("Recent incoming message")).toBeInTheDocument();
     expect(screen.getByText("Facility Team")).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Status notifications" }).querySelectorAll("[data-toast-variant]")
+    ).toHaveLength(0);
 
     // Load earlier history via before cursor (deduplicated)
     await user.click(screen.getByRole("button", { name: "Load earlier messages" }));
     expect(await screen.findByText("Earlier message")).toBeInTheDocument();
     expect(screen.getAllByText("Recent incoming message")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Load earlier messages" })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Status notifications" }).querySelectorAll("[data-toast-variant]")
+    ).toHaveLength(0);
 
     // First send fails with network error -> draft kept, no optimistic phantom message
     const composer = screen.getByLabelText("Internal message");
@@ -238,10 +247,12 @@ describe("Phase S4C — Internal Conversation API & Workspace Integration", () =
     expect(composer).toHaveValue("  Confirmed outgoing message  ");
     const messageList = screen.getByLabelText("Internal conversation messages");
     expect(within(messageList).queryByText("Confirmed outgoing message")).not.toBeInTheDocument();
+    expect(screen.queryByText("Internal message sent.")).not.toBeInTheDocument();
 
     // Retry same normalized body -> reuses exact clientRequestId
     await user.click(screen.getByRole("button", { name: "Send message" }));
     expect(await within(messageList).findByText("Confirmed outgoing message")).toBeInTheDocument();
+    expect(await screen.findByText("Internal message sent.")).toBeInTheDocument();
     expect(composer).toHaveValue("");
     expect(sentPayloads[1].clientRequestId).toBe(sentPayloads[0].clientRequestId);
     expect(sentPayloads[0].body).toBe("Confirmed outgoing message");
@@ -250,6 +261,7 @@ describe("Phase S4C — Internal Conversation API & Workspace Integration", () =
     await user.type(composer, "Second message");
     await user.click(screen.getByRole("button", { name: "Send message" }));
     expect(await screen.findByText("Second message")).toBeInTheDocument();
+    expect(await screen.findByText("Internal message was already recorded.")).toBeInTheDocument();
     expect(sentPayloads[2].clientRequestId).not.toBe(sentPayloads[0].clientRequestId);
   });
 

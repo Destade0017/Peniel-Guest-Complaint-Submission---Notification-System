@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@shared/components/ui/index.js";
 import { useComplaintMessages } from "../../hooks/useComplaintMessages.js";
+import { useToast } from "../toast/index.js";
 import { ComplaintGuestCommunicationPanel } from "./ComplaintGuestCommunicationPanel.jsx";
 import { InternalConversationPane } from "./InternalConversationPane.jsx";
 
@@ -49,6 +50,7 @@ function ComplaintMessagesWorkspaceInner({
   onDismissAwaitingCommunication,
   onLogout,
 }) {
+  const toast = useToast();
   const canAccessGuestEmail = userRole === "MANAGEMENT" || userRole === "FRONT_DESK";
   const hasAwaitingFollowUp = Boolean(
     canAccessGuestEmail && complaint?.awaitingGuestCommunication
@@ -91,6 +93,18 @@ function ComplaintMessagesWorkspaceInner({
     active: Boolean(visible && effectiveTab === "internal" && internalActivated),
     onLogout,
   });
+
+  async function handleSendInternalMessage() {
+    const res = await internalMessages.sendMessage();
+    if (res?.ok) {
+      if (res.duplicate) {
+        toast.info("Internal message was already recorded.");
+      } else {
+        toast.success("Internal message sent.");
+      }
+    }
+    return res;
+  }
 
   function handleSelectInternal() {
     setActiveTab("internal");
@@ -256,7 +270,7 @@ function ComplaintMessagesWorkspaceInner({
               prependCount={internalMessages.prependCount}
               onDraftChange={internalMessages.setDraft}
               onLoadOlder={internalMessages.loadOlder}
-              onSend={internalMessages.sendMessage}
+              onSend={handleSendInternalMessage}
               onRetryInitial={internalMessages.retryInitial}
             />
           </div>

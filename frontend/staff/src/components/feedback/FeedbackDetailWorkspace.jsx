@@ -13,6 +13,7 @@ import {
   getAllowedFeedbackActions,
 } from "../../utils/feedbackConfig.js";
 import { FeedbackStatusBadge } from "../FeedbackStatusBadge.jsx";
+import { useToast } from "../toast/index.js";
 import {
   Alert,
   Badge,
@@ -134,6 +135,7 @@ export function FeedbackDetailWorkspace({
   onFeedbackUpdated = null,
   onLogout,
 }) {
+  const toast = useToast();
   const [feedback, setFeedback] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -144,14 +146,10 @@ export function FeedbackDetailWorkspace({
   const [transitionNoteError, setTransitionNoteError] = useState("");
   const [pendingConfirm, setPendingConfirm] = useState(null); // "ARCHIVE" | "REOPEN" | null
   const [mutating, setMutating] = useState(false);
-  const [actionError, setActionError] = useState("");
-  const [actionSuccess, setActionSuccess] = useState("");
 
   const [internalNote, setInternalNote] = useState("");
   const [internalNoteError, setInternalNoteError] = useState("");
   const [noteSubmitting, setNoteSubmitting] = useState(false);
-  const [noteError, setNoteError] = useState("");
-  const [noteSuccess, setNoteSuccess] = useState("");
 
   const mountedRef = useRef(true);
   const activeFeedbackIdRef = useRef(feedbackId);
@@ -212,10 +210,6 @@ export function FeedbackDetailWorkspace({
     setMutating(false);
     setNoteSubmitting(false);
     setPendingConfirm(null);
-    setActionError("");
-    setActionSuccess("");
-    setNoteError("");
-    setNoteSuccess("");
     setNotFound(false);
     setLoadError("");
 
@@ -304,8 +298,6 @@ export function FeedbackDetailWorkspace({
     statusMutatingRef.current = true;
     setMutating(true);
     setTransitionNoteError("");
-    setActionError("");
-    setActionSuccess("");
 
     try {
       let updated;
@@ -315,7 +307,7 @@ export function FeedbackDetailWorkspace({
           ...(noteCheck.note !== undefined ? { note: noteCheck.note } : {}),
         });
         if (!isCurrentSession(targetId, mySessionGen)) return;
-        setActionSuccess(
+        toast.success(
           `Status updated to ${FEEDBACK_STATUS_LABELS[updated.status] || updated.status}.`
         );
       } else if (kind === "ARCHIVE") {
@@ -323,13 +315,13 @@ export function FeedbackDetailWorkspace({
           ...(noteCheck.note !== undefined ? { note: noteCheck.note } : {}),
         });
         if (!isCurrentSession(targetId, mySessionGen)) return;
-        setActionSuccess("Feedback has been archived.");
+        toast.success("Feedback has been archived.");
       } else if (kind === "REOPEN") {
         updated = await reopenStaffFeedback(token, targetId, {
           ...(noteCheck.note !== undefined ? { note: noteCheck.note } : {}),
         });
         if (!isCurrentSession(targetId, mySessionGen)) return;
-        setActionSuccess("Feedback has been reopened to New.");
+        toast.success("Feedback has been reopened to New.");
       }
 
       if (!isCurrentSession(targetId, mySessionGen)) return;
@@ -352,7 +344,7 @@ export function FeedbackDetailWorkspace({
       }
       if (err?.status === 409) {
         setPendingConfirm(null);
-        setActionError(
+        toast.warning(
           "This feedback was updated by another staff member. The page has been synchronised with the latest version."
         );
         await refreshFeedbackSilently(targetId, mySessionGen);
@@ -360,16 +352,20 @@ export function FeedbackDetailWorkspace({
       }
       if (err?.status === 403) {
         setPendingConfirm(null);
-        setActionError(err?.message || "You do not have permission to perform this action.");
+        toast.error(err?.message || "You do not have permission to perform this action.");
         return;
       }
       if (err?.status === 400) {
-        const fieldMsg = err?.errors?.note || err?.errors?.status;
-        if (err?.errors?.note) setTransitionNoteError(err.errors.note);
-        setActionError(fieldMsg || err?.message || "Please check your input and try again.");
+        if (err?.errors?.note) {
+          setTransitionNoteError(err.errors.note);
+        } else {
+          toast.error(
+            err?.errors?.status || err?.message || "Please check your input and try again."
+          );
+        }
         return;
       }
-      setActionError(err?.message || "Could not update feedback status. Please try again.");
+      toast.error(err?.message || "Could not update feedback status. Please try again.");
     } finally {
       if (isCurrentSession(targetId, mySessionGen)) {
         statusMutatingRef.current = false;
@@ -398,14 +394,12 @@ export function FeedbackDetailWorkspace({
     noteSubmittingRef.current = true;
     setNoteSubmitting(true);
     setInternalNoteError("");
-    setNoteError("");
-    setNoteSuccess("");
 
     try {
       await addStaffFeedbackNote(token, targetId, trimmed);
       if (!isCurrentSession(targetId, mySessionGen)) return;
       setInternalNote("");
-      setNoteSuccess("Internal note added.");
+      toast.success("Internal note added.");
       await refreshFeedbackSilently(targetId, mySessionGen);
     } catch (err) {
       if (!isCurrentSession(targetId, mySessionGen)) return;
@@ -419,16 +413,19 @@ export function FeedbackDetailWorkspace({
         return;
       }
       if (err?.status === 403) {
-        setNoteError(err?.message || "You do not have permission to add notes.");
+        toast.error(err?.message || "You do not have permission to add notes.");
         return;
       }
       if (err?.status === 400) {
         const fieldMsg = err?.errors?.note;
-        if (fieldMsg) setInternalNoteError(fieldMsg);
-        setNoteError(fieldMsg || err?.message || "Please check your note and try again.");
+        if (fieldMsg) {
+          setInternalNoteError(fieldMsg);
+        } else {
+          toast.error(err?.message || "Please check your note and try again.");
+        }
         return;
       }
-      setNoteError(err?.message || "Could not add internal note. Please try again.");
+      toast.error(err?.message || "Could not add internal note. Please try again.");
     } finally {
       if (isCurrentSession(targetId, mySessionGen)) {
         noteSubmittingRef.current = false;
@@ -692,9 +689,6 @@ export function FeedbackDetailWorkspace({
             </p>
           </div>
 
-          {actionError && <Alert tone="error">{actionError}</Alert>}
-          {actionSuccess && <Alert tone="success">{actionSuccess}</Alert>}
-
           <div className="space-y-1">
             <Textarea
               id="feedback-transition-note"
@@ -711,7 +705,7 @@ export function FeedbackDetailWorkspace({
               placeholder="Optional internal note for this status change (3–1500 characters if provided)..."
             />
             {transitionNoteError && (
-              <p className="text-xs font-medium text-[var(--semantic-error-text)]">
+              <p role="alert" className="text-xs font-medium text-[var(--semantic-error-text)]">
                 {transitionNoteError}
               </p>
             )}
@@ -736,8 +730,6 @@ export function FeedbackDetailWorkspace({
                 size="md"
                 disabled={mutating}
                 onClick={() => {
-                  setActionError("");
-                  setActionSuccess("");
                   setPendingConfirm("ARCHIVE");
                 }}
               >
@@ -751,8 +743,6 @@ export function FeedbackDetailWorkspace({
                 size="md"
                 disabled={mutating}
                 onClick={() => {
-                  setActionError("");
-                  setActionSuccess("");
                   setPendingConfirm("REOPEN");
                 }}
               >
@@ -861,9 +851,6 @@ export function FeedbackDetailWorkspace({
           </p>
         </div>
 
-        {noteError && <Alert tone="error">{noteError}</Alert>}
-        {noteSuccess && <Alert tone="success">{noteSuccess}</Alert>}
-
         <form onSubmit={handleNoteSubmit} noValidate className="space-y-3">
           <div className="space-y-1">
             <Textarea
@@ -881,7 +868,7 @@ export function FeedbackDetailWorkspace({
               className="border-[var(--staff-internal-border)] hover:border-[var(--staff-internal-border-accent)] focus-visible:border-[var(--staff-internal-border-accent)]"
             />
             {internalNoteError && (
-              <p className="text-xs font-medium text-[var(--semantic-error-text)]">
+              <p role="alert" className="text-xs font-medium text-[var(--semantic-error-text)]">
                 {internalNoteError}
               </p>
             )}

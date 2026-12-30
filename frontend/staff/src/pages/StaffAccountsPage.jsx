@@ -10,6 +10,7 @@ import {
   updateStaffAccount,
 } from "../api/staffAccounts.js";
 import { StaffAccountAdminActions } from "../components/staff/StaffAccountAdminActions.jsx";
+import { useToast } from "../components/toast/index.js";
 import {
   CANONICAL_DEPARTMENT_OPTIONS,
   formatDepartmentLabel,
@@ -106,6 +107,7 @@ export function StaffAccountsPage({
   onBackToDirectory,
   onLogout,
 }) {
+  const toast = useToast();
   const isManagement = user?.role === "MANAGEMENT";
 
   // Directory state
@@ -122,7 +124,6 @@ export function StaffAccountsPage({
   const [page, setPage] = useState(1);
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState("");
-  const [successNotice, setSuccessNotice] = useState("");
 
   // Detail state
   const [accountDetail, setAccountDetail] = useState(null);
@@ -130,8 +131,6 @@ export function StaffAccountsPage({
   const [detailError, setDetailError] = useState("");
   const [detailStatus, setDetailStatus] = useState(null);
   const [detailBusyAction, setDetailBusyAction] = useState("");
-  const [detailActionError, setDetailActionError] = useState("");
-  const [detailActionSuccess, setDetailActionSuccess] = useState("");
   const [detailFieldErrors, setDetailFieldErrors] = useState({});
 
   // Create modal state
@@ -223,8 +222,6 @@ export function StaffAccountsPage({
     detailMutationGenRef.current += 1;
     detailBusyRef.current = "";
     setDetailBusyAction("");
-    setDetailActionError("");
-    setDetailActionSuccess("");
     setDetailFieldErrors({});
 
     if (selectedAccountId) {
@@ -246,8 +243,6 @@ export function StaffAccountsPage({
 
     detailBusyRef.current = actionKey;
     setDetailBusyAction(actionKey);
-    setDetailActionError("");
-    setDetailActionSuccess("");
     setDetailFieldErrors({});
 
     try {
@@ -256,7 +251,7 @@ export function StaffAccountsPage({
       if (updated && typeof updated === "object" && updated.id) {
         setAccountDetail(updated);
       }
-      if (successMessage) setDetailActionSuccess(successMessage);
+      if (successMessage) toast.success(successMessage);
       return { ok: true, data: updated };
     } catch (err) {
       if (!isCurrent()) return { ok: false };
@@ -267,10 +262,15 @@ export function StaffAccountsPage({
         }
         if (err.status === 400 && err.errors && typeof err.errors === "object") {
           setDetailFieldErrors(err.errors);
+          return { ok: false };
         }
-        setDetailActionError(err.message || "Could not complete this action.");
+        toast.error(err.message || "Could not complete this action.", {
+          title: "Account action could not be completed",
+        });
       } else {
-        setDetailActionError("We could not reach the server. Please try again.");
+        toast.error("We could not reach the server. Please try again.", {
+          title: "Account action could not be completed",
+        });
       }
       return { ok: false };
     } finally {
@@ -367,7 +367,7 @@ export function StaffAccountsPage({
 
       resetCreateForm();
       setCreateOpen(false);
-      setSuccessNotice(
+      toast.success(
         `Staff account created for ${created.displayName} (${created.email}). They will be required to change their temporary password on first sign-in.`
       );
       await loadDirectory();
@@ -461,25 +461,6 @@ export function StaffAccountsPage({
             &larr; Back to Staff Accounts
           </Button>
         </div>
-
-        {detailActionSuccess && (
-          <Alert
-            tone="success"
-            action={
-              <Button variant="ghost" size="sm" onClick={() => setDetailActionSuccess("")}>
-                Dismiss
-              </Button>
-            }
-          >
-            {detailActionSuccess}
-          </Alert>
-        )}
-
-        {detailActionError && (
-          <Alert tone="error" title="Account action could not be completed">
-            {detailActionError}
-          </Alert>
-        )}
 
         <Card className="rounded-xl">
           <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
@@ -685,19 +666,6 @@ export function StaffAccountsPage({
           </Button>
         </div>
       </div>
-
-      {successNotice && (
-        <Alert
-          tone="success"
-          action={
-            <Button variant="ghost" size="sm" onClick={() => setSuccessNotice("")}>
-              Dismiss
-            </Button>
-          }
-        >
-          {successNotice}
-        </Alert>
-      )}
 
       <Card className="rounded-xl" role="region" aria-label="Filter staff accounts">
         <CardContent className="pt-5">

@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../StaffApp.jsx";
 import { StaffSettingsPage } from "../pages/StaffSettingsPage.jsx";
+import { ToastProvider } from "../components/toast/index.js";
 
 const MGMT_USER = {
   id: "u-mgmt",
@@ -219,7 +220,8 @@ describe("Phase 2 — Staff Settings Page & /settings Route", () => {
         user={MGMT_USER}
         onSubmitPasswordChange={onSubmitPasswordChange}
         onLogout={vi.fn()}
-      />
+      />,
+      { wrapper: ToastProvider }
     );
 
     const security = screen.getByRole("region", { name: "Password & Security" });
@@ -242,9 +244,11 @@ describe("Phase 2 — Staff Settings Page & /settings Route", () => {
     await user.click(within(security).getByRole("button", { name: "Update Password" }));
 
     expect(onSubmitPasswordChange).toHaveBeenCalledTimes(1);
+    const toastMsg = await screen.findByText(/Password updated successfully/i);
+    expect(toastMsg.closest("[role='status']")).toBeInTheDocument();
     expect(
-      await within(security).findByText(/Password updated successfully/i)
-    ).toBeInTheDocument();
+      within(security).queryByText(/Password updated successfully/i)
+    ).not.toBeInTheDocument();
     expect(currentInput).toHaveValue("");
     expect(newInput).toHaveValue("");
     expect(confirmInput).toHaveValue("");
@@ -293,9 +297,11 @@ describe("Phase 2 — Staff Settings Page & /settings Route", () => {
     await user.type(within(security).getByLabelText(/Confirm New Password/i), "RotatedPassword!2026");
     await user.click(within(security).getByRole("button", { name: "Update Password" }));
 
+    const rotatedToast = await screen.findByText(/Password updated successfully/i);
+    expect(rotatedToast.closest("[role='status']")).toBeInTheDocument();
     expect(
-      await within(security).findByText(/Password updated successfully/i)
-    ).toBeInTheDocument();
+      within(security).queryByText(/Password updated successfully/i)
+    ).not.toBeInTheDocument();
     await waitFor(() => {
       expect(window.localStorage.getItem("peniel_staff_token")).toBe("rotated-jwt");
     });

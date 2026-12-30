@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Badge, Button, ConfirmDialog } from "@shared/components/ui/index.js";
+import { useToast } from "../toast/index.js";
 
 function formatDateTime(iso) {
   if (!iso) return "—";
@@ -22,6 +23,7 @@ export function ComplaintTrackingControls({
   onRevokeTrackingToken,
   onRegenerateTrackingToken,
 }) {
+  const toast = useToast();
   const isAuthorisedRole = userRole === "MANAGEMENT";
   const [controlsExpanded, setControlsExpanded] = useState(false);
   const [revokeConfirmOpen, setRevokeConfirmOpen] = useState(false);
@@ -72,8 +74,10 @@ export function ComplaintTrackingControls({
     try {
       await navigator.clipboard?.writeText(regeneratedInfo.trackingUrl);
       setCopyStatus("Copied");
+      toast.success("Tracking link copied to clipboard.");
     } catch {
-      setCopyStatus("Copy failed — select and copy manually.");
+      setCopyStatus("");
+      toast.error("Copy failed — select and copy manually.");
     }
   }
 
@@ -174,10 +178,6 @@ export function ComplaintTrackingControls({
                   {copyStatus === "Copied" ? "Copied" : "Copy Tracking Link"}
                 </Button>
               </div>
-
-              {copyStatus && copyStatus !== "Copied" && (
-                <p className="text-xs text-[var(--semantic-error-text)]">{copyStatus}</p>
-              )}
             </div>
           )}
 
