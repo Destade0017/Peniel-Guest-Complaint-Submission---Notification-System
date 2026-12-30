@@ -194,10 +194,10 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     render(<GuestCareApp links={PROD_LINKS} />);
 
     const banner = screen.getByRole("banner");
-    const brandLink = within(banner).getByRole("link", { name: /Peniel Serviced Apartments/i });
-    expect(within(brandLink).getByRole("img", { name: "Peniel Serviced Apartments" })).toBeInTheDocument();
+    const brandLink = within(banner).getByRole("link", { name: /Peniel Apartments/i });
+    expect(within(brandLink).getByRole("img", { name: "Peniel Apartments" })).toBeInTheDocument();
 
-    const fullName = within(brandLink).getByText("Peniel Serviced Apartments");
+    const fullName = within(brandLink).getByText("Peniel Apartments");
     expect(fullName.className).toContain("hidden");
     expect(fullName.className).toContain("sm:block");
     expect(fullName.className).toContain("whitespace-nowrap");
@@ -239,7 +239,7 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(img.getAttribute("alt")).toBeTruthy();
     expect(img.getAttribute("alt")).not.toMatch(/peniel/i);
     expect(
-      within(heroSection).queryByText(/Not a photograph of Peniel Serviced Apartments/i)
+      within(heroSection).queryByText(/Not a photograph of Peniel (Serviced )?Apartments/i)
     ).not.toBeInTheDocument();
 
     // Guest Care Actions hierarchy and touch targets
@@ -294,7 +294,7 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(hImg.getAttribute("alt")).toBeTruthy();
     expect(hImg.getAttribute("alt")).not.toMatch(/peniel/i);
     expect(
-      within(hFigure).queryByText(/Not a photograph of Peniel Serviced Apartments/i)
+      within(hFigure).queryByText(/Not a photograph of Peniel (Serviced )?Apartments/i)
     ).not.toBeInTheDocument();
     // Residence blocks remain outside <figure> so the photo is not implied to depict them
     expect(within(hFigure).queryByText(/Elim · Bethany · Ebenezer/)).not.toBeInTheDocument();
@@ -321,7 +321,7 @@ describe("Phase 3 — Peniel Guest Care Landing Page", () => {
     expect(aImg.getAttribute("alt")).toBeTruthy();
     expect(aImg.getAttribute("alt")).not.toMatch(/peniel/i);
     expect(
-      within(aFigure).queryByText(/Not a photograph of Peniel Serviced Apartments/i)
+      within(aFigure).queryByText(/Not a photograph of Peniel (Serviced )?Apartments/i)
     ).not.toBeInTheDocument();
     expect(within(assistance).getByText(/Peniel Front Desk directly/i)).toBeInTheDocument();
     expect(within(assistance).getByText(/Peniel Guest Care Portal/i)).toBeInTheDocument();

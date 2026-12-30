@@ -7,10 +7,10 @@ export function GuestCareFooter({ links }) {
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12 md:gap-8">
           <div className="md:col-span-6">
             <div className="flex items-center gap-3">
-              <BrandLogo size="sm" alt="Peniel Serviced Apartments" />
+              <BrandLogo size="sm" alt="Peniel Apartments" />
               <div className="leading-tight">
                 <p className="text-[14.5px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-                  Peniel Serviced Apartments
+                  Peniel Apartments
                 </p>
                 <p className="text-[11px] font-medium tracking-[0.02em] text-[var(--text-tertiary)]">
                   Guest Care
@@ -101,7 +101,7 @@ export function GuestCareFooter({ links }) {
         </div>
 
         <div className="mt-10 flex flex-col items-start justify-between gap-2 border-t border-[var(--border-hairline)] pt-6 text-[12px] text-[var(--text-tertiary)] sm:flex-row sm:items-center">
-          <p>&copy; {new Date().getFullYear()} Peniel Serviced Apartments. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} Peniel Apartments. All rights reserved.</p>
           <a
             href={links.staffLoginUrl}
             rel="nofollow"

@@ -47,7 +47,7 @@ export function GuestCareHeader({ links }) {
           onClick={handleCloseMenu}
           className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--border-focus)]"
         >
-          <BrandLogo size="sm" alt="Peniel Serviced Apartments" />
+          <BrandLogo size="sm" alt="Peniel Apartments" />
           <span
             aria-hidden="true"
             className="h-4 w-px shrink-0 bg-[var(--border-hairline)] sm:h-5"
@@ -57,7 +57,7 @@ export function GuestCareHeader({ links }) {
               aria-hidden="true"
               className="hidden whitespace-nowrap text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] sm:block"
             >
-              Peniel Serviced Apartments
+              Peniel Apartments
             </span>
             <span className="block whitespace-nowrap text-[13px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] sm:text-[11px] sm:font-medium sm:tracking-[0.01em] sm:text-[var(--text-tertiary)]">
               Guest Care

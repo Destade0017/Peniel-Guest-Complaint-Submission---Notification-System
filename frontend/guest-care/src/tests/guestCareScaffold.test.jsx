@@ -21,7 +21,7 @@ describe("Phase 2 — Peniel Guest Care scaffold", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Every stay deserves quiet attention." })
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/Peniel Serviced Apartments/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Peniel Apartments/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByRole("link", { name: /Submit a Complaint/i }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByRole("link", { name: /Track/i }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByRole("link", { name: /Share Feedback/i }).length).toBeGreaterThanOrEqual(1);

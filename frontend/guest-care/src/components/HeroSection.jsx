@@ -33,7 +33,7 @@ export function HeroSection({ links }) {
             className="hidden h-px w-6 shrink-0 bg-[var(--brand-brass-border)] min-[360px]:block sm:w-8"
           />
           <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--brand-brass-border)] min-[360px]:tracking-[0.055em] min-[375px]:text-[11px] min-[375px]:tracking-[0.09em] min-[412px]:tracking-[0.12em] sm:tracking-[0.18em]">
-            Peniel Serviced Apartments · Guest Care
+            Peniel Apartments · Guest Care
           </p>
         </div>
 
@@ -46,7 +46,7 @@ export function HeroSection({ links }) {
           </h1>
 
           <p className="mt-3 max-w-[44ch] text-[14.5px] leading-[1.6] text-[var(--bg-guest-canvas)]/92 min-[360px]:mt-4 min-[360px]:text-[15.5px] min-[360px]:leading-[1.64] sm:mt-5 sm:text-[17px]">
-            A direct, attentive channel for guests of Peniel Serviced Apartments&mdash;report a
+            A direct, attentive channel for guests of Peniel Apartments&mdash;report a
             stay concern, follow its progress, or share feedback with our team.
           </p>
 

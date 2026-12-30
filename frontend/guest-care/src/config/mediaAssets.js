@@ -8,11 +8,11 @@ import assistanceHotelLoungeJpg from "../assets/temp-stock/assistance-hotel-loun
 // TEMPORARY STOCK IMAGERY NOTICE:
 // All assets imported below are temporary Unsplash stock photographs
 // approved for design and initial launch only. They do NOT depict actual
-// Peniel Serviced Apartments properties and must be replaced with authentic
+// Peniel Apartments properties and must be replaced with authentic
 // Peniel photography once available. See src/assets/temp-stock/STOCK_MANIFEST.md.
 
 const TEMPORARY_STOCK_NOTICE =
-  "Temporary stock photograph (Unsplash License). Not an actual Peniel Serviced Apartments property.";
+  "Temporary stock photograph (Unsplash License). Not an actual Peniel Apartments property.";
 
 export const GUEST_CARE_MEDIA = Object.freeze({
   hero: Object.freeze({

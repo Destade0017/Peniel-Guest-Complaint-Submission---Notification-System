@@ -1,6 +1,6 @@
 # Temporary Stock Photography Manifest — Peniel Guest Care
 
-> **TEMPORARY STOCK NOTICE:** All three photographs listed below are **temporary stock imagery** sourced from Unsplash under the free Unsplash License for design and initial launch only. **None of these photographs depict actual Peniel Serviced Apartments properties**, and none may be represented as authentic Peniel rooms or facilities. Replace all files in this directory with verified Peniel Serviced Apartments photography once available.
+> **TEMPORARY STOCK NOTICE:** All three photographs listed below are **temporary stock imagery** sourced from Unsplash under the free Unsplash License for design and initial launch only. **None of these photographs depict actual Peniel Apartments properties**, and none may be represented as authentic Peniel rooms or facilities. Replace all files in this directory with verified Peniel Apartments photography once available.
 
 ## Summary Table
 
