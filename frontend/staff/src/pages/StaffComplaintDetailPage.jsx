@@ -200,7 +200,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     setActionFieldErrors({});
     setNoteFieldErrors({});
     setCommFieldErrors({});
-    setEscalationFieldErrors({});
+    setAttentionFieldErrors({});
     setIsConflictError(false);
     loadComplaint();
   }, [loadComplaint]);
@@ -235,7 +235,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     setActionFieldErrors({});
     setNoteFieldErrors({});
     setCommFieldErrors({});
-    setEscalationFieldErrors({});
+    setAttentionFieldErrors({});
 
     try {
       const result = await fn();

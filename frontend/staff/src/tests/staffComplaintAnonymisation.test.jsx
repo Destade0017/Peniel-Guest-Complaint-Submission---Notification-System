@@ -116,7 +116,7 @@ describe("Phase S4G — Guest PII Anonymisation Removed from Staff Portal", () =
   });
 
   it("preserves Management authorised operational controls on active and submitted complaints", async () => {
-    // Active complaint: Activity History, Reassign, Formal Escalation, Tracking Controls, Messages
+    // Active complaint: Activity History, Reassign, Tracking Controls, Messages (no Formal Escalation)
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       mockJsonResponse({
         data: buildComplaint({ status: "IN_PROGRESS", closedAt: null }),
@@ -137,7 +137,7 @@ describe("Phase S4G — Guest PII Anonymisation Removed from Staff Portal", () =
     expectNoAnonymisationControls();
     expect(screen.getByText("Activity History")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reassign Complaint" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Formal Escalation" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Formal Escalation" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Guest Tracking Token Controls" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Communications" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Internal Conversation/i })).toBeInTheDocument();
