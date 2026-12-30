@@ -101,6 +101,25 @@ function parseTimestamp(iso) {
   return Number.isNaN(value) ? 0 : value;
 }
 
+function isImmediateAttentionStatus(status, isManagementOrFrontDesk) {
+  if (isManagementOrFrontDesk) {
+    return status === "SUBMITTED" || status === "RESOLUTION_SUBMITTED";
+  }
+  return status === "ASSIGNED";
+}
+
+function ChevronRightIcon({ className = "h-3.5 w-3.5 shrink-0" }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className={className}>
+      <path
+        fillRule="evenodd"
+        d="M7.22 4.22a.75.75 0 0 1 1.06 0l5.25 5.25a.75.75 0 0 1 0 1.06l-5.25 5.25a.75.75 0 1 1-1.06-1.06L11.94 10 7.22 5.28a.75.75 0 0 1 0-1.06Z"
+        clipRule="evenodd"
+      />
+    </svg>
+  );
+}
+
 export function StaffOverviewPage({
   token,
   user,
@@ -270,6 +289,7 @@ export function StaffOverviewPage({
           value: totalComplaints,
           caption: "All recorded cases",
           valueClass: "text-[var(--text-primary)]",
+          topAccentClass: "bg-[var(--staff-navy)]",
         },
         {
           label: "Pending Review",
@@ -284,6 +304,7 @@ export function StaffOverviewPage({
             pendingReviewCount > 0
               ? "text-[var(--staff-gold-ink)]"
               : "text-[var(--text-primary)]",
+          topAccentClass: pendingReviewCount > 0 ? "bg-[var(--staff-gold)]" : "",
         },
         {
           label: "Awaiting Triage",
@@ -295,12 +316,14 @@ export function StaffOverviewPage({
                 ? "Submitted (latest 20)"
                 : "Submitted status",
           valueClass: "text-[var(--text-primary)]",
+          topAccentClass: "",
         },
         {
           label: "New Feedback",
           value: newFeedbackTotal !== null ? newFeedbackTotal : "—",
           caption: newFeedbackTotal !== null ? "Awaiting review" : "Unavailable",
           valueClass: "text-[var(--text-primary)]",
+          topAccentClass: "",
         },
       ]
     : [
@@ -309,6 +332,7 @@ export function StaffOverviewPage({
           value: totalComplaints,
           caption: departmentLabel || "Assigned scope",
           valueClass: "text-[var(--text-primary)]",
+          topAccentClass: "bg-[var(--staff-navy)]",
         },
         {
           label: "Awaiting Start",
@@ -320,6 +344,7 @@ export function StaffOverviewPage({
                 ? "Assigned (latest 20)"
                 : "Ready to begin",
           valueClass: "text-[var(--text-primary)]",
+          topAccentClass: "",
         },
         {
           label: "In Progress",
@@ -332,12 +357,14 @@ export function StaffOverviewPage({
                 ? "In progress (latest 20)"
                 : "Active work",
           valueClass: "text-[var(--text-primary)]",
+          topAccentClass: "",
         },
         {
           label: "New Feedback",
           value: newFeedbackTotal !== null ? newFeedbackTotal : "—",
           caption: newFeedbackTotal !== null ? "Guest feedback" : "Unavailable",
           valueClass: "text-[var(--text-primary)]",
+          topAccentClass: "",
         },
       ];
 
@@ -377,8 +404,8 @@ export function StaffOverviewPage({
   return (
     <section aria-labelledby="operations-overview-heading" className="space-y-4 sm:space-y-6">
       {/* Header Row (D2) */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 min-w-0">
           <h1
             id="operations-overview-heading"
             className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] sm:text-[24px]"
@@ -393,7 +420,7 @@ export function StaffOverviewPage({
         <button
           type="button"
           onClick={onNavigateComplaints}
-          className="inline-flex items-center gap-1.5 self-start text-[13px] font-semibold text-[var(--staff-navy)] hover:text-[var(--staff-navy-hover)] cursor-pointer sm:self-auto whitespace-nowrap rounded-[6px] py-1 px-1 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="inline-flex min-h-9 items-center gap-1.5 self-start rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--staff-navy)] hover:bg-[var(--bg-subtle)] hover:text-[var(--staff-navy-hover)] cursor-pointer sm:self-auto sm:min-h-8 sm:border-transparent sm:bg-transparent sm:px-2 sm:py-1 sm:text-[13px] sm:hover:bg-[var(--bg-muted-surface)] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span>View All Complaints</span>
           <span aria-hidden="true">&rarr;</span>
@@ -432,9 +459,9 @@ export function StaffOverviewPage({
                   key={idx}
                   aria-hidden="true"
                   className={[
-                    "relative px-3.5 py-3.5 min-[380px]:px-4 min-[380px]:py-4 sm:px-5 sm:py-5 border-[var(--border-hairline)]",
+                    "relative flex flex-col justify-between px-3.5 py-3.5 min-[380px]:px-4 min-[380px]:py-4 sm:px-5 sm:py-5 border-[var(--border-hairline)]",
                     idx === 0
-                      ? "before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-[var(--staff-navy)]"
+                      ? "before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-[var(--staff-navy)]"
                       : "",
                     idx < 2 ? "border-b lg:border-b-0" : "",
                     idx % 2 === 0 ? "border-r" : "",
@@ -450,24 +477,26 @@ export function StaffOverviewPage({
                 <div
                   key={card.label}
                   className={[
-                    "relative min-w-0 px-3.5 py-3.5 min-[380px]:px-4 min-[380px]:py-4 sm:px-5 sm:py-5 border-[var(--border-hairline)]",
-                    idx === 0
-                      ? "before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-[var(--staff-navy)]"
+                    "relative flex min-w-0 flex-col justify-between px-3.5 py-3.5 min-[380px]:px-4 min-[380px]:py-4 sm:px-5 sm:py-5 border-[var(--border-hairline)]",
+                    card.topAccentClass
+                      ? `before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:${card.topAccentClass}`
                       : "",
                     idx < 2 ? "border-b lg:border-b-0" : "",
                     idx % 2 === 0 ? "border-r" : "",
                     idx < 3 ? "lg:border-r" : "lg:border-r-0",
                   ].join(" ")}
                 >
-                  <p className="truncate text-[12px] font-medium text-[var(--text-secondary)] sm:text-[12.5px]">
-                    {card.label}
-                  </p>
-                  <p
-                    className={`mt-1 text-[24px] font-semibold leading-none tracking-[-0.03em] tabular-nums sm:mt-1.5 sm:text-[30px] ${card.valueClass}`}
-                  >
-                    {card.value}
-                  </p>
-                  <p className="mt-2 text-[11.5px] leading-snug text-[var(--text-tertiary)] break-words min-[380px]:text-[12px]">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase leading-snug tracking-[0.06em] text-[var(--text-tertiary)] break-words">
+                      {card.label}
+                    </p>
+                    <p
+                      className={`mt-1.5 text-[24px] font-semibold leading-none tracking-[-0.03em] tabular-nums sm:mt-2 sm:text-[30px] ${card.valueClass}`}
+                    >
+                      {card.value}
+                    </p>
+                  </div>
+                  <p className="mt-2 text-[11.5px] leading-snug text-[var(--text-secondary)] break-words min-[380px]:text-[12px]">
                     {card.caption}
                   </p>
                 </div>
@@ -544,6 +573,10 @@ export function StaffOverviewPage({
                     <tbody className="divide-y divide-[var(--border-hairline)] text-[13px]">
                       {attentionItems.map((c) => {
                         const suiteText = formatSuiteLabel(c.roomNumber, c.block);
+                        const isImmediate = isImmediateAttentionStatus(
+                          c.status,
+                          isManagementOrFrontDesk
+                        );
 
                         return (
                           <tr
@@ -557,18 +590,24 @@ export function StaffOverviewPage({
                                 onSelectComplaint?.(c.id);
                               }
                             }}
-                            className="cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--staff-navy)]"
+                            className="group cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--staff-navy)]"
                           >
-                            <td className="px-4 py-3.5 lg:px-5 align-top min-w-0">
-                              <p className="truncate font-mono text-[12.5px] font-semibold text-[var(--text-primary)]">
+                            <td
+                              className={`px-4 py-3.5 lg:px-5 align-top min-w-0 border-l-[2.5px] ${
+                                isImmediate
+                                  ? "border-l-[var(--staff-gold)]"
+                                  : "border-l-transparent"
+                              }`}
+                            >
+                              <span className="inline-block rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[12px] font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                                 {c.reference}
-                              </p>
-                              <p className="mt-0.5 truncate text-[12px] text-[var(--text-tertiary)]">
+                              </span>
+                              <p className="mt-1 truncate text-[12px] text-[var(--text-tertiary)]">
                                 {suiteText || (c.anonymisedAt ? "Anonymised Guest" : c.guestName || "—")}
                               </p>
                             </td>
                             <td className="px-2.5 py-3.5 align-top min-w-0">
-                              <p className="truncate font-medium text-[var(--text-primary)]">
+                              <p className="line-clamp-2 font-medium leading-snug text-[var(--text-primary)] group-hover:text-[var(--staff-navy)] transition-colors">
                                 {c.subject}
                               </p>
                               <p className="mt-0.5 truncate text-[12px] text-[var(--text-tertiary)]">
@@ -584,7 +623,10 @@ export function StaffOverviewPage({
                               className="px-4 py-3.5 lg:px-5 align-top text-right whitespace-nowrap text-[12px] text-[var(--text-tertiary)] tabular-nums"
                               title={formatShortTimestamp(c.updatedAt || c.createdAt)}
                             >
-                              {formatShortDate(c.updatedAt || c.createdAt)}
+                              <span className="inline-flex items-center justify-end gap-1">
+                                <span>{formatShortDate(c.updatedAt || c.createdAt)}</span>
+                                <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)] opacity-55 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--staff-navy)] group-hover:opacity-100" />
+                              </span>
                             </td>
                           </tr>
                         );
@@ -597,31 +639,40 @@ export function StaffOverviewPage({
                 <div className="divide-y divide-[var(--border-hairline)] md:hidden">
                   {attentionItems.map((c) => {
                     const suiteText = formatSuiteLabel(c.roomNumber, c.block);
+                    const isImmediate = isImmediateAttentionStatus(
+                      c.status,
+                      isManagementOrFrontDesk
+                    );
 
                     return (
                       <button
                         key={c.id}
                         type="button"
                         onClick={() => onSelectComplaint?.(c.id)}
-                        className="block w-full px-4 py-3.5 text-left transition-colors hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] cursor-pointer"
+                        className={`group block w-full border-l-[3px] px-3.5 py-3.5 text-left transition-colors hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] cursor-pointer ${
+                          isImmediate
+                            ? "border-l-[var(--staff-gold)]"
+                            : "border-l-transparent"
+                        }`}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="font-mono text-[12px] font-semibold text-[var(--text-primary)]">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                          <span className="rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[12px] font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                             {c.reference}
                           </span>
                           <StatusBadge status={c.status} />
                         </div>
-                        <p className="mt-1.5 text-[13.5px] font-medium leading-snug text-[var(--text-primary)]">
+                        <p className="mt-1.5 text-[13.5px] font-medium leading-snug text-[var(--text-primary)] break-words">
                           {c.subject}
                         </p>
-                        <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px] text-[var(--text-tertiary)]">
-                          <span className="truncate">
+                        <div className="mt-2 flex items-center justify-between gap-2 text-[12px] text-[var(--text-tertiary)]">
+                          <span className="min-w-0 truncate">
                             {[suiteText, formatDepartmentLabel(c.departmentKey)]
                               .filter(Boolean)
                               .join(" · ")}
                           </span>
-                          <span className="shrink-0 tabular-nums">
-                            {formatShortTimestamp(c.updatedAt || c.createdAt)}
+                          <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
+                            <span>{formatShortTimestamp(c.updatedAt || c.createdAt)}</span>
+                            <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--staff-navy)] group-hover:opacity-100" />
                           </span>
                         </div>
                       </button>
@@ -679,7 +730,7 @@ export function StaffOverviewPage({
                       <button
                         type="button"
                         onClick={item.onOpen}
-                        className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[var(--bg-subtle)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] sm:px-5"
+                        className="group flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--bg-subtle)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] sm:px-4.5"
                       >
                         <span
                           aria-hidden="true"
@@ -693,7 +744,7 @@ export function StaffOverviewPage({
                           {isFeedback ? "GF" : "CM"}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[13px] leading-snug text-[var(--text-primary)]">
+                          <p className="text-[13px] leading-snug text-[var(--text-primary)] break-words">
                             <span className="font-semibold">
                               {item.primary}
                             </span>{" "}
@@ -706,6 +757,7 @@ export function StaffOverviewPage({
                             {item.meta ? ` · ${item.meta}` : ""}
                           </p>
                         </div>
+                        <ChevronRightIcon className="mt-2 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)] opacity-50 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--staff-navy)] group-hover:opacity-100" />
                       </button>
                     </li>
                   );

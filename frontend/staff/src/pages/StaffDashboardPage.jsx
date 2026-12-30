@@ -93,6 +93,13 @@ function formatSuiteAndBlock(roomNumber, block) {
   return parts.join(" · ");
 }
 
+function isImmediateAttentionStatus(status, canSeeOperationalFlags) {
+  if (canSeeOperationalFlags) {
+    return status === "SUBMITTED" || status === "RESOLUTION_SUBMITTED";
+  }
+  return status === "ASSIGNED";
+}
+
 function SearchIcon() {
   return (
     <svg
@@ -408,7 +415,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                 disabled={loading}
                 onClick={() => handleStatusChange(tab.value)}
                 className={[
-                  "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors duration-[var(--duration-fast)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60",
+                  "min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors duration-[var(--duration-fast)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60",
                   isActive
                     ? "border-[var(--staff-navy)] bg-[var(--staff-navy)] text-white"
                     : "border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted-surface)]",
@@ -430,7 +437,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                   type="button"
                   disabled={loading}
                   onClick={() => handleStatusChange("")}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted-surface)] cursor-pointer disabled:opacity-60"
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted-surface)] cursor-pointer disabled:opacity-60"
                 >
                   <span>Status: {selectedStatusLabel}</span>
                   <span aria-hidden="true" className="text-[var(--text-tertiary)]">&times;</span>
@@ -441,7 +448,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                   type="button"
                   disabled={loading}
                   onClick={() => handleDepartmentChange("")}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted-surface)] cursor-pointer disabled:opacity-60"
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted-surface)] cursor-pointer disabled:opacity-60"
                 >
                   <span>Department: {selectedDeptLabel}</span>
                   <span aria-hidden="true" className="text-[var(--text-tertiary)]">&times;</span>
@@ -458,7 +465,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
               type="button"
               disabled={loading && hasServerFilters}
               onClick={handleClearAll}
-              className="text-[12px] font-medium text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-60"
+              className="inline-flex min-h-8 items-center px-1 text-[12px] font-medium text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-60"
             >
               Clear all
             </button>
@@ -547,6 +554,10 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                   );
                   const fullDeptLabel = formatDepartmentLabel(c.departmentKey);
                   const compactDeptLabel = formatCompactDepartmentLabel(c.departmentKey);
+                  const isImmediate = isImmediateAttentionStatus(
+                    c.status,
+                    canSeeOperationalFlags
+                  );
 
                   return (
                     <tr
@@ -562,9 +573,15 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                       }}
                       className="group cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--staff-navy)]"
                     >
-                      <td className="px-3 py-3.5 lg:px-3.5 xl:px-4 align-top min-w-0">
+                      <td
+                        className={`px-3 py-3.5 lg:px-3.5 xl:px-4 align-top min-w-0 border-l-[2.5px] ${
+                          isImmediate
+                            ? "border-l-[var(--staff-gold)]"
+                            : "border-l-transparent"
+                        }`}
+                      >
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono text-[12px] xl:text-[12.5px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                          <span className="inline-block rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[12px] font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                             {c.reference}
                           </span>
                           {needsGuestUpdate && (
@@ -573,7 +590,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                             </Badge>
                           )}
                         </div>
-                        <p className="mt-0.5 truncate text-[12.5px] text-[var(--text-secondary)] group-hover:text-[var(--staff-navy)] transition-colors">
+                        <p className="mt-1 line-clamp-2 text-[12.5px] leading-snug text-[var(--text-secondary)] group-hover:text-[var(--staff-navy)] transition-colors">
                           {c.subject}
                         </p>
                       </td>
@@ -666,37 +683,40 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
               const needsGuestUpdate = Boolean(
                 canSeeOperationalFlags && c.awaitingGuestCommunication
               );
+              const suiteText = formatSuiteAndBlock(c.roomNumber, c.block);
+              const isImmediate = isImmediateAttentionStatus(
+                c.status,
+                canSeeOperationalFlags
+              );
 
               return (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => onSelectComplaint?.(c.id)}
-                  className="block w-full rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3.5 text-left transition-colors hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--staff-navy)] cursor-pointer"
+                  className={`group block w-full rounded-[12px] border border-[var(--border-hairline)] border-l-[3px] bg-[var(--bg-elevated)] p-3.5 text-left transition-colors hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--staff-navy)] cursor-pointer ${
+                    isImmediate
+                      ? "border-l-[var(--staff-gold)]"
+                      : "border-l-transparent"
+                  }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 truncate text-[12px]">
-                      <span className="font-mono font-semibold text-[var(--text-primary)]">
-                        {c.reference}
-                      </span>
-                      {c.roomNumber && (
-                        <span className="text-[var(--text-tertiary)]">
-                          {" "}
-                          &middot; Room {c.roomNumber}
-                        </span>
-                      )}
-                    </div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                    <span className="rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[12px] font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+                      {c.reference}
+                    </span>
                     <StatusBadge status={c.status} />
                   </div>
 
-                  <p className="mt-2 text-[13.5px] font-semibold leading-snug text-[var(--text-primary)]">
+                  <p className="mt-2 text-[13.5px] font-semibold leading-snug text-[var(--text-primary)] break-words">
                     {c.subject}
                   </p>
 
-                  <div className="mt-2.5 flex items-center justify-between gap-2 text-[12px]">
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-[12px]">
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                      <span className="truncate text-[var(--text-secondary)]">
-                        {formatCompactDepartmentLabel(c.departmentKey)}
+                      <span className="text-[var(--text-secondary)]">
+                        {[suiteText, formatCompactDepartmentLabel(c.departmentKey)]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                       {needsGuestUpdate && (
                         <Badge tone="amber" dot={false}>
@@ -704,8 +724,20 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                         </Badge>
                       )}
                     </div>
-                    <span className="shrink-0 text-[var(--text-tertiary)] tabular-nums">
-                      {formatDate(c.updatedAt || c.createdAt)}
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[var(--text-tertiary)] tabular-nums">
+                      <span>{formatDate(c.updatedAt || c.createdAt)}</span>
+                      <svg
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--staff-navy)] group-hover:opacity-100"
+                      >
+                        <path
+                          fillRule="evenodd"
+                          d="M7.22 4.22a.75.75 0 0 1 1.06 0l5.25 5.25a.75.75 0 0 1 0 1.06l-5.25 5.25a.75.75 0 1 1-1.06-1.06L11.94 10 7.22 5.28a.75.75 0 0 1 0-1.06Z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
                     </span>
                   </div>
                 </button>
