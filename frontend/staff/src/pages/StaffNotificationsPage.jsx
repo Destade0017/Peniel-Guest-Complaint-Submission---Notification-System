@@ -32,7 +32,7 @@ export const NOTIFICATION_TYPE_OPTIONS = Object.freeze([
   { value: "INTERNAL_COMPLAINT_ASSIGNED", label: "Department: Complaint Assigned" },
   { value: "INTERNAL_RESOLUTION_SUBMITTED", label: "Management: Resolution Submitted" },
   { value: "INTERNAL_RESOLUTION_RETURNED", label: "Department: Resolution Returned" },
-  { value: "INTERNAL_COMPLAINT_ESCALATED", label: "Escalation / Attention Alert" },
+  { value: "INTERNAL_COMPLAINT_ESCALATED", label: "Management Attention / Legacy Escalation Alert" },
   { value: "INTERNAL_FEEDBACK_RECEIVED", label: "Management: Feedback Received" },
   { value: "ACCOUNT_PASSWORD_RESET", label: "Account Password Reset" },
   { value: "GUEST_TRACKING_RECOVERY", label: "Guest Tracking Recovery" },

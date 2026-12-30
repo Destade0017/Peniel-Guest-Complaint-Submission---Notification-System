@@ -40,8 +40,6 @@ const RESOLUTION_TONES = Object.freeze({
 const DEDUPE_WINDOW_MS = 5000;
 
 const EVENT_TYPE_PRIORITY = Object.freeze({
-  "escalation-acknowledged": 90,
-  "escalation-requested": 80,
   "resolution-reviewed": 70,
   "resolution-submitted": 60,
   comm: 50,
@@ -55,7 +53,6 @@ const EVENT_TYPE_PRIORITY = Object.freeze({
 const EMPTY_MESSAGES = Object.freeze({
   all: "No activity recorded yet.",
   workflow: "No workflow events recorded yet.",
-  escalations: "No formal escalation events recorded yet.",
   comms: "No guest emails sent yet.",
   updates: "No tracking updates or historical notes recorded yet.",
   resolutions: "No resolution proposals submitted yet.",
@@ -159,10 +156,6 @@ function getEventDotClass(event) {
       return "bg-[var(--staff-external-border-accent)]";
     case "update-internal-historical":
       return "bg-[var(--staff-internal-border-accent)]";
-    case "escalation-requested":
-      return "bg-[var(--semantic-error-solid)]";
-    case "escalation-acknowledged":
-      return "bg-[var(--semantic-success-solid)]";
     default:
       return "bg-[var(--semantic-neutral-solid)]";
   }
@@ -173,8 +166,7 @@ function getEventDotClass(event) {
  * payload into a deduplicated, newest-first list of genuine timeline events.
  *
  * Strictly enforces role boundaries: DEPARTMENT only ever reads `updates` and
- * `resolutions` — never `statusHistory`, `assignments`, escalations,
- * `communications`, or `createdAt`.
+ * `resolutions` — never `statusHistory`, `assignments`, `communications`, or `createdAt`.
  */
 export function buildTimelineEvents(complaint, userRole) {
   if (!complaint || typeof complaint !== "object") return [];
@@ -407,31 +399,7 @@ export function buildTimelineEvents(complaint, userRole) {
       });
     }
 
-    // 6. Formal escalations (only valid timestamps; never confuse attention requests)
-    const escReqMs = parseTimestampMs(complaint.escalationRequestedAt);
-    if (escReqMs !== null) {
-      pushEvent({
-        id: `escalation-requested-${complaint.id || "case"}-${complaint.escalationRequestedAt}`,
-        type: "escalation-requested",
-        category: "escalations",
-        timestamp: complaint.escalationRequestedAt,
-        timestampMs: escReqMs,
-        reason: complaint.escalationReason || null,
-      });
-    }
-
-    const escAckMs = parseTimestampMs(complaint.escalationAcknowledgedAt);
-    if (escAckMs !== null) {
-      pushEvent({
-        id: `escalation-acknowledged-${complaint.id || "case"}-${complaint.escalationAcknowledgedAt}`,
-        type: "escalation-acknowledged",
-        category: "escalations",
-        timestamp: complaint.escalationAcknowledgedAt,
-        timestampMs: escAckMs,
-      });
-    }
-
-    // 7. Guest communications (GuestCommunication only; never store or render toEmail)
+    // 6. Guest communications (GuestCommunication only; never store or render toEmail)
     const rawComms = Array.isArray(complaint.communications) ? complaint.communications : [];
     for (let i = 0; i < rawComms.length; i += 1) {
       const comm = rawComms[i];
@@ -578,24 +546,6 @@ function TimelineEventRow({ event, isLast }) {
           </span>
         );
 
-      case "escalation-requested":
-        return (
-          <span>
-            <strong className="font-medium text-[var(--text-primary)]">
-              Formal escalation requested
-            </strong>
-          </span>
-        );
-
-      case "escalation-acknowledged":
-        return (
-          <span>
-            <strong className="font-medium text-[var(--text-primary)]">
-              Formal escalation acknowledged
-            </strong>
-          </span>
-        );
-
       case "comm":
         return (
           <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
@@ -685,13 +635,6 @@ function TimelineEventRow({ event, isLast }) {
           </div>
         );
 
-      case "escalation-requested":
-        return event.reason ? (
-          <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap break-words">
-            {event.reason}
-          </p>
-        ) : null;
-
       case "comm":
         return event.subject ? (
           <p className="mt-1 text-[13px] leading-relaxed text-[var(--staff-external-text)] break-words">
@@ -777,11 +720,6 @@ export function ComplaintTimelinePanel({
           id: "workflow",
           label: "Workflow",
           count: allEvents.filter((e) => e.category === "workflow").length,
-        },
-        {
-          id: "escalations",
-          label: "Escalations",
-          count: allEvents.filter((e) => e.category === "escalations").length,
         },
         {
           id: "comms",
@@ -875,7 +813,7 @@ export function ComplaintTimelinePanel({
           )}
           <p className="mt-1 text-[12.5px] text-[var(--text-tertiary)]">
             {isFullReadRole
-              ? "Workflow events, escalations, and sent guest emails. Internal conversation stays in Communications."
+              ? "Workflow events and sent guest emails. Internal conversation stays in Communications."
               : "Historical updates and resolution proposals."}
           </p>
         </div>

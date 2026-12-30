@@ -4,7 +4,6 @@ import { fetchStaffFeedback } from "../api/staffFeedback.js";
 import { StatusBadge } from "@shared/components/StatusBadge.jsx";
 import {
   Alert,
-  Badge,
   Button,
   EmptyState,
   Skeleton,
@@ -96,10 +95,6 @@ function safeFeedbackPayload(payload) {
   return { items, total };
 }
 
-function isUnacknowledgedEscalation(complaint) {
-  return Boolean(complaint?.escalationRequestedAt && !complaint?.escalationAcknowledgedAt);
-}
-
 function parseTimestamp(iso) {
   if (!iso) return 0;
   const value = new Date(iso).getTime();
@@ -126,6 +121,7 @@ export function StaffOverviewPage({
   const [totalComplaints, setTotalComplaints] = useState(0);
   const [statusTotals, setStatusTotals] = useState({
     submitted: null,
+    resolutionSubmitted: null,
     assigned: null,
     inProgress: null,
   });
@@ -158,6 +154,7 @@ export function StaffOverviewPage({
     const statusPromises = isManagementOrFrontDesk
       ? [
           fetchStaffComplaints(token, { status: "SUBMITTED", page: 1, pageSize: 1 }),
+          fetchStaffComplaints(token, { status: "RESOLUTION_SUBMITTED", page: 1, pageSize: 1 }),
         ]
       : [
           fetchStaffComplaints(token, { status: "ASSIGNED", page: 1, pageSize: 1 }),
@@ -202,14 +199,20 @@ export function StaffOverviewPage({
         }
 
         if (isManagementOrFrontDesk) {
-          const submittedRes = statusResults[0];
+          const [submittedRes, resolutionSubmittedRes] = statusResults;
           const submittedTotal =
             submittedRes?.status === "fulfilled" &&
             Number.isFinite(Number(submittedRes.value?.pagination?.total))
               ? Number(submittedRes.value.pagination.total)
               : null;
+          const resolutionSubmittedTotal =
+            resolutionSubmittedRes?.status === "fulfilled" &&
+            Number.isFinite(Number(resolutionSubmittedRes.value?.pagination?.total))
+              ? Number(resolutionSubmittedRes.value.pagination.total)
+              : null;
           setStatusTotals({
             submitted: submittedTotal,
+            resolutionSubmitted: resolutionSubmittedTotal,
             assigned: null,
             inProgress: null,
           });
@@ -217,6 +220,7 @@ export function StaffOverviewPage({
           const [assignedRes, inProgressRes] = statusResults;
           setStatusTotals({
             submitted: null,
+            resolutionSubmitted: null,
             assigned:
               assignedRes?.status === "fulfilled" &&
               Number.isFinite(Number(assignedRes.value?.pagination?.total))
@@ -248,9 +252,13 @@ export function StaffOverviewPage({
 
   const isMultiPage = totalComplaints > 20;
 
-  const escalatedOnPageCount = isManagementOrFrontDesk
-    ? complaints.filter((c) => isUnacknowledgedEscalation(c)).length
-    : 0;
+  const pendingReviewOnPageCount = complaints.filter(
+    (c) => c.status === "RESOLUTION_SUBMITTED"
+  ).length;
+  const pendingReviewCount =
+    statusTotals.resolutionSubmitted !== null
+      ? statusTotals.resolutionSubmitted
+      : pendingReviewOnPageCount;
   const submittedOnPageCount = complaints.filter((c) => c.status === "SUBMITTED").length;
   const assignedOnPageCount = complaints.filter((c) => c.status === "ASSIGNED").length;
   const inProgressOnPageCount = complaints.filter((c) => c.status === "IN_PROGRESS").length;
@@ -264,12 +272,17 @@ export function StaffOverviewPage({
           valueClass: "text-[var(--text-primary)]",
         },
         {
-          label: "Escalated",
-          value: escalatedOnPageCount,
-          caption: isMultiPage ? "Unacknowledged (latest 20)" : "Unacknowledged",
+          label: "Pending Review",
+          value: pendingReviewCount,
+          caption:
+            statusTotals.resolutionSubmitted !== null
+              ? "Resolution submitted"
+              : isMultiPage
+                ? "Resolution submitted (latest 20)"
+                : "Resolution submitted",
           valueClass:
-            escalatedOnPageCount > 0
-              ? "text-[var(--semantic-error-solid)]"
+            pendingReviewCount > 0
+              ? "text-[var(--staff-gold-ink)]"
               : "text-[var(--text-primary)]",
         },
         {
@@ -331,11 +344,6 @@ export function StaffOverviewPage({
   const attentionItems = [...complaints]
     .filter((c) => OPEN_STATUSES.has(c.status))
     .sort((a, b) => {
-      if (isManagementOrFrontDesk) {
-        const escA = isUnacknowledgedEscalation(a) ? 0 : 1;
-        const escB = isUnacknowledgedEscalation(b) ? 0 : 1;
-        if (escA !== escB) return escA - escB;
-      }
       const rankA = STATUS_ATTENTION_RANK[a.status] ?? 9;
       const rankB = STATUS_ATTENTION_RANK[b.status] ?? 9;
       if (rankA !== rankB) return rankA - rankB;
@@ -536,8 +544,6 @@ export function StaffOverviewPage({
                     <tbody className="divide-y divide-[var(--border-hairline)] text-[13px]">
                       {attentionItems.map((c) => {
                         const suiteText = formatSuiteLabel(c.roomNumber, c.block);
-                        const escalated =
-                          isManagementOrFrontDesk && isUnacknowledgedEscalation(c);
 
                         return (
                           <tr
@@ -571,11 +577,7 @@ export function StaffOverviewPage({
                             </td>
                             <td className="px-2.5 py-3.5 align-top whitespace-nowrap">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                {escalated ? (
-                                  <Badge tone="error">Escalated</Badge>
-                                ) : (
-                                  <StatusBadge status={c.status} />
-                                )}
+                                <StatusBadge status={c.status} />
                               </div>
                             </td>
                             <td
@@ -595,8 +597,6 @@ export function StaffOverviewPage({
                 <div className="divide-y divide-[var(--border-hairline)] md:hidden">
                   {attentionItems.map((c) => {
                     const suiteText = formatSuiteLabel(c.roomNumber, c.block);
-                    const escalated =
-                      isManagementOrFrontDesk && isUnacknowledgedEscalation(c);
 
                     return (
                       <button
@@ -609,11 +609,7 @@ export function StaffOverviewPage({
                           <span className="font-mono text-[12px] font-semibold text-[var(--text-primary)]">
                             {c.reference}
                           </span>
-                          {escalated ? (
-                            <Badge tone="error">Escalated</Badge>
-                          ) : (
-                            <StatusBadge status={c.status} />
-                          )}
+                          <StatusBadge status={c.status} />
                         </div>
                         <p className="mt-1.5 text-[13.5px] font-medium leading-snug text-[var(--text-primary)]">
                           {c.subject}

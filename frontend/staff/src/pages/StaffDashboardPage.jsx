@@ -542,11 +542,6 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
               <tbody className="divide-y divide-[var(--border-hairline)] text-[13px]">
                 {visibleComplaints.map((c) => {
                   const suiteText = formatSuiteAndBlock(c.roomNumber, c.block);
-                  const isEscalated = Boolean(
-                    canSeeOperationalFlags &&
-                      c.escalationRequestedAt &&
-                      !c.escalationAcknowledgedAt
-                  );
                   const needsGuestUpdate = Boolean(
                     canSeeOperationalFlags && c.awaitingGuestCommunication
                   );
@@ -572,11 +567,6 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                           <span className="font-mono text-[12px] xl:text-[12.5px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
                             {c.reference}
                           </span>
-                          {isEscalated && (
-                            <Badge tone="error" dot={false}>
-                              Escalated
-                            </Badge>
-                          )}
                           {needsGuestUpdate && (
                             <Badge tone="amber" dot={false}>
                               Awaiting Update
@@ -673,11 +663,6 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
           {/* Mobile Stacked Cards (D7) */}
           <div className="space-y-2.5 md:hidden">
             {visibleComplaints.map((c) => {
-              const isEscalated = Boolean(
-                canSeeOperationalFlags &&
-                  c.escalationRequestedAt &&
-                  !c.escalationAcknowledgedAt
-              );
               const needsGuestUpdate = Boolean(
                 canSeeOperationalFlags && c.awaitingGuestCommunication
               );
@@ -713,11 +698,6 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                       <span className="truncate text-[var(--text-secondary)]">
                         {formatCompactDepartmentLabel(c.departmentKey)}
                       </span>
-                      {isEscalated && (
-                        <Badge tone="error" dot={false}>
-                          Escalated
-                        </Badge>
-                      )}
                       {needsGuestUpdate && (
                         <Badge tone="amber" dot={false}>
                           Awaiting Update

@@ -251,7 +251,13 @@ describe("Task 4B-2A — Secure Complaint Read Access & Role-Specific Projection
       expect(detailRes.body.data.phone).toBe("+2348099988877");
       expect(detailRes.body.data.email).toBe("chidi@example.com");
       expect(detailRes.body.data.block).toBe("EBENEZER");
-      expect(detailRes.body.data.escalationReason).toBe("VIP guest escalation");
+      expect(detailRes.body.data.escalationRequestedAt).toBeUndefined();
+      expect(detailRes.body.data.escalationReason).toBeUndefined();
+      expect(detailRes.body.data.escalationRequestedByAccountId).toBeUndefined();
+      expect(detailRes.body.data.escalationAcknowledgedAt).toBeUndefined();
+      expect(detailRes.body.data.escalationAcknowledgedByAccountId).toBeUndefined();
+      expect(listRes.body.data[0].escalationRequestedAt).toBeUndefined();
+      expect(listRes.body.data[0].escalationAcknowledgedAt).toBeUndefined();
       expect(detailRes.body.data.updates).toHaveLength(5);
       expect(detailRes.body.data.assignments).toHaveLength(2);
       expect(detailRes.body.data.resolutions).toHaveLength(2);

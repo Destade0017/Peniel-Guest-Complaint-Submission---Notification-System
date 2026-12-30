@@ -42,9 +42,6 @@ export function ComplaintDetailHeader({
   onOpenInspector,
 }) {
   const isFullReadRole = userRole === "MANAGEMENT" || userRole === "FRONT_DESK";
-  const isEscalated = Boolean(
-    isFullReadRole && complaint.escalationRequestedAt && !complaint.escalationAcknowledgedAt
-  );
   const needsGuestUpdate = Boolean(isFullReadRole && complaint.awaitingGuestCommunication);
   const isAnonymised = Boolean(isFullReadRole && complaint.anonymisedAt);
   const categoryDisplay = complaint.categoryLabel || complaint.category || "—";
@@ -102,11 +99,6 @@ export function ComplaintDetailHeader({
 
           <StatusBadge status={complaint.status} />
 
-          {isEscalated && (
-            <Badge tone="error" dot={false}>
-              Escalated
-            </Badge>
-          )}
           {needsGuestUpdate && (
             <Badge tone="amber" dot={false}>
               Awaiting Guest Update

@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
-  acknowledgeStaffComplaintEscalation,
   addStaffProgressUpdate,
   approveStaffComplaintResolution,
   assignStaffComplaint,
   dismissStaffAwaitingCommunication,
-  escalateStaffComplaint,
   fetchStaffComplaintDetail,
   reassignStaffComplaint,
   regenerateStaffComplaintTrackingToken,
@@ -24,7 +22,10 @@ import { ComplaintOverviewCard } from "../components/complaints/ComplaintOvervie
 import { ComplaintCaseInspector } from "../components/complaints/ComplaintCaseInspector.jsx";
 import { ComplaintWorkflowActions } from "../components/complaints/ComplaintWorkflowActions.jsx";
 import { ComplaintMessagesWorkspace } from "../components/complaints/ComplaintMessagesWorkspace.jsx";
-import { ComplaintEscalationPanel } from "../components/complaints/ComplaintEscalationPanel.jsx";
+import {
+  ManagementAttentionPanel,
+  hasManagementAttentionRequests,
+} from "../components/complaints/ManagementAttentionPanel.jsx";
 import { ComplaintTrackingControls } from "../components/complaints/ComplaintTrackingControls.jsx";
 import { ComplaintTimelinePanel } from "../components/complaints/ComplaintTimelinePanel.jsx";
 import { formatDepartmentLabel } from "./StaffDashboardPage.jsx";
@@ -128,7 +129,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
   const [actionFieldErrors, setActionFieldErrors] = useState({});
   const [noteFieldErrors, setNoteFieldErrors] = useState({});
   const [commFieldErrors, setCommFieldErrors] = useState({});
-  const [escalationFieldErrors, setEscalationFieldErrors] = useState({});
+  const [attentionFieldErrors, setAttentionFieldErrors] = useState({});
 
   const currentComplaintIdRef = useRef(complaintId);
   currentComplaintIdRef.current = complaintId;
@@ -297,8 +298,8 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             setNoteFieldErrors(err.errors);
           } else if (target === "guest-comm") {
             setCommFieldErrors(err.errors);
-          } else if (target === "escalation") {
-            setEscalationFieldErrors(err.errors);
+          } else if (target === "attention") {
+            setAttentionFieldErrors(err.errors);
           } else {
             setActionFieldErrors(err.errors);
           }
@@ -447,30 +448,18 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
     />
   );
 
-  const escalationNode = hasSecondaryControls ? (
-    <ComplaintEscalationPanel
-      key={`escalation-${complaint.id}`}
+  const showAttentionPanel =
+    user?.role === "FRONT_DESK" ||
+    (user?.role === "MANAGEMENT" && hasManagementAttentionRequests(complaint));
+
+  const attentionNode = showAttentionPanel ? (
+    <ManagementAttentionPanel
+      key={`attention-${complaint.id}`}
       complaint={complaint}
       userRole={user?.role}
       busyAction={busyAction}
-      escalationFieldErrors={escalationFieldErrors}
+      attentionFieldErrors={attentionFieldErrors}
       embedded
-      onEscalate={(payload) =>
-        runMutation("escalate", () => escalateStaffComplaint(token, activeComplaintId, payload), {
-          successMessage: "Complaint formally escalated.",
-          target: "escalation",
-        })
-      }
-      onAcknowledgeEscalation={() =>
-        runMutation(
-          "acknowledge-escalation",
-          () => acknowledgeStaffComplaintEscalation(token, activeComplaintId),
-          {
-            successMessage: "Formal escalation acknowledged.",
-            target: "escalation",
-          }
-        )
-      }
       onRequestManagementAttention={(payload) =>
         runMutation(
           "request-attention",
@@ -480,7 +469,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
               result?.duplicate
                 ? "Management attention request was already recorded."
                 : "Management attention requested.",
-            target: "escalation",
+            target: "attention",
             extractDetail: (result) => result?.complaint || null,
           }
         )
@@ -665,7 +654,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
 
               <div className="px-5 py-4">{workflowActionsNode}</div>
 
-              {escalationNode && <div className="px-5 py-4">{escalationNode}</div>}
+              {attentionNode && <div className="px-5 py-4">{attentionNode}</div>}
 
               {trackingControlsNode && <div className="px-5 py-4">{trackingControlsNode}</div>}
             </aside>
@@ -694,7 +683,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             >
               <div className="-mx-5 -my-4 divide-y divide-[var(--border-hairline)]">
                 <ComplaintCaseInspector complaint={complaint} userRole={user?.role} />
-                {escalationNode && <div className="px-5 py-4">{escalationNode}</div>}
+                {attentionNode && <div className="px-5 py-4">{attentionNode}</div>}
                 {trackingControlsNode && <div className="px-5 py-4">{trackingControlsNode}</div>}
               </div>
             </Drawer>
@@ -760,7 +749,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
                   {workflowActionsNode}
                 </div>
                 <ComplaintCaseInspector complaint={complaint} userRole={user?.role} />
-                {escalationNode && <div className="px-4 py-4">{escalationNode}</div>}
+                {attentionNode && <div className="px-4 py-4">{attentionNode}</div>}
                 {trackingControlsNode && <div className="px-4 py-4">{trackingControlsNode}</div>}
               </div>
             )}

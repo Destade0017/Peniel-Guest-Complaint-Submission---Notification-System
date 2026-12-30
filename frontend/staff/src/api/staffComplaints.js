@@ -180,29 +180,6 @@ export async function dismissStaffAwaitingCommunication(token, id) {
   return body.data;
 }
 
-export async function escalateStaffComplaint(token, id, { reason } = {}) {
-  const body = await requestJson(
-    `/api/v1/staff/complaints/${encodeURIComponent(id)}/escalate`,
-    {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ reason }),
-    }
-  );
-  return body.data;
-}
-
-export async function acknowledgeStaffComplaintEscalation(token, id) {
-  const body = await requestJson(
-    `/api/v1/staff/complaints/${encodeURIComponent(id)}/escalation/acknowledge`,
-    {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-    }
-  );
-  return body.data;
-}
-
 export async function requestStaffManagementAttention(
   token,
   id,
