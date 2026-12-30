@@ -303,7 +303,7 @@ function InternalConversationPaneInner({
 
                         <div
                           className={[
-                            "max-w-[85%] rounded-[14px] px-3.5 py-2 text-[14px] leading-relaxed whitespace-pre-wrap break-words",
+                            "max-w-[85%] rounded-[14px] px-3.5 py-2 text-[13.5px] leading-[1.55] whitespace-pre-wrap break-words sm:text-[14px] sm:leading-relaxed",
                             isOwn
                               ? "rounded-br-sm border border-transparent bg-[var(--staff-internal-action)] text-[var(--text-on-brand)] shadow-[var(--shadow-xs)]"
                               : "rounded-bl-sm border border-[var(--staff-internal-border)] border-l-[3px] border-l-[var(--staff-internal-border-accent)] bg-[var(--staff-internal-bg)] text-[var(--text-primary)]",
@@ -365,7 +365,7 @@ function InternalConversationPaneInner({
                   aria-invalid={Boolean(fieldError) || undefined}
                   aria-describedby={fieldError ? "internal-message-error" : undefined}
                   className={[
-                    "block w-full resize-none rounded-[12px] border bg-[var(--bg-elevated)] px-3 py-2 text-[14px] leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors duration-[var(--duration-fast)] focus:outline-none focus-visible:border-[var(--staff-internal-border-accent)] focus-visible:ring-2 focus-visible:ring-[var(--staff-internal-border-accent)]/25 disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-disabled)]",
+                    "block w-full resize-none rounded-[12px] border bg-[var(--bg-elevated)] px-3 py-2 text-base leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors duration-[var(--duration-fast)] focus:outline-none focus-visible:border-[var(--staff-internal-border-accent)] focus-visible:ring-2 focus-visible:ring-[var(--staff-internal-border-accent)]/25 disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-disabled)] sm:text-[14px]",
                     fieldError
                       ? "border-[var(--semantic-error-solid)]"
                       : "border-[var(--staff-internal-border)] hover:border-[var(--staff-internal-border-accent)]",

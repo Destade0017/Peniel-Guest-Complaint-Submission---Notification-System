@@ -277,7 +277,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
         <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
           <h1
             id="complaints-dashboard-heading"
-            className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[24px]"
+            className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] sm:text-[24px]"
           >
             Complaints
           </h1>
@@ -367,7 +367,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                   </button>
                 ) : null
               }
-              className="min-h-[40px] rounded-[8px] text-[13.5px] sm:text-[13.5px]"
+              className="min-h-[40px] rounded-[8px] text-base sm:text-[13.5px]"
             />
           </div>
 
@@ -379,7 +379,7 @@ export function StaffDashboardPage({ token, user, onSelectComplaint, onLogout })
                 value={deptFilter}
                 disabled={loading}
                 onChange={(e) => handleDepartmentChange(e.target.value)}
-                className="min-h-[40px] rounded-[8px] text-[13.5px] sm:text-[13.5px]"
+                className="min-h-[40px] rounded-[8px] text-base sm:text-[13.5px]"
               >
                 <option value="">Department: All</option>
                 {CANONICAL_DEPARTMENT_OPTIONS.map((dept) => (

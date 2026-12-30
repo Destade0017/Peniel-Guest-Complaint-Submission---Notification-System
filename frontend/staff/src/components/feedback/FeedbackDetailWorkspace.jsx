@@ -507,13 +507,13 @@ export function FeedbackDetailWorkspace({
   const kindTone = KIND_BADGE_TONES[feedback.kind] || "amber";
 
   const mainNarrativeNode = (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Guest Remark */}
       <section aria-label="Feedback Message" className="space-y-2">
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
           Guest Remark
         </h2>
-        <div className="whitespace-pre-wrap break-words rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 p-4 text-[14.5px] leading-[1.65] text-[var(--text-primary)]">
+        <div className="whitespace-pre-wrap break-words rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 p-3.5 text-[13.5px] leading-[1.55] text-[var(--text-primary)] sm:p-4 sm:text-[14.5px] sm:leading-[1.65]">
           {feedback.message}
         </div>
       </section>
@@ -678,7 +678,7 @@ export function FeedbackDetailWorkspace({
       {actions.canManageStatus && (
         <section
           aria-label="Status Management"
-          className={embedded ? "space-y-4 py-5" : "space-y-4 px-5 py-5 sm:px-6"}
+          className={embedded ? "space-y-4 py-5" : "space-y-4 px-4 py-4 sm:px-6 sm:py-5"}
         >
           <div className="space-y-1">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
@@ -828,7 +828,7 @@ export function FeedbackDetailWorkspace({
         className={
           embedded
             ? "space-y-4 py-5"
-            : "space-y-4 px-5 py-5 sm:px-6"
+            : "space-y-4 px-4 py-4 sm:px-6 sm:py-5"
         }
       >
         <div className="space-y-1">
@@ -891,7 +891,7 @@ export function FeedbackDetailWorkspace({
   return (
     <div className={surfaceClasses}>
       {/* Unified Header */}
-      <header className="border-b border-[var(--border-hairline)] px-5 py-4 sm:px-6 sm:py-5">
+      <header className="border-b border-[var(--border-hairline)] px-4 py-3.5 sm:px-6 sm:py-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -910,11 +910,11 @@ export function FeedbackDetailWorkspace({
             </div>
 
             {embedded ? (
-              <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[21px] break-words">
+              <h2 className="text-[17px] font-semibold leading-snug tracking-[-0.02em] text-[var(--text-primary)] sm:text-[21px] break-words">
                 {FEEDBACK_KIND_LABELS[feedback.kind] || feedback.kind} &mdash; {feedback.topic}
               </h2>
             ) : (
-              <h1 className="text-[19px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[22px] break-words">
+              <h1 className="text-[17px] font-semibold leading-snug tracking-[-0.02em] text-[var(--text-primary)] sm:text-[22px] break-words">
                 {FEEDBACK_KIND_LABELS[feedback.kind] || feedback.kind} &mdash; {feedback.topic}
               </h1>
             )}
@@ -935,13 +935,13 @@ export function FeedbackDetailWorkspace({
 
       {/* Body Layout: 2-column standalone vs single-column embedded */}
       {embedded ? (
-        <div className="divide-y divide-[var(--border-hairline)] px-5 py-5">
+        <div className="divide-y divide-[var(--border-hairline)] px-4 py-4 sm:px-5 sm:py-5">
           <div className="pb-5">{mainNarrativeNode}</div>
           {workflowSidebarNode}
         </div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] xl:divide-x xl:divide-[var(--border-hairline)]">
-          <div className="min-w-0 p-5 sm:p-6 lg:p-7">{mainNarrativeNode}</div>
+          <div className="min-w-0 p-4 sm:p-6 lg:p-7">{mainNarrativeNode}</div>
           <aside aria-label="Feedback workflow and internal notes" className="min-w-0 bg-[var(--bg-subtle)]/35">
             {workflowSidebarNode}
           </aside>

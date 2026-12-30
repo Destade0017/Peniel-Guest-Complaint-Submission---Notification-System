@@ -60,7 +60,7 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
 
   return (
     <div className="mx-auto w-full max-w-[440px]">
-      <div className="staff-card-gold-top rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-6 py-7 shadow-[var(--shadow-xs)] sm:px-8 sm:py-8">
+      <div className="staff-card-gold-top rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-5 shadow-[var(--shadow-xs)] sm:px-8 sm:py-8">
         {/* Brand Header (D1) */}
         <div className="flex items-center gap-3">
           <StaffBrandMark size="md" alt="Peniel Apartments" />
@@ -73,16 +73,16 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
         </div>
 
         {/* Left-Aligned Title & Subtitle */}
-        <div className="mt-7">
-          <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
+        <div className="mt-5 sm:mt-7">
+          <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] sm:text-[24px]">
             Sign in to Staff Portal
           </h1>
-          <p className="mt-1.5 text-[14px] text-[var(--text-secondary)]">
+          <p className="mt-1 text-[13px] leading-snug text-[var(--text-secondary)] sm:mt-1.5 sm:text-[14px]">
             Hospitality Operations &amp; Guest Recovery
           </p>
         </div>
 
-        <div className="mt-6 space-y-5">
+        <div className="mt-5 space-y-4 sm:mt-6 sm:space-y-5">
           {notice && <Alert tone="info">{notice}</Alert>}
           {error && <Alert tone="error">{error}</Alert>}
 
@@ -154,7 +154,7 @@ export function StaffLoginPage({ onLoginSuccess, notice = "" }) {
           </form>
         </div>
 
-        <div className="mt-6 border-t border-[var(--border-hairline)] pt-5 text-center text-[12px] leading-relaxed text-[var(--text-tertiary)]">
+        <div className="mt-5 border-t border-[var(--border-hairline)] pt-4 text-center text-[12px] leading-relaxed text-[var(--text-tertiary)] sm:mt-6 sm:pt-5">
           Authorised staff only &middot; Need account access? Contact Operations Admin.
         </div>
       </div>

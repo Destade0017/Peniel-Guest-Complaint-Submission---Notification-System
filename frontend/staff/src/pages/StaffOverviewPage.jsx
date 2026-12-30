@@ -375,13 +375,13 @@ export function StaffOverviewPage({
     .slice(0, 5);
 
   return (
-    <section aria-labelledby="operations-overview-heading" className="space-y-6">
+    <section aria-labelledby="operations-overview-heading" className="space-y-4 sm:space-y-6">
       {/* Header Row (D2) */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <h1
             id="operations-overview-heading"
-            className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[24px]"
+            className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] sm:text-[24px]"
           >
             Operations Overview
           </h1>
@@ -459,11 +459,11 @@ export function StaffOverviewPage({
                     idx < 3 ? "lg:border-r" : "lg:border-r-0",
                   ].join(" ")}
                 >
-                  <p className="truncate text-[12.5px] font-medium text-[var(--text-secondary)]">
+                  <p className="truncate text-[12px] font-medium text-[var(--text-secondary)] sm:text-[12.5px]">
                     {card.label}
                   </p>
                   <p
-                    className={`mt-1.5 text-[28px] font-semibold leading-none tracking-[-0.03em] tabular-nums sm:text-[30px] ${card.valueClass}`}
+                    className={`mt-1 text-[24px] font-semibold leading-none tracking-[-0.03em] tabular-nums sm:mt-1.5 sm:text-[30px] ${card.valueClass}`}
                   >
                     {card.value}
                   </p>
@@ -477,7 +477,7 @@ export function StaffOverviewPage({
 
       {/* Lower 2-Column Workspace: Needs Attention + Recent Records (D2) */}
       {!error && (
-        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
           {/* Left: Needs Attention */}
           <div className="overflow-hidden rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
             <div className="flex flex-col items-start gap-2 border-b border-[var(--border-hairline)] px-4 py-3.5 min-[380px]:flex-row min-[380px]:items-center min-[380px]:justify-between min-[380px]:gap-3 sm:px-5">

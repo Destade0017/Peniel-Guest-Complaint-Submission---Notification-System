@@ -379,20 +379,20 @@ function StaffAppInner() {
         className={
           showStaffShell
             ? shellContentOffset
-            : "flex min-h-screen flex-col justify-center px-4 sm:px-6"
+            : "flex min-h-screen flex-col justify-center px-3.5 sm:px-6"
         }
       >
         <div
           className={`mx-auto w-full ${
             showStaffShell
-              ? `${shellContentMaxWidth} px-4 pt-6 pb-24 sm:px-6 sm:py-8 lg:px-8`
-              : "max-w-lg py-10 sm:py-12"
+              ? `${shellContentMaxWidth} px-3.5 pt-4 pb-24 sm:px-6 sm:py-8 lg:px-8`
+              : "max-w-lg py-5 sm:py-12"
           }`}
         >
         {isUnauthNotFound && (
           <div className="mb-6 flex flex-col items-center text-center">
             <StaffBrandMark size="lg" alt="Peniel Apartments" />
-            <h1 className="mt-3 text-[22px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[26px]">
+            <h1 className="mt-3 text-[20px] font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)] sm:text-[26px]">
               Staff Portal
             </h1>
             <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
@@ -545,7 +545,7 @@ function StaffAppInner() {
           )}
         </main>
 
-        <footer className="mt-10 text-center text-xs text-[var(--text-tertiary)]">
+        <footer className="mt-7 sm:mt-10 text-center text-xs text-[var(--text-tertiary)]">
           &copy; {new Date().getFullYear()} Peniel Apartments
         </footer>
         </div>

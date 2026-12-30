@@ -455,7 +455,7 @@ export function StaffAccountsPage({
     }
 
     return (
-      <section aria-labelledby="staff-account-detail-heading" className="space-y-6">
+      <section aria-labelledby="staff-account-detail-heading" className="space-y-4 sm:space-y-6">
         <div>
           <Button variant="ghost" size="sm" onClick={onBackToDirectory} className="-ml-2">
             &larr; Back to Staff Accounts
@@ -463,7 +463,7 @@ export function StaffAccountsPage({
         </div>
 
         <Card className="rounded-xl">
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-5">
+          <CardHeader className="border-b border-[var(--border-hairline)] px-4 pt-4 pb-4 sm:px-6 sm:pt-6 sm:pb-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -478,11 +478,11 @@ export function StaffAccountsPage({
                 </div>
                 <h1
                   id="staff-account-detail-heading"
-                  className="mt-2.5 text-xl font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-2xl"
+                  className="mt-2 text-[18px] font-semibold leading-snug tracking-[-0.02em] text-[var(--text-primary)] sm:mt-2.5 sm:text-2xl"
                 >
                   {accountDetail.displayName}
                 </h1>
-                <p className="mt-0.5 break-all text-[14px] text-[var(--text-secondary)]">
+                <p className="mt-0.5 break-all text-[13px] text-[var(--text-secondary)] sm:text-[14px]">
                   {accountDetail.email}
                 </p>
               </div>
@@ -490,18 +490,18 @@ export function StaffAccountsPage({
           </CardHeader>
         </Card>
 
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
-          <div className="min-w-0 space-y-6 xl:col-span-7">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-12 xl:items-start">
+          <div className="min-w-0 space-y-4 sm:space-y-6 xl:col-span-7">
             <Card className="rounded-xl">
-              <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-                <CardTitle>Account Overview</CardTitle>
-                <CardDescription>
+              <CardHeader className="border-b border-[var(--border-hairline)] px-4 pt-4 pb-3.5 sm:px-6 sm:pt-6 sm:pb-4">
+                <CardTitle className="text-[15px] leading-snug sm:text-[18px]">Account Overview</CardTitle>
+                <CardDescription className="text-[12.5px] leading-snug sm:text-[14px] sm:leading-relaxed">
                   Account identity, role scope, and authentication lifecycle timestamps.
                 </CardDescription>
               </CardHeader>
 
-              <CardContent className="pt-5 space-y-5">
-                <dl className="grid grid-cols-1 gap-4 text-[14px] sm:grid-cols-2">
+              <CardContent className="px-4 pt-4 pb-4 space-y-4 sm:px-6 sm:pt-5 sm:pb-6 sm:space-y-5">
+                <dl className="grid grid-cols-1 gap-3 text-[13px] sm:grid-cols-2 sm:gap-4 sm:text-[14px]">
                   <div>
                     <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
                       Role
@@ -631,19 +631,19 @@ export function StaffAccountsPage({
   const selectedDeptLabel = deptFilter ? formatDepartmentLabel(deptFilter) : "";
 
   return (
-    <section aria-labelledby="staff-accounts-heading" className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <section aria-labelledby="staff-accounts-heading" className="space-y-4 sm:space-y-6">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
         <div>
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-[var(--brand-brass-ink)] uppercase">
+          <p className="text-[10.5px] font-semibold tracking-[0.14em] text-[var(--brand-brass-ink)] uppercase sm:text-[11px]">
             Management Administration
           </p>
           <h1
             id="staff-accounts-heading"
-            className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[28px]"
+            className="mt-0.5 text-[20px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] sm:mt-1 sm:text-[28px]"
           >
             Staff Accounts
           </h1>
-          <p className="mt-1 text-[14px] text-[var(--text-secondary)]">
+          <p className="mt-1 text-[13px] leading-snug text-[var(--text-secondary)] sm:text-[14px] sm:leading-normal">
             View shared Management, Front Desk, and Department staff accounts or provision new
             accounts.
           </p>
@@ -668,7 +668,7 @@ export function StaffAccountsPage({
       </div>
 
       <Card className="rounded-xl" role="region" aria-label="Filter staff accounts">
-        <CardContent className="pt-5">
+        <CardContent className="px-4 pt-4 pb-4 sm:px-6 sm:pt-5 sm:pb-6">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
             <Select
               id="accounts-role-filter"

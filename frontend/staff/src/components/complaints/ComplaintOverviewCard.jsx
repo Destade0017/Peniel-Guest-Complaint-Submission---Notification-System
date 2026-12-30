@@ -60,7 +60,7 @@ export function ComplaintOverviewCard({ complaint, userRole, hideHeading = false
     <div className="space-y-4">
       {!hideHeading && (
         <header className="space-y-1.5">
-          <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] break-words sm:text-[22px]">
+          <h1 className="text-[18px] font-semibold leading-snug tracking-[-0.02em] text-[var(--text-primary)] break-words sm:text-[22px]">
             {complaint.subject}
           </h1>
 
@@ -112,7 +112,7 @@ export function ComplaintOverviewCard({ complaint, userRole, hideHeading = false
 
       <section aria-label="Complaint Description" className="space-y-1.5">
         <h2 className="sr-only">Complaint Description</h2>
-        <p className="text-[14.5px] leading-[1.65] text-[var(--text-primary)] whitespace-pre-wrap break-words">
+        <p className="text-[13.5px] leading-[1.55] text-[var(--text-primary)] whitespace-pre-wrap break-words sm:text-[14.5px] sm:leading-[1.65]">
           {complaint.description}
         </p>
       </section>
@@ -122,7 +122,7 @@ export function ComplaintOverviewCard({ complaint, userRole, hideHeading = false
           <h3 className={`text-[11px] font-semibold uppercase tracking-[0.08em] ${resolutionMeta.headingClass}`}>
             {resolutionMeta.heading}
           </h3>
-          <div className={`rounded-[10px] border px-4 py-3 text-[13.5px] leading-relaxed text-[var(--text-primary)] whitespace-pre-wrap break-words ${resolutionMeta.boxClass}`}>
+          <div className={`rounded-[10px] border px-3.5 py-2.5 text-[13px] leading-[1.55] text-[var(--text-primary)] whitespace-pre-wrap break-words sm:px-4 sm:py-3 sm:text-[13.5px] sm:leading-relaxed ${resolutionMeta.boxClass}`}>
             {complaint.resolutionSummary}
           </div>
         </div>

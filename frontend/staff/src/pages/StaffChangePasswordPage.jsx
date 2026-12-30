@@ -25,9 +25,9 @@ export function StaffChangePasswordPage({
 
   return (
     <div className="mx-auto w-full max-w-[480px]">
-      <div className="staff-card-gold-top rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-6 py-7 shadow-[var(--shadow-xs)] sm:px-8 sm:py-8">
+      <div className="staff-card-gold-top rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-5 shadow-[var(--shadow-xs)] sm:px-8 sm:py-8">
         {mandatory && (
-          <div className="mb-6 flex items-center gap-3">
+          <div className="mb-4 flex items-center gap-3 sm:mb-6">
             <StaffBrandMark size="md" alt="Peniel Apartments" />
             <div className="min-w-0 leading-tight">
               <p className="truncate text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
@@ -40,10 +40,10 @@ export function StaffChangePasswordPage({
 
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
+            <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] sm:text-[22px]">
               {mandatory ? "Password Update Required" : "Change Password"}
             </h1>
-            <p className="mt-1.5 text-[14px] text-[var(--text-secondary)]">
+            <p className="mt-1 text-[13px] leading-snug text-[var(--text-secondary)] sm:mt-1.5 sm:text-[14px]">
               {mandatory
                 ? "For security, you must replace your temporary password before accessing the Peniel Staff Portal."
                 : `Update the password for ${user?.displayName || user?.email}.`}
@@ -52,7 +52,7 @@ export function StaffChangePasswordPage({
           {mandatory && <Badge tone="warning">Action Required</Badge>}
         </div>
 
-        <div className="mt-6 space-y-5">
+        <div className="mt-4 space-y-4 sm:mt-6 sm:space-y-5">
           {mandatory && (
             <Alert tone="warning" title="Portal access paused until password is updated">
               All other staff routes remain locked until your new password is saved.

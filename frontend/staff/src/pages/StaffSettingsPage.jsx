@@ -85,7 +85,7 @@ function SettingsIcon({ kind, className = "h-4 w-4 shrink-0" }) {
 
 function SectionHeader({ id, icon, title, description }) {
   return (
-    <CardHeader className="border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] pb-4">
+    <CardHeader className="border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 pt-4 pb-3.5 sm:px-6 sm:pt-6 sm:pb-4">
       <div className="flex items-start gap-3">
         <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 text-[var(--brand-pine)]">
           <SettingsIcon kind={icon} />
@@ -93,11 +93,11 @@ function SectionHeader({ id, icon, title, description }) {
         <div className="min-w-0">
           <CardTitle
             id={id}
-            className="text-[16px] font-semibold tracking-[-0.015em]"
+            className="text-[15px] leading-snug font-semibold tracking-[-0.015em] sm:text-[16px]"
           >
             {title}
           </CardTitle>
-          <CardDescription className="mt-0.5 text-[13px]">
+          <CardDescription className="mt-0.5 text-[12.5px] leading-snug sm:text-[13px]">
             {description}
           </CardDescription>
         </div>
@@ -162,18 +162,18 @@ export function StaffSettingsPage({
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
-      <header className="space-y-1.5 pb-1">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+    <div className="mx-auto w-full max-w-3xl space-y-4 sm:space-y-6">
+      <header className="space-y-1 pb-0.5 sm:space-y-1.5 sm:pb-1">
+        <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)] sm:text-[11px]">
           Account &amp; Workspace
         </p>
         <h1
           id="staff-settings-heading"
-          className="text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[28px]"
+          className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] sm:text-[28px]"
         >
           Settings
         </h1>
-        <p className="max-w-2xl text-[14px] leading-relaxed text-[var(--text-secondary)]">
+        <p className="max-w-2xl text-[13px] leading-snug text-[var(--text-secondary)] sm:text-[14px] sm:leading-relaxed">
           Manage your shared staff account details, password security, and current browser
           session.
         </p>
@@ -189,7 +189,7 @@ export function StaffSettingsPage({
             description="Read-only details for the shared account currently signed in."
           />
 
-          <CardContent className="space-y-4 pt-5">
+          <CardContent className="space-y-4 px-4 pt-4 pb-4 sm:px-6 sm:pt-5 sm:pb-6">
             <dl className="grid grid-cols-1 gap-3 text-[13px] sm:grid-cols-2">
               <div className="min-w-0 rounded-xl border border-[var(--border-hairline)]/85 bg-[var(--bg-subtle)]/35 px-3.5 py-3">
                 <dt className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-tertiary)] uppercase">
@@ -274,7 +274,7 @@ export function StaffSettingsPage({
             description="Update the password for this shared staff account."
           />
 
-          <CardContent className="space-y-5 pt-5">
+          <CardContent className="space-y-4 px-4 pt-4 pb-4 sm:space-y-5 sm:px-6 sm:pt-5 sm:pb-6">
             <div className="flex items-start gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 px-3.5 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
               <SettingsIcon kind="security" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-pine)]" />
               <p className="min-w-0">
@@ -302,7 +302,7 @@ export function StaffSettingsPage({
             description="End your Staff Portal session on this browser."
           />
 
-          <CardContent className="pt-5">
+          <CardContent className="px-4 pt-4 pb-4 sm:px-6 sm:pt-5 sm:pb-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 space-y-1">
                 <p className="text-[13px] font-semibold text-[var(--text-primary)]">
@@ -339,7 +339,7 @@ export function StaffSettingsPage({
               description="Open Management administration workspaces."
             />
 
-            <CardContent className="pt-5">
+            <CardContent className="px-4 pt-4 pb-4 sm:px-6 sm:pt-5 sm:pb-6">
               <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
                 <button
                   type="button"

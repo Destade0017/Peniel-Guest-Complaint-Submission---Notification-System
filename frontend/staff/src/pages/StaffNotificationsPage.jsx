@@ -153,7 +153,7 @@ function KpiSegment({ label, value, caption, active, emphasizeError = false, cla
       aria-pressed={active}
       onClick={onClick}
       className={[
-        "relative flex min-w-0 flex-col items-start justify-start px-4 py-3.5 text-left cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--border-focus)]",
+        "relative flex min-w-0 flex-col items-start justify-start px-3.5 py-3 text-left cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--border-focus)] sm:px-4 sm:py-3.5",
         active
           ? "bg-[var(--bg-row-selected)]"
           : "bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)]",
@@ -173,7 +173,7 @@ function KpiSegment({ label, value, caption, active, emphasizeError = false, cla
       </span>
       <span
         className={[
-          "mt-1.5 text-[24px] font-semibold leading-none tracking-[-0.02em] tabular-nums",
+          "mt-1 text-[22px] font-semibold leading-none tracking-[-0.02em] tabular-nums sm:mt-1.5 sm:text-[24px]",
           emphasizeError ? "text-[var(--semantic-error-text)]" : "text-[var(--text-primary)]",
         ].join(" ")}
       >
@@ -513,7 +513,7 @@ export function StaffNotificationsPage({
             : "This failed notification cannot be manually retried because its context, recipient snapshot, or anonymisation state must be resolved first.";
 
     return (
-      <section aria-labelledby="notification-detail-heading" className="space-y-5">
+      <section aria-labelledby="notification-detail-heading" className="space-y-4 sm:space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button variant="ghost" size="sm" onClick={onBackToDirectory} className="-ml-2">
             &larr; Back to Notifications
@@ -525,7 +525,7 @@ export function StaffNotificationsPage({
         </div>
 
         {/* Header */}
-        <header className="rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-5 shadow-[var(--shadow-xs)] sm:px-6">
+        <header className="rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-4 shadow-[var(--shadow-xs)] sm:px-6 sm:py-5">
           <div className="min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <NotificationStatusBadge status={detail.status} />
@@ -542,7 +542,7 @@ export function StaffNotificationsPage({
             </div>
             <h1
               id="notification-detail-heading"
-              className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[26px] break-words"
+              className="text-[18px] font-semibold leading-snug tracking-[-0.025em] text-[var(--text-primary)] sm:text-[26px] break-words"
             >
               {formatTypeLabel(detail.type)}
             </h1>
@@ -556,18 +556,18 @@ export function StaffNotificationsPage({
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
           {/* Delivery Record */}
           <div className="min-w-0 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]">
-            <div className="border-b border-[var(--border-hairline)] px-5 py-4 sm:px-6">
+            <div className="border-b border-[var(--border-hairline)] px-4 py-3.5 sm:px-6 sm:py-4">
               <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
                 Delivery Record
               </h2>
-              <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+              <p className="mt-0.5 text-[12.5px] leading-snug text-[var(--text-secondary)] sm:text-[13px]">
                 Recipient projection, attempt timestamps, linked record reference, and sanitised
                 provider status.
               </p>
             </div>
 
-            <div className="space-y-5 px-5 py-5 sm:px-6">
-              <dl className="grid grid-cols-1 gap-x-6 gap-y-4 text-[14px] sm:grid-cols-2">
+            <div className="space-y-4 px-4 py-4 sm:space-y-5 sm:px-6 sm:py-5">
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-[13px] sm:grid-cols-2 sm:gap-y-4 sm:text-[14px]">
                 <div className="min-w-0">
                   <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
                     Recipient
@@ -712,16 +712,16 @@ export function StaffNotificationsPage({
             aria-label="Manual Delivery Retry"
             className="min-w-0 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-xs)]"
           >
-            <div className="border-b border-[var(--border-hairline)] px-5 py-4">
+            <div className="border-b border-[var(--border-hairline)] px-4 py-3.5 sm:px-5 sm:py-4">
               <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
                 Manual Delivery Retry
               </h2>
-              <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+              <p className="mt-0.5 text-[12.5px] leading-snug text-[var(--text-secondary)] sm:text-[13px]">
                 Re-queue eligible failed notifications for immediate delivery. The server
                 revalidates eligibility transactionally before scheduling a retry.
               </p>
             </div>
-            <div className="px-5 py-5">
+            <div className="px-4 py-4 sm:px-5 sm:py-5">
               {detail.canManualRetry ? (
                 <Button
                   variant="primary"
@@ -828,17 +828,17 @@ export function StaffNotificationsPage({
   }
 
   return (
-    <section aria-labelledby="notifications-ops-heading" className="space-y-5">
+    <section aria-labelledby="notifications-ops-heading" className="space-y-4 sm:space-y-5">
       {/* Header (no legacy decorative eyebrow) */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1
             id="notifications-ops-heading"
-            className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[26px]"
+            className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] sm:text-[26px]"
           >
             Notification Operations
           </h1>
-          <p className="mt-0.5 text-[13.5px] text-[var(--text-secondary)]">
+          <p className="mt-0.5 text-[13px] leading-snug text-[var(--text-secondary)] sm:text-[13.5px]">
             Transactional email outbox for delivery monitoring, sanitised error inspection, and
             eligible manual retries.
           </p>

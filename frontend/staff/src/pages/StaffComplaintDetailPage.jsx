@@ -701,8 +701,8 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
         {/* ─── MOBILE (D7): Compact header, Details | Messages | Activity tabs, sticky action bar ─── */}
         {viewportMode === "mobile" && (
           <div data-testid="complaint-detail-layout">
-            <div className="border-b border-[var(--border-hairline)] px-4 pb-3 pt-3.5 space-y-2.5">
-              <h1 className="text-[18px] font-semibold leading-snug tracking-[-0.02em] text-[var(--text-primary)] break-words">
+            <div className="border-b border-[var(--border-hairline)] px-3.5 pb-2.5 pt-3 space-y-2">
+              <h1 className="text-[17px] font-semibold leading-snug tracking-[-0.02em] text-[var(--text-primary)] break-words">
                 {complaint.subject}
               </h1>
               <p className="text-[12px] text-[var(--text-tertiary)] break-words">
@@ -746,23 +746,23 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
 
             {mobileTab === "details" && (
               <div className="divide-y divide-[var(--border-hairline)]">
-                <div className="px-4 py-4">
+                <div className="px-3.5 py-3.5">
                   <ComplaintOverviewCard
                     complaint={complaint}
                     userRole={user?.role}
                     hideHeading
                   />
                 </div>
-                <div ref={mobileWorkflowRef} className="px-4 py-4">
+                <div ref={mobileWorkflowRef} className="px-3.5 py-3.5">
                   {workflowActionsNode}
                 </div>
                 <ComplaintCaseInspector complaint={complaint} userRole={user?.role} />
-                {attentionNode && <div className="px-4 py-4">{attentionNode}</div>}
-                {trackingControlsNode && <div className="px-4 py-4">{trackingControlsNode}</div>}
+                {attentionNode && <div className="px-3.5 py-3.5">{attentionNode}</div>}
+                {trackingControlsNode && <div className="px-3.5 py-3.5">{trackingControlsNode}</div>}
               </div>
             )}
 
-            <div hidden={mobileTab !== "messages"} className="px-4 py-4">
+            <div hidden={mobileTab !== "messages"} className="px-3.5 py-3.5">
               {renderCommunicationsNode({
                 visible: mobileTab === "messages",
                 autoActivateOnVisible: true,
@@ -771,7 +771,7 @@ export function StaffComplaintDetailPage({ token, user, complaintId, onBack, onL
             </div>
 
             {mobileTab === "activity" && (
-              <div className="px-4 pb-5">{timelineNode}</div>
+              <div className="px-3.5 pb-4">{timelineNode}</div>
             )}
           </div>
         )}

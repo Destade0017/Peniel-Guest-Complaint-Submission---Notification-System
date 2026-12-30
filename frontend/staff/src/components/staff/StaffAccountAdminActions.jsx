@@ -130,16 +130,16 @@ export function StaffAccountAdminActions({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* 1. Edit Permitted Profile Details */}
       <Card className="rounded-xl">
-        <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-          <CardTitle>Edit Account Profile</CardTitle>
-          <CardDescription>
+        <CardHeader className="border-b border-[var(--border-hairline)] px-4 pt-4 pb-3.5 sm:px-6 sm:pt-6 sm:pb-4">
+          <CardTitle className="text-[15px] leading-snug sm:text-[18px]">Edit Account Profile</CardTitle>
+          <CardDescription className="text-[12.5px] leading-snug sm:text-[14px] sm:leading-relaxed">
             Only the display name can be updated. Role and department are immutable after creation.
           </CardDescription>
         </CardHeader>
-        <CardContent className="pt-5">
+        <CardContent className="px-4 pt-4 pb-4 sm:px-6 sm:pt-5 sm:pb-6">
           <form onSubmit={handleEditSubmit} noValidate className="space-y-4">
             <Input
               id="edit-account-display-name"
@@ -167,17 +167,17 @@ export function StaffAccountAdminActions({
       </Card>
 
       {/* 2. Account Status & Password Reset */}
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-6">
         <Card className="rounded-xl">
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-            <CardTitle>Account Status</CardTitle>
-            <CardDescription>
+          <CardHeader className="border-b border-[var(--border-hairline)] px-4 pt-4 pb-3.5 sm:px-6 sm:pt-6 sm:pb-4">
+            <CardTitle className="text-[15px] leading-snug sm:text-[18px]">Account Status</CardTitle>
+            <CardDescription className="text-[12.5px] leading-snug sm:text-[14px] sm:leading-relaxed">
               {account.isActive
                 ? "Deactivating an account immediately revokes its active sessions and prevents sign-in."
                 : "Activating this account restores sign-in access and clears any login lockout."}
             </CardDescription>
           </CardHeader>
-          <CardContent className="pt-5 space-y-4">
+          <CardContent className="px-4 pt-4 pb-4 space-y-4 sm:px-6 sm:pt-5 sm:pb-6">
             {account.isActive ? (
               <>
                 {isSelfAccount && (
@@ -209,15 +209,15 @@ export function StaffAccountAdminActions({
         </Card>
 
         <Card className="rounded-xl">
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-4">
-            <CardTitle>Password Reset</CardTitle>
-            <CardDescription>
+          <CardHeader className="border-b border-[var(--border-hairline)] px-4 pt-4 pb-3.5 sm:px-6 sm:pt-6 sm:pb-4">
+            <CardTitle className="text-[15px] leading-snug sm:text-[18px]">Password Reset</CardTitle>
+            <CardDescription className="text-[12.5px] leading-snug sm:text-[14px] sm:leading-relaxed">
               Assign a new temporary password. All active sessions for this account will be
               immediately revoked, and the user will be forced to change their password on next
               sign-in.
             </CardDescription>
           </CardHeader>
-          <CardContent className="pt-5">
+          <CardContent className="px-4 pt-4 pb-4 sm:px-6 sm:pt-5 sm:pb-6">
             <Button
               variant="secondary"
               loading={busyAction === "reset-password"}

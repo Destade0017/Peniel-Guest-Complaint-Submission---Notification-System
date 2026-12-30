@@ -575,17 +575,17 @@ export function StaffFeedbackListPage({ token, user, onSelectFeedback, onLogout 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_440px] xl:items-start">
         {/* LEFT PANE — Guest Feedback List & Controls */}
         {showListPane && (
-          <div className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-3.5 sm:space-y-4">
             {/* Heading Row */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <h1
                   id="staff-feedback-heading"
-                  className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[26px]"
+                  className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)] sm:text-[26px]"
                 >
                   Guest Feedback
                 </h1>
-                <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+                <p className="mt-0.5 text-[12.5px] leading-snug text-[var(--text-secondary)] sm:text-[13px]">
                   Review guest compliments, suggestions, and general observations.
                 </p>
               </div>
